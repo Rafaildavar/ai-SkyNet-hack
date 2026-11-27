@@ -13,6 +13,7 @@
    нейтраль → «ровно». Правило громкости от средней манеры говорящего в диалоге + модель.
 """
 import argparse
+import os
 import difflib
 import json
 import re
@@ -24,10 +25,11 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from signal_review import audio, voice  # noqa: E402
+from signal_review import audio, ser, voice  # noqa: E402
 
-PHONE = "aresample=8000,highpass=f=300,lowpass=f=3400,aresample=16000"
+PHONE = "aresample=8000,highpass=f=300,lowpass=f=3400,aresample=16000" if os.environ.get("EVAL_PHONE", "1") == "1" else "anull"
 EMO = {"angry": 1, "sad": -1, "neutral": 0}
+SER7 = {"angry": "anger", "sad": "sadness", "neutral": "neutral", "happy": "happiness", "fear": "fear", "disgust": "disgust"}
 
 
 def load(path: Path) -> np.ndarray:
@@ -91,7 +93,7 @@ def main():
     th = voice.thresholds()
     errs = words = 0
     mono_ok = mono_tot = 0.0
-    conf = Counter()
+    conf, conf_ser, exact = Counter(), Counter(), Counter()
     rows = []
     for dlg in sel:
         st, truth = build(dlg, root, out)
@@ -105,6 +107,15 @@ def main():
         for u, d in zip(truth, dl):
             if u["emotion"] in EMO and d.get("dDb") is not None:
                 conf[(EMO[u["emotion"]], voice.classify(d, th)["level"])] += 1
+            if ser.available():  # нейросеть на той же фразе (канал говорящего, телефонное качество)
+                seg = st[int(u["start"] * audio.SR):int(u["end"] * audio.SR), u["ch"]]
+                sm = ser.summarize(ser.predict(np.ascontiguousarray(seg)))
+                if sm:
+                    if u["emotion"] in EMO:
+                        conf_ser[(EMO[u["emotion"]], sm["level"] if sm["top"] in ("anger", "sadness", "neutral", "disgust", "fear") else 0)] += 1
+                    t7 = SER7.get(u["emotion"])
+                    if t7:
+                        exact[(t7, sm["top"])] += 1
         if a.emotion_only:
             continue
         # 2. распознавание (стерео) и 1. роли в моно
@@ -119,7 +130,7 @@ def main():
         rows.append({"id": dlg["id"], "utts": len(truth), "wer": round(e / max(1, w), 2), "monoRoles": round(best / max(tot, 1e-9), 2)})
         print(f"{dlg['id']}: фраз {len(truth)}, WER {e / max(1, w):.0%}, роли в моно {best / max(tot, 1e-9):.0%}")
 
-    def f1(level):
+    def f1(level, conf=conf):
         tp = conf[(level, level)]
         fp = sum(v for (t, p), v in conf.items() if p == level and t != level)
         fn = sum(v for (t, p), v in conf.items() if t == level and p != level)
@@ -130,6 +141,9 @@ def main():
     res = {"dialogs": len(rows), "wer": round(errs / max(1, words), 3), "monoRoleAccuracy": round(mono_ok / max(mono_tot, 1e-9), 3),
            "emotion": {"угрожающе громко / восклицание (злость)": f1(1), "пониженный голос (грусть)": f1(-1), "ровно (нейтраль)": f1(0),
                        "confusion": {f"{t}->{p}": v for (t, p), v in sorted(conf.items())}},
+           "ser": {"злость": f1(1, conf_ser), "грусть": f1(-1, conf_ser), "нейтраль": f1(0, conf_ser),
+                   "exact_accuracy": round(sum(v for (t, p), v in exact.items() if t == p) / max(1, sum(exact.values())), 3),
+                   "exact_n": sum(exact.values()), "confusion": {f"{t}->{p}": v for (t, p), v in sorted(exact.items())}} if conf_ser else None,
            "thresholds": {"db_up": th["db_up"], "db_down": th["db_down"]}, "rows": rows}
     (out / "result.json").write_text(json.dumps(res, ensure_ascii=False, indent=1), "utf-8")
     print(json.dumps({k: v for k, v in res.items() if k != "rows"}, ensure_ascii=False, indent=1))
