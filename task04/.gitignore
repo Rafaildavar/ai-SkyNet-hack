@@ -1,0 +1,7 @@
+.idea/
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+.env
+reviews/*.json

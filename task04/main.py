@@ -1,0 +1,109 @@
+"""SkyNet Signal · задача 04. Сервер рабочего места руководителя.
+
+Запуск: python main.py  →  http://localhost:8000
+Без LLM работает локальный режим (NLP + ML). Для гибридного режима задайте в окружении или в .env:
+LLM_BASE_URL, LLM_API_KEY, LLM_MODEL (любая OpenAI-совместимая модель, в том числе локальная).
+"""
+import json
+import os
+import re
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+
+
+def load_env(path: Path = ROOT / ".env") -> None:
+    if path.exists():
+        for line in path.read_text("utf-8").splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                k, v = line.split("=", 1)
+                os.environ.setdefault(k.strip(), v.strip())
+
+
+load_env()
+
+from signal_review import abtest, data, llm, meta  # noqa: E402  (после загрузки .env)
+
+WEB = ROOT / "web"
+REVIEWS = ROOT / "reviews"
+REVIEWS.mkdir(exist_ok=True)
+SAFE_ID = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
+MODES = {"local", "hybrid", "llm"}
+
+
+def api_data() -> dict:
+    cat, tw = data.catalog(), data.topics_week()
+    ds = []
+    for d in data.dialogs():
+        pre = meta.analyze(d, "local")  # предварительный локальный разбор для ленты «по исключениям»
+        ds.append({k: d[k] for k in ("id", "title", "operator", "date", "channel", "turns")} |
+                  {"pre": {"topic": pre["topic"], "topicUncertain": pre["topicUncertain"], "findings": pre["findings"]}})
+    return {
+        "criteria": data.criteria(), "catalog": cat["tariffs"], "equipment": cat["equipment"],
+        "promoRules": cat["promoRules"], "sourceNote": cat["source"],
+        "topics": tw["topics"], "week": tw["week"],
+        "experiments": [abtest.summarize(e) for e in data.load("experiments.json")["experiments"]],
+        "dialogs": ds,
+        "llm": {"configured": llm.configured(), "model": llm.model_name() if llm.configured() else None},
+    }
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *a, **kw):
+        super().__init__(*a, directory=str(WEB), **kw)
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def send_json(self, code: int, obj) -> None:
+        body = json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def read_json(self) -> dict:
+        n = int(self.headers.get("Content-Length", 0))
+        return json.loads(self.rfile.read(n) or b"{}")
+
+    def do_GET(self):
+        if self.path == "/api/data":
+            return self.send_json(200, api_data())
+        if self.path == "/api/reviews":
+            return self.send_json(200, [json.loads(p.read_text("utf-8")) for p in sorted(REVIEWS.glob("*.json"))])
+        return super().do_GET()
+
+    def do_POST(self):
+        try:
+            body = self.read_json()
+            if self.path == "/api/analyze":
+                mode = body.get("mode", "local")
+                if mode not in MODES:
+                    return self.send_json(400, {"error": "неизвестный режим"})
+                if body.get("dialogId"):
+                    d = next((x for x in data.dialogs() if x["id"] == body["dialogId"]), None)
+                    if not d:
+                        return self.send_json(404, {"error": "диалог не найден"})
+                else:
+                    turns = [t for t in body.get("turns", []) if t.get("role") in ("o", "c") and str(t.get("text", "")).strip()]
+                    if len(turns) < 2:
+                        return self.send_json(400, {"error": "нужно хотя бы две реплики"})
+                    d = {"id": "custom", "turns": data.prepare_turns(turns)}
+                return self.send_json(200, meta.analyze(d, mode))
+            if self.path == "/api/reviews":
+                if not SAFE_ID.match(str(body.get("id", ""))):
+                    return self.send_json(400, {"error": "bad id"})
+                (REVIEWS / f"{body['id']}.json").write_text(json.dumps(body, ensure_ascii=False, indent=2), "utf-8")
+                return self.send_json(200, {"ok": True})
+            return self.send_json(404, {"error": "not found"})
+        except Exception as e:
+            return self.send_json(500, {"error": str(e)})
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 8000))
+    mode = f"гибрид с {llm.model_name()}" if llm.configured() else "локальный (NLP + ML, без LLM)"
+    print(f"SkyNet Signal: http://localhost:{port}  режим: {mode}")
+    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()

@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SkyNet Signal: разбор разговоров</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: рабочий инструмент руководителя, спокойный и точный, как пульт диспетчера.
+   IDEA: схема метро. Разговор — линия, реплики — станции, замечания окрашивают станции.
+   PICTURE: транскрипт-линия с цветными станциями, рядом карточки выводов агента с цитатами.
+   COLOUR and TYPE: белый, линии красная/синяя/янтарная/зелёная как статусы; Figtree 800 + Figtree.
+   LAYOUT: очередь сверху, линия разговора слева, решения справа; на телефоне всё в одну колонку. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#121417,#e9edf3);--mute:light-dark(#5d6570,#9aa3ae);--line:light-dark(#e3e6ea,#262c34);--soft:light-dark(#f4f6f8,#161b22);
+--red:#e6261f;--blue:#0a5cff;--amber:#ffb400;--green:#00a05a;--redbg:light-dark(#fdeceb,#3a1513);--bluebg:light-dark(#e8efff,#122243);--ambbg:light-dark(#fff5d9,#3a2e0b);--grnbg:light-dark(#e3f5ec,#0d2c1e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(22px,3vw,30px)}h2{font-size:20px}h3{font-size:16px}
+button,select,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer;border:2px solid var(--ink);background:var(--bg);border-radius:999px;padding:8px 16px;min-height:44px;font-weight:700}
+button.pri{background:var(--ink);color:var(--bg)}button:disabled{opacity:.4;cursor:default}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+textarea,select,input{width:100%;font-size:16px;border:1.5px solid var(--line);border-radius:10px;padding:10px;background:var(--bg)}
+textarea{min-height:76px;resize:vertical}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding:16px max(4vw,16px);border-bottom:6px solid var(--ink)}
+.brand{display:flex;gap:12px;align-items:center}
+.brand svg{flex:none}
+.sub{color:var(--mute);font-size:14px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{border-color:var(--line)}.tabs button[aria-current=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.badge{display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--soft)}
+.badge i{width:10px;height:10px;border-radius:50%;background:var(--amber)}.badge.live i{background:var(--green)}
+.wrap{padding:16px max(4vw,16px) 48px;max-width:1440px;margin:0 auto}
+.queue{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
+.chip{min-height:36px;padding:4px 14px;border-color:var(--line);font-weight:500}.chip[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+#modeSel,.filters select{max-width:220px;width:auto;min-height:36px;padding:4px 10px}
+.qi .pill{display:inline-block;margin-top:6px}
+.qi{flex:none;width:250px;text-align:left;border:2px solid var(--line);border-radius:14px;padding:10px 12px;scroll-snap-align:start;font-weight:500;background:var(--bg)}
+.qi[aria-current=true]{border-color:var(--ink)}
+.qi b{display:block;font-size:15px;line-height:1.25}.qi small{color:var(--mute);display:block;font-size:13px}
+.st{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;margin-top:6px;background:var(--soft)}
+.st.done{background:var(--grnbg);color:light-dark(#00703f,#5fd39a)}.st.work{background:var(--ambbg)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;margin-top:16px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{border-top:2px solid var(--ink);padding-top:12px}
+.phead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+.line{position:relative;padding-left:34px}
+.line::before{content:"";position:absolute;left:11px;top:8px;bottom:8px;width:6px;border-radius:3px;background:var(--line)}
+.turn{position:relative;padding:8px 10px;border-radius:10px;margin:2px 0;scroll-margin-top:90px;transition:background .3s}
+.turn::before{content:"";position:absolute;left:-29px;top:13px;width:16px;height:16px;border-radius:50%;background:var(--bg);border:4px solid var(--mute)}
+.turn.o::before{border-color:var(--ink)}
+.turn.v-miss::before{border-color:var(--red);background:var(--red)}.turn.v-partial::before{border-color:var(--amber);background:var(--amber)}
+.turn.v-check::before{border-color:var(--blue);background:var(--blue)}.turn.v-ok::before{border-color:var(--green);background:var(--green)}
+.turn.hl{background:var(--soft)}.turn.ctx{background:light-dark(#fafbfc,#12161c);outline:1.5px dashed var(--line)}
+.who{font-size:13px;font-weight:700;color:var(--mute)}.turn.o .who{color:var(--ink)}
+.tid{font-variant-numeric:tabular-nums;margin-right:6px}
+.empty{padding:20px;border:2px dashed var(--line);border-radius:14px;color:var(--mute)}
+.run{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sum{background:var(--soft);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.f{border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.f.on{border-color:var(--ink)}
+.ftop{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+.pill{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap}
+.p-miss{background:var(--redbg);color:light-dark(#b3150f,#ff8a84)}.p-partial{background:var(--ambbg);color:light-dark(#7a5600,#ffd166)}
+.p-check{background:var(--bluebg);color:light-dark(#0a47c4,#8fb2ff)}.p-ok{background:var(--grnbg);color:light-dark(#00703f,#5fd39a)}
+.p-crit{background:var(--soft);color:var(--mute)}
+.f p{margin:4px 0}
+.q{font-size:14px;border-left:4px solid var(--line);padding:2px 0 2px 10px;margin:6px 0;cursor:pointer}
+.q.ev{border-color:var(--ink)}.q span{color:var(--mute);font-weight:700}
+.lbl{font-size:13px;color:var(--mute);font-weight:700;margin-top:8px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.acts button{padding:6px 14px}
+.dec{margin-top:10px;padding:10px;border-radius:10px;background:var(--soft);font-size:14px}
+.form{display:grid;gap:8px;margin-top:10px}
+.final{margin-top:20px;border:3px solid var(--ink);border-radius:16px;padding:14px 16px}
+.scores{display:flex;flex-wrap:wrap;gap:16px 32px;margin:8px 0 12px}
+.score b{display:block;font-size:clamp(28px,5vw,40px);line-height:1;font-variant-numeric:tabular-nums}
+.score small{color:var(--mute);font-size:13px}
+.warn{color:light-dark(#b3150f,#ff8a84);font-size:14px;font-weight:700}
+.note{font-size:13px;color:var(--mute)}
+.card{border:2px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card pre{white-space:pre-wrap;font:14px/1.5 Figtree,system-ui,sans-serif;margin:8px 0 0;background:var(--soft);padding:12px;border-radius:10px;overflow-x:auto}
+.bars{display:grid;gap:8px;margin-top:8px}
+.bar{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:14px}
+.bar div{height:12px;background:var(--soft);border-radius:6px;overflow:hidden}.bar div i{display:block;height:100%;background:var(--green)}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;border-bottom:1px solid var(--line);padding:8px 6px;vertical-align:top}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+dialog{border:3px solid var(--ink);border-radius:16px;background:var(--bg);color:var(--ink);max-width:640px;width:calc(100% - 24px);padding:18px}
+dialog::backdrop{background:#0008}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s;z-index:9}
+.toast.show{opacity:1}
+@media(prefers-reduced-motion:reduce){.turn,.toast{transition:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,1fr) 4em}.bar div{grid-column:1/-1;order:3}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M6 32 L16 22 L24 22 L34 12" fill="none" stroke="#0a5cff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="32" r="5" fill="#fff" stroke="#121417" stroke-width="3"/><circle cx="20" cy="22" r="5" fill="#e6261f"/><circle cx="34" cy="12" r="5" fill="#00a05a"/></svg>
+    <div><h1>Разбор разговоров</h1><div class="sub">SkyNet Signal · рабочее место руководителя поддержки</div></div>
+  </div>
+  <nav class="tabs" aria-label="Разделы">
+    <button data-view="review" aria-current="true">Разбор</button>
+    <button data-view="topics">Темы</button>
+    <button data-view="experiments">Эксперименты</button>
+    <button data-view="saved">Сохранённые <span id="savedN"></span></button>
+    <button data-view="rules">Критерии и тарифы</button>
+  </nav>
+  <span class="badge" id="mode"><i></i><span>Офлайн-кэш</span></span>
+</header>
+
+<main class="wrap">
+  <section id="v-review">
+    <div class="phead"><h2>Очередь разговоров</h2><button id="addDlg">+ Свой диалог</button></div>
+    <div class="filters" id="filters"></div>
+    <div class="queue" id="queue"></div>
+    <div class="grid">
+      <div class="panel">
+        <div class="phead"><h2 id="dTitle"></h2><span class="sub" id="dMeta"></span></div>
+        <div class="line" id="transcript"></div>
+      </div>
+      <div class="panel">
+        <div class="phead"><h2>Выводы агента</h2><div class="run" id="runBox"></div></div>
+        <div id="findings"></div>
+        <div id="final"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-topics" hidden>
+    <div class="phead"><h2>Какие темы проседают</h2><span class="sub">Учебная выборка за неделю + ваши сохранённые разборы</span></div>
+    <p class="note">Тема определяется по первым репликам клиента. Темы отсортированы по доле критичных звонков: сверху то, что исправлять первым. Один подход, исправленный для всей темы, закрывает сразу десятки похожих ошибок, а не одну.</p>
+    <div id="topicList"></div>
+  </section>
+
+  <section id="v-experiments" hidden>
+    <div class="phead"><h2>A/B-тесты подходов</h2><span class="sub">Учебные данные</span></div>
+    <p class="note">Проседающая тема даёт гипотезу, тест проверяет её на операторах и на ИИ-менеджерах. Операторов делим по сменам, ИИ-менеджеру вариант выбирается в каждом звонке, и бандит постепенно отдаёт больше трафика лучшему варианту. Тестируем только честные варианты: скрывать цену или условия ради конверсии нельзя.</p>
+    <div id="expList"></div>
+  </section>
+
+  <section id="v-saved" hidden>
+    <div class="grid">
+      <div class="panel"><div class="phead"><h2>Сохранённые разборы</h2></div><div id="savedList"></div></div>
+      <div class="panel"><div class="phead"><h2>Согласие руководителя с агентом</h2></div><div id="stats"></div></div>
+    </div>
+  </section>
+
+  <section id="v-rules" hidden>
+    <div class="grid">
+      <div class="panel"><div class="phead"><h2>Критерии обслуживания</h2></div><div class="scroll"><table class="stack" id="critTable"></table></div></div>
+      <div class="panel"><div class="phead"><h2>Тарифы для учебных диалогов</h2></div><div class="scroll"><table class="stack" id="catTable"></table></div><p class="note" id="srcNote"></p></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlgAdd">
+  <h2>Свой диалог</h2>
+  <p class="note">Каждая реплика с новой строки, начиная с «Оператор:» или «Клиент:». Локальный режим работает без модели.</p>
+  <div class="form">
+    <label>Оператор<input id="addOp" value="Учебный оператор"></label>
+    <label>Название<input id="addTitle" value="Свой разговор"></label>
+    <label>Текст<textarea id="addText" rows="8" placeholder="Оператор: SkyNet, здравствуйте!&#10;Клиент: Здравствуйте, у меня вопрос по тарифу…"></textarea></label>
+    <p class="warn" id="addErr"></p>
+    <div class="acts"><button class="pri" id="addOk">Добавить в очередь</button><button id="addCancel">Отмена</button></div>
+  </div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(async () => {
+const D = await (await fetch("api/data")).json();
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const VERD = {miss:"Нарушение",partial:"Частично",check:"Нужна проверка",ok:"Выполнено"};
+const VAL = {ok:1,partial:.5,miss:0};
+const CRIT = Object.fromEntries(D.criteria.map(c => [c.id, c]));
+const WHO = {o:"Оператор", c:"Клиент"};
+const MODES = {local: "Локально: NLP + ML", hybrid: "Гибрид: правила + LLM", llm: "Только LLM"};
+
+// Таймкоды для своих диалогов (учебные): ~14 символов в секунду. Для учебных диалогов их считает сервер.
+const withTime = turns => { let sec = 0; return turns.map(t => { const o = {...t, time: fmtT(sec)}; sec += Math.max(2, Math.round(t.text.length / 14)) + 1; return o; }); };
+function fmtT(sec){ return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0"); }
+// Диалоги приходят с сервера уже с номерами реплик, таймкодами и предварительным локальным разбором (pre).
+const dialogs = D.dialogs;
+const S = {filter: "all", op: "", topic: "", sel: dialogs[0].id, an: {}, active: null, busy: false, reviews: [], view: "review",
+  mode: D.llm.configured ? "hybrid" : "local", api: true};
+
+function setBadge(){
+  const m = $("#mode"); m.classList.toggle("live", D.llm.configured);
+  m.querySelector("span").textContent = D.llm.configured ? "LLM: " + D.llm.model : "Без LLM: локальный режим";
+}
+
+async function analyzeDialog(d, mode){
+  const body = d.custom ? {turns: d.turns.map(t => ({role: t.role, text: t.text})), mode} : {dialogId: d.id, mode};
+  const r = await fetch("api/analyze", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || "Ошибка сервера");
+  return {...j, findings: j.findings.map(f => ({...f, decision: null}))};
+}
+
+async function runAgent(){
+  const d = cur(); if (S.busy) return;
+  S.busy = true; S.stream = "Субагенты разбирают разговор…"; render();
+  try { S.an[d.id] = await analyzeDialog(d, S.mode); }
+  catch (e) { toast("Не удалось разобрать: " + ((e && e.message) || "ошибка")); }
+  S.busy = false; S.active = null; render();
+}
+
+// ---------- scoring ----------
+function effVerdict(f, withDecisions){
+  if (!withDecisions) return f.verdict === "check" ? null : f.verdict;
+  if (!f.decision) return f.verdict === "check" ? null : f.verdict;
+  if (f.decision.type === "reject") return "ok";
+  return f.decision.verdict || f.verdict;
+}
+function score(an, withDecisions){
+  let num = 0, den = 0;
+  for (const c of D.criteria) {
+    const vs = an.findings.filter(f => f.criterion === c.id).map(f => effVerdict(f, withDecisions)).filter(Boolean);
+    const v = vs.length ? Math.min(...vs.map(x => VAL[x])) : 1;
+    num += v * c.weight; den += c.weight;
+  }
+  return Math.round(num / den * 100);
+}
+const needsDecision = f => f.verdict !== "ok";
+// Оценка звонка 1–3: 1 — критично (нарушен критичный критерий или < 50), 2 — есть замечания, 3 — хорошо.
+function rate(an, withDecisions){
+  const critMiss = an.findings.some(f => CRIT[f.criterion].critical && effVerdict(f, withDecisions) === "miss");
+  const sc = score(an, withDecisions);
+  return critMiss || sc < 50 ? 1 : sc < 80 ? 2 : 3;
+}
+const RATE = {1: ["miss", "1 · критично"], 2: ["partial", "2 · есть замечания"], 3: ["ok", "3 · хорошо"]};
+const topicOf = d => (S.an[d.id] && S.an[d.id].topic) || (d.pre && d.pre.topic) || "Другое";
+function dialogRate(d){
+  const saved = S.reviews.filter(r => r.dialogId === d.id).sort((a, b) => b.savedAt.localeCompare(a.savedAt))[0];
+  if (saved && saved.rating) return saved.rating;
+  if (S.an[d.id]) return rate(S.an[d.id], true);
+  if (d.pre) return rate(d.pre, false);
+  return 0;
+}
+const pending = an => an.findings.filter(f => needsDecision(f) && !f.decision).length;
+
+// ---------- storage ----------
+async function loadReviews(){
+  try {
+  } catch(e) {}
+  if (S.api) { try { const r = await fetch("api/reviews"); if (r.ok) { S.reviews = await r.json(); S.store = "server"; return; } } catch(e) {} }
+  try { S.reviews = JSON.parse(localStorage.getItem("signal-reviews") || "[]"); } catch(e) { S.reviews = []; }
+  S.store = "local";
+}
+async function saveReview(rv){
+  S.reviews = S.reviews.filter(x => x.id !== rv.id).concat(rv);
+  try {
+    if (S.store === "server") { const r = await fetch("api/reviews", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(rv)}); if (r.ok) return "в reviews/ на сервере"; }
+  } catch(e) {}
+  try { localStorage.setItem("signal-reviews", JSON.stringify(S.reviews)); return "в этом браузере"; } catch(e) { return "только до перезагрузки"; }
+}
+
+// ---------- render ----------
+const cur = () => dialogs.find(d => d.id === S.sel);
+const turnTxt = (d, id) => d.turns.find(t => t.id === id);
+function status(d){
+  if (S.reviews.some(r => r.dialogId === d.id)) return ["done", "Разбор сохранён"];
+  if (S.an[d.id]) return ["work", "На проверке"];
+  return ["", "Не разобран"];
+}
+function render(){
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.view === S.view));
+  ["review","topics","experiments","saved","rules"].forEach(v => $("#v-" + v).hidden = S.view !== v);
+  $("#savedN").textContent = S.reviews.length ? "· " + S.reviews.length : "";
+  if (S.view === "review") renderReview(); else if (S.view === "topics") renderTopics(); else if (S.view === "experiments") renderExperiments(); else if (S.view === "saved") renderSaved(); else renderRules();
+}
+
+function renderReview(){
+  const d = cur(), an = S.an[d.id];
+  const ops = [...new Set(dialogs.map(x => x.operator))];
+  const F = [["all","Все"],["1","Критично"],["2","Замечания"],["3","Хорошо"],["new","Не проверены"]];
+  $("#filters").innerHTML = F.map(([k, l]) => `<button class="chip" data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join("") +
+    `<select id="opSel" aria-label="Оператор"><option value="">Все операторы</option>${ops.map(o => `<option ${S.op === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>` +
+    `<select id="topSel" aria-label="Тема"><option value="">Все темы</option>${D.topics.map(o => `<option ${S.topic === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+  const list = dialogs.map(x => ({x, r: dialogRate(x), st: status(x)}))
+    .filter(({x, r, st}) => (!S.op || x.operator === S.op) && (!S.topic || topicOf(x) === S.topic) && (S.filter === "all" || (S.filter === "new" ? st[0] !== "done" : String(r) === S.filter)))
+    .sort((a, b) => (a.r || 9) - (b.r || 9));
+  $("#queue").innerHTML = list.length ? list.map(({x, r, st: [c, t]}) => `<button class="qi" data-dlg="${esc(x.id)}" aria-current="${x.id === S.sel}"><b>${esc(x.title)}</b><small>${esc(x.id)} · ${esc(x.operator)} · ${esc(topicOf(x))}${!S.an[x.id] && x.pre && x.pre.topicUncertain ? " (?)" : ""}</small>${r ? `<span class="pill p-${RATE[r][0]}">${RATE[r][1]}</span> ` : ""}<span class="st ${c}">${t}</span></button>`).join("")
+    : `<div class="empty">Нет разговоров под этот фильтр</div>`;
+  $("#dTitle").textContent = d.title;
+  $("#dMeta").textContent = `${d.id} · ${d.operator} · ${d.date} · тема: ${topicOf(d)} · учебный диалог`;
+
+  const act = an && an.findings.find(f => f.id === S.active);
+  const mark = {};
+  if (an) for (const f of an.findings) { const v = effVerdict(f, true) || "check"; for (const id of f.evidence) { const prev = mark[id]; if (!prev || VAL[v] < (VAL[prev] ?? 2)) mark[id] = v === null ? "check" : v; } }
+  $("#transcript").innerHTML = d.turns.map(t => {
+    const cls = ["turn", t.role, mark[t.id] ? "v-" + mark[t.id] : "", act && act.evidence.includes(t.id) ? "hl" : "", act && act.context.includes(t.id) ? "ctx" : ""].join(" ");
+    return `<div class="${cls}" id="turn-${t.id}"><div class="who"><span class="tid">${t.id} · ${t.time}</span>${WHO[t.role]}</div><div>${esc(t.text)}</div></div>`;
+  }).join("");
+
+  $("#runBox").innerHTML = S.busy ? `<span class="sub" id="streamTxt">${esc(S.stream)}</span>`
+    : `<select id="modeSel" aria-label="Режим разбора">${Object.entries(MODES).map(([k, l]) => `<option value="${k}" ${S.mode === k ? "selected" : ""} ${k !== "local" && !D.llm.configured ? "disabled" : ""}>${l}</option>`).join("")}</select><button class="pri" id="runBtn">${an ? "Разобрать заново" : "Запустить разбор"}</button>`;
+
+  if (!an) { $("#findings").innerHTML = `<div class="empty">Субагенты найдут факты и проверят критерии, мета-агент соберёт вывод с основаниями. Режим «Локально» работает без LLM и без интернета. Вы подтвердите, уточните или снимете вывод, и разбор уйдёт оператору.</div>`; $("#final").innerHTML = ""; return; }
+
+  const q = (id, ev) => { const t = turnTxt(d, id); return t ? `<div class="q ${ev ? "ev" : ""}" data-turn="${id}"><span>${id} · ${t.time} ${WHO[t.role]}:</span> ${esc(t.text)}</div>` : ""; };
+  $("#findings").innerHTML = `<div class="sum"><div class="lbl" style="margin-top:0">Итог мета-агента · ${esc(MODES[an.mode])}${an.llmModel ? " (" + esc(an.llmModel) + ")" : ""} · тема: ${esc(an.topic)}${an.topicUncertain ? " (неуверенно, проверьте)" : ""}</div>${esc(an.summary)}${(an.notes || []).map(n => `<p class="note">${esc(n)}</p>`).join("")}</div>` +
+    an.findings.map(f => {
+      const c = CRIT[f.criterion], dec = f.decision, ev = effVerdict(f, true);
+      let decHtml = "";
+      if (dec) decHtml = `<div class="dec"><b>${dec.type === "reject" ? "Снято руководителем" : dec.type === "edit" ? "Уточнено: " + VERD[dec.verdict] : "Подтверждено"}</b>${dec.reason ? ". " + esc(dec.reason) : ""}${dec.comment ? `<br>Для оператора: ${esc(dec.comment)}` : ""}${dec.focus ? `<br>Обсудить реплику ${esc(dec.focus)}` : ""} <button data-undo="${f.id}" style="min-height:32px;padding:2px 10px;margin-left:6px">Отменить</button></div>`;
+      const form = S.form && S.form.id === f.id ? formHtml(f) : "";
+      const acts = needsDecision(f) && !dec && !form ? `<div class="acts">${f.verdict !== "check" ? `<button class="pri" data-dec="confirm" data-f="${f.id}">Подтвердить</button>` : ""}<button data-dec="edit" data-f="${f.id}">${f.verdict === "check" ? "Это нарушение" : "Уточнить"}</button><button data-dec="reject" data-f="${f.id}">Снять</button></div>` : "";
+      return `<article class="f ${S.active === f.id ? "on" : ""}" data-card="${f.id}">
+        <div class="ftop"><span class="pill p-${ev || "check"}">${VERD[ev || "check"]}</span><span class="pill p-crit">${esc(c.id)} ${esc(c.name)}</span><span class="pill p-crit">уверенность: ${esc(f.confidence)}</span><span class="pill p-crit">${esc(f.source || "")}</span></div>
+        <h3>${esc(f.title)}</h3>
+        ${f.noBasis ? `<p class="warn">Агент не привёл реплик-оснований. Вывод переведён в «нужна проверка».</p>` : ""}
+        ${f.dropped ? `<p class="note">Отброшено ссылок на несуществующие реплики: ${f.dropped}</p>` : ""}
+        <p>${esc(f.reasoning)}</p>
+        ${f.evidence.length ? `<div class="lbl">Основание</div>${f.evidence.map(id => q(id, true)).join("")}` : ""}
+        ${f.context.length ? `<div class="lbl">Как продолжился разговор</div>${f.context.map(id => q(id, false)).join("")}` : ""}
+        ${f.suggestion ? `<div class="lbl">Что могло помочь клиенту</div><p>${esc(f.suggestion)}</p>` : ""}
+        ${f.betterPhrase ? `<div class="lbl">Пример фразы</div><p>${esc(f.betterPhrase)}</p>` : ""}
+        ${decHtml}${acts}${form}</article>`;
+    }).join("");
+
+  const p = pending(an), sA = score(an, false), sF = score(an, true);
+  const rej = an.findings.filter(f => f.decision && f.decision.type === "reject").length;
+  $("#final").innerHTML = `<section class="final"><h2>Итоговый разбор для оператора</h2>
+    <div class="scores"><div class="score"><b>${sA}</b><small>оценка агента, из 100</small></div><div class="score"><b>${p ? "—" : sF}</b><small>после решения руководителя</small></div><div class="score"><b>${rej}</b><small>замечаний снято</small></div><div class="score"><b>${p ? "—" : rate(an, true)}</b><small>оценка звонка от 1 до 3</small></div></div>
+    ${p ? `<p class="warn">Осталось решить по выводам: ${p}</p>` : `<p class="note">Снятые замечания не попадут оператору как ошибки и не снижают оценку.</p>`}
+    <label class="lbl" for="svNote">Комментарий руководителя</label><textarea id="svNote" placeholder="Что обсудить на встрече один на один">${esc(an.note || "")}</textarea>
+    <div class="acts"><button class="pri" id="saveBtn" ${p ? "disabled" : ""}>Сохранить разбор</button></div></section>`;
+}
+
+function formHtml(f){
+  const d = cur(), turns = [...f.evidence, ...f.context];
+  const opts = d.turns.map(t => `<option value="${t.id}" ${turns[0] === t.id ? "selected" : ""}>${t.id} ${WHO[t.role]}: ${esc(t.text.slice(0, 60))}</option>`).join("");
+  if (S.form.type === "reject") return `<div class="form"><label class="lbl">Почему вывод неверен (обязательно)<textarea id="fReason" placeholder="Например: адрес подтверждён в T3–T4"></textarea></label>
+    <label class="lbl">Реплика, которая снимает замечание<select id="fFocus"><option value="">Не указывать</option>${opts}</select></label>
+    <div class="acts"><button class="pri" data-fsave="${f.id}">Снять замечание</button><button data-fcancel>Отмена</button></div></div>`;
+  return `<div class="form"><label class="lbl">Оценка<select id="fVerdict"><option value="miss" ${f.verdict === "miss" ? "selected" : ""}>Нарушение</option><option value="partial" ${f.verdict !== "miss" ? "selected" : ""}>Частично</option></select></label>
+    <label class="lbl">Какую реплику обсудить<select id="fFocus">${opts}</select></label>
+    <label class="lbl">Комментарий для оператора<textarea id="fComment">${esc(f.suggestion)}</textarea></label>
+    <div class="acts"><button class="pri" data-fsave="${f.id}">Сохранить уточнение</button><button data-fcancel>Отмена</button></div></div>`;
+}
+
+function buildReview(){
+  const d = cur(), an = S.an[d.id], note = $("#svNote").value.trim();
+  const qt = id => { const t = turnTxt(d, id); return t ? `${id} (${t.time}) ${WHO[t.role]}: «${t.text}»` : id; };
+  const items = an.findings.filter(f => f.verdict !== "ok" && f.decision && f.decision.type !== "reject").map(f => ({
+    criterion: f.criterion, title: f.title, verdict: effVerdict(f, true), focus: f.decision.focus || f.evidence[0] || "",
+    quotes: [...f.evidence, ...f.context].map(qt), missed: f.reasoning, action: f.decision.comment || f.suggestion, phrase: f.betterPhrase}));
+  const removed = an.findings.filter(f => f.decision && f.decision.type === "reject").map(f => ({criterion: f.criterion, title: f.title, reason: f.decision.reason, focus: f.decision.focus || ""}));
+  const good = an.findings.filter(f => f.verdict === "ok").map(f => ({criterion: f.criterion, title: f.title, quotes: f.evidence.map(qt)}));
+  const decided = an.findings.filter(f => f.decision);
+  return {id: d.id + "-" + Date.now(), dialogId: d.id, topic: topicOf(d), title: d.title, operator: d.operator, date: d.date, savedAt: new Date().toISOString(), source: an.source,
+    scoreAgent: score(an, false), scoreFinal: score(an, true), rating: rate(an, true), summary: an.summary, note, items, removed, good,
+    decisions: decided.map(f => ({criterion: f.criterion, type: f.decision.type, agentVerdict: f.verdict}))};
+}
+
+function reviewText(r){
+  const L = [`Разбор разговора ${r.dialogId} · ${r.operator} · ${r.date}`, `Оценка: ${r.rating ? RATE[r.rating][1] + ", " : ""}${r.scoreFinal} из 100`, ""];
+  if (r.items.length) { L.push("Что учесть в следующем разговоре:"); r.items.forEach((it, i) => { L.push(`${i + 1}. ${it.title} (${CRIT[it.criterion].name}, ${VERD[it.verdict].toLowerCase()})`); it.quotes.forEach(q => L.push("   " + q)); if (it.action) L.push("   Что могло помочь: " + it.action); if (it.phrase) L.push("   Пример: " + it.phrase); }); L.push(""); }
+  if (r.good.length) { L.push("Что получилось:"); r.good.forEach(g => L.push("• " + g.title)); L.push(""); }
+  if (r.removed.length) { L.push("Снято руководителем (не ошибка):"); r.removed.forEach(x => L.push(`• ${x.title}: ${x.reason}`)); L.push(""); }
+  if (r.note) L.push("Комментарий руководителя: " + r.note);
+  return L.join("\n").trim();
+}
+
+function renderTopics(){
+  const rows = D.week.map(w => {
+    const mine = S.reviews.filter(r => r.topic === w.topic);
+    const calls = w.calls + mine.length;
+    const red = (w.red * w.calls + mine.filter(r => r.rating === 1).length) / calls;
+    const avg = Math.round((w.avg * w.calls + mine.reduce((a, r) => a + r.scoreFinal, 0)) / calls);
+    return {...w, calls, red, avg, mine: mine.length};
+  }).sort((a, b) => b.red - a.red);
+  const maxRed = Math.max(...rows.map(r => r.red));
+  $("#topicList").innerHTML = rows.map((r, i) => `<article class="card">
+    <div class="ftop"><span class="pill p-${r.red >= .3 ? "miss" : r.red >= .2 ? "partial" : "ok"}">${Math.round(r.red * 100)}% критичных</span><span class="pill p-crit">${r.calls} звонков${r.mine ? `, из них ${r.mine} ваших` : ""}</span><span class="pill p-crit">средняя оценка ${r.avg}</span><span class="pill p-crit">ошибка повторяется после разбора: ${Math.round(r.repeat * 100)}%</span></div>
+    <h3>${i + 1}. ${esc(r.topic)}</h3>
+    <div class="bar"><span>Доля критичных</span><div><i style="width:${Math.round(r.red / maxRed * 100)}%;background:var(--red)"></i></div><span>${Math.round(r.red * 100)}%</span></div>
+    <div class="lbl">Где проседает: ${esc(r.weak)} ${esc(CRIT[r.weak].name)}</div><p>${esc(r.pattern)}</p>
+    <div class="lbl">Что сработало в лучших разговорах</div><p>${esc(r.fix)}</p>
+    <div class="acts"><button data-topic="${esc(r.topic)}">Разговоры по теме</button></div></article>`).join("");
+}
+
+function renderExperiments(){
+  const pct = x => (Math.round(x * 1000) / 10) + "%";
+  $("#expList").innerHTML = D.experiments.map(e => {
+    const t = e.test, cls = e.status.startsWith("есть") ? "ok" : e.status === "мало данных" ? "partial" : "check";
+    return `<article class="card"><div class="ftop"><span class="pill p-${cls}">${esc(e.status)}</span><span class="pill p-crit">${esc(e.audience)}</span><span class="pill p-crit">тема: ${esc(e.topic)}</span></div>
+      <h3>${esc(e.hypothesis)}</h3>
+      <p class="note">Деление: ${esc(e.unit)}. Метрика: ${esc(e.metric)}. Защитная метрика: ${esc(e.guardrail)}.</p>
+      <div class="bars">${e.variants.map((v, i) => `<div class="bar"><span>${esc(v.name)}</span><div><i style="width:${Math.round(v.success / v.n * 100)}%"></i></div><span>${pct(v.success / v.n)}</span></div><p class="note" style="margin:0">${v.success} из ${v.n}${e.banditShares ? ` · бандит отдаёт ${Math.round(e.banditShares[i] * 100)}% трафика` : ""}</p>`).join("")}</div>
+      <p>Разница ${t.diff > 0 ? "+" : ""}${(t.diff * 100).toFixed(1)} п.п., p = ${t.p.toFixed(3)}. Чтобы заметить разницу в ${Math.round(e.minDetectable * 100)} п.п., нужно около ${e.needPerArm} наблюдений на вариант.</p></article>`;
+  }).join("");
+}
+
+function renderSaved(){
+  const rs = [...S.reviews].sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+  const where = {db: "в общей базе артефакта", server: "на сервере, папка reviews/", local: "в этом браузере"}[S.store] || "";
+  $("#savedList").innerHTML = rs.length ? `<p class="note">Разборы хранятся ${where}.</p>` + rs.map(r => `<div class="card"><div class="ftop"><span class="pill p-crit">${esc(r.dialogId)}</span><span class="pill p-crit">${esc(r.operator)}</span><span class="pill p-${r.scoreFinal >= 80 ? "ok" : r.scoreFinal >= 50 ? "partial" : "miss"}">${esc(r.scoreFinal)} из 100</span></div><h3>${esc(r.title)}</h3><pre>${esc(reviewText(r))}</pre><div class="acts"><button data-copy="${esc(r.id)}">Скопировать для оператора</button></div></div>`).join("")
+    : `<div class="empty">Пока нет сохранённых разборов. Разберите разговор и нажмите «Сохранить разбор».</div>`;
+  const all = rs.flatMap(r => r.decisions || []);
+  const by = D.criteria.map(c => { const x = all.filter(a => a.criterion === c.id); return {c, n: x.length, ok: x.filter(a => a.type !== "reject").length}; }).filter(x => x.n);
+  const tot = all.length, agree = all.filter(a => a.type === "confirm").length, edit = all.filter(a => a.type === "edit").length;
+  $("#stats").innerHTML = tot ? `<div class="scores"><div class="score"><b>${Math.round((agree + edit) / tot * 100)}%</b><small>выводов агента принято</small></div><div class="score"><b>${agree}</b><small>подтверждено как есть</small></div><div class="score"><b>${edit}</b><small>уточнено</small></div><div class="score"><b>${tot - agree - edit}</b><small>снято</small></div></div>
+    <div class="lbl">Доля принятых выводов по критериям</div><div class="bars">${by.map(x => `<div class="bar"><span>${esc(x.c.id)} ${esc(x.c.name)}</span><div><i style="width:${Math.round(x.ok / x.n * 100)}%"></i></div><span>${x.ok} из ${x.n}</span></div>`).join("")}</div>
+    <p class="note">Метрика для пилота: если по критерию руководители часто снимают выводы, правило критерия или промпт нужно уточнить.</p>`
+    : `<div class="empty">Здесь появится доля выводов агента, которые руководитель подтвердил, уточнил или снял.</div>`;
+}
+
+function renderRules(){
+  $("#critTable").innerHTML = `<thead><tr><th>Код</th><th>Критерий</th><th>Вес</th><th>Правило</th></tr></thead><tbody>${D.criteria.map(c => `<tr><td>${c.id}</td><td>${esc(c.name)}${c.critical ? " · критичный" : ""}</td><td class="n">${c.weight}</td><td>${esc(c.rule)}</td></tr>`).join("")}</tbody>`;
+  $("#catTable").innerHTML = `<thead><tr><th>Тариф</th><th>Скорость</th><th>По акции</th><th>После акции*</th><th>Активация</th><th>Источник</th></tr></thead><tbody>${D.catalog.map(t => `<tr><td>${esc(t.name)}</td><td class="n">${esc(t.speed)}</td><td class="n">${t.promo} ₽</td><td class="n">${t.afterPromo} ₽</td><td class="n">${t.activation} ₽</td><td><a href="${esc(t.url)}">skynet.ru</a></td></tr>`).join("")}</tbody>`;
+  $("#srcNote").textContent = "* " + D.promoRules + " " + D.sourceNote;
+}
+
+let tt; function toast(m){ const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 3200); }
+
+// ---------- events ----------
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button, .q, [data-card]"); if (!b) return;
+  const an = S.an[S.sel];
+  if (b.dataset.view) { S.view = b.dataset.view; render(); return; }
+  if (b.dataset.topic) { S.topic = b.dataset.topic; S.filter = "all"; S.view = "review"; render(); return; }
+  if (b.dataset.filter) { S.filter = b.dataset.filter; render(); return; }
+  if (b.dataset.dlg) { S.sel = b.dataset.dlg; S.active = null; S.form = null; render(); return; }
+  if (b.id === "runBtn") return runAgent();
+  if (b.id === "addDlg") { $("#addErr").textContent = ""; $("#dlgAdd").showModal(); return; }
+  if (b.id === "addCancel") { $("#dlgAdd").close(); return; }
+  if (b.id === "addOk") return addDialog();
+  if (b.dataset.turn) { const el = $("#turn-" + b.dataset.turn); if (el) { el.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center"}); el.classList.add("hl"); } return; }
+  if (b.dataset.dec) {
+    const f = an.findings.find(x => x.id === b.dataset.f); S.active = f.id;
+    if (b.dataset.dec === "confirm") { f.decision = {type: "confirm", verdict: f.verdict}; S.form = null; }
+    else S.form = {id: f.id, type: b.dataset.dec};
+    keepNote(); render(); return;
+  }
+  if (b.dataset.fsave) {
+    const f = an.findings.find(x => x.id === b.dataset.fsave);
+    if (S.form.type === "reject") { const reason = $("#fReason").value.trim(); if (!reason) { toast("Укажите, почему вывод неверен"); return; } f.decision = {type: "reject", reason, focus: $("#fFocus").value}; }
+    else f.decision = {type: "edit", verdict: $("#fVerdict").value, focus: $("#fFocus").value, comment: $("#fComment").value.trim()};
+    S.form = null; keepNote(); render(); return;
+  }
+  if (b.hasAttribute("data-fcancel")) { S.form = null; keepNote(); render(); return; }
+  if (b.dataset.undo) { an.findings.find(x => x.id === b.dataset.undo).decision = null; keepNote(); render(); return; }
+  if (b.id === "saveBtn") { const rv = buildReview(); const where = await saveReview(rv); toast("Разбор сохранён " + where); render(); return; }
+  if (b.dataset.copy) { const r = S.reviews.find(x => x.id === b.dataset.copy); try { await navigator.clipboard.writeText(reviewText(r)); toast("Текст скопирован"); } catch(err) { toast("Не удалось скопировать: выделите текст вручную"); } return; }
+  if (b.dataset.card && !e.target.closest("button,textarea,select,input")) { S.active = S.active === b.dataset.card ? null : b.dataset.card; keepNote(); render(); }
+});
+document.addEventListener("change", e => { if (e.target.id === "modeSel") { S.mode = e.target.value; } if (e.target.id === "opSel") { S.op = e.target.value; render(); } if (e.target.id === "topSel") { S.topic = e.target.value; render(); } });
+function keepNote(){ const n = $("#svNote"), an = S.an[S.sel]; if (n && an) an.note = n.value; }
+
+function addDialog(){
+  const raw = $("#addText").value.split(/\n+/).map(s => s.trim()).filter(Boolean), turns = [];
+  for (const line of raw) {
+    const m = line.match(/^(оператор|о|operator|клиент|абонент|к|client)\s*[:\-—]\s*(.*)$/i);
+    if (m) turns.push({role: /^(о|оп|operator)/i.test(m[1]) ? "o" : "c", text: m[2]});
+    else if (turns.length) turns[turns.length - 1].text += " " + line;
+  }
+  if (turns.length < 2) { $("#addErr").textContent = "Нужно хотя бы две реплики с «Оператор:» и «Клиент:»."; return; }
+  const id = "D-U" + (dialogs.length + 1);
+  dialogs.push({custom: true, id, title: $("#addTitle").value.trim() || "Свой разговор", operator: $("#addOp").value.trim() || "Оператор", date: new Date().toLocaleDateString("ru-RU"), channel: "Загружен вручную",
+    turns: withTime(turns.map((t, i) => ({id: "T" + (i + 1), role: t.role, text: t.text})))});
+  S.sel = id; S.active = null; $("#dlgAdd").close(); render();
+}
+
+setBadge(); await loadReviews(); render();
+})();
+</script>
+</body>
+</html>
