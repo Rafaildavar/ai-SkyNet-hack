@@ -41,7 +41,7 @@ CACHE = Path(__file__).resolve().parent.parent / ".llm_cache"
 
 def ask(prompt: str) -> str:
     """Запрос к модели. Ответы кэшируются по хэшу модели и промпта: повторный разбор того же звонка мгновенный."""
-    key = hashlib.sha256((model_name() + "\n" + prompt).encode()).hexdigest()[:32]
+    key = hashlib.sha256((os.environ.get("LLM_BASE_URL", "") + "\n" + model_name() + "\n" + prompt).encode()).hexdigest()[:32]
     hit = CACHE / f"{key}.txt"
     if hit.exists():
         return hit.read_text("utf-8")

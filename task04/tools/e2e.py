@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from signal_review import audio, data, meta  # noqa: E402
+from signal_review import audio, data, graph  # noqa: E402
 
 WHO = {"o": "Оператор", "c": "Клиент"}
 TIPS = {  # как улучшить: что делать и пример фразы (те же, что в интерфейсе)
@@ -83,7 +83,7 @@ def main():
     timing["аудио (распознавание, роли, голос)"] = round(time.time() - t, 1)
     turns = data.prepare_turns(p["turns"])
     t = time.time()
-    r = meta.analyze({"id": Path(a.audio).stem, "turns": turns, "audio": p["audio"]}, a.mode)
+    r = graph.run({"id": Path(a.audio).stem, "turns": turns, "audio": p["audio"]}, a.mode)
     timing["разбор (факты, скрипт, компетенции, клиент)"] = round(time.time() - t, 1)
     (out / "review.json").write_text(json.dumps({"turns": turns, "audio": p["audio"], "review": r}, ensure_ascii=False, indent=1), "utf-8")
     (out / "report.md").write_text(report(r, turns, timing), "utf-8")

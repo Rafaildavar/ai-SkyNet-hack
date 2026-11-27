@@ -17,6 +17,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 from functools import lru_cache
 
 import numpy as np
@@ -74,6 +75,10 @@ def available() -> dict:
     return {"ffmpeg": bool(shutil.which("ffmpeg")), "asr": backend}
 
 
+# Модели одни на процесс; ThreadingHTTPServer обслуживает запросы в потоках — загрузка и вызовы под одним замком
+MODEL_LOCK = threading.RLock()
+
+
 @lru_cache
 def _gigaam():
     import gigaam
@@ -108,7 +113,7 @@ def emotion(seg: np.ndarray) -> dict | None:
         return None
     import tempfile
     from scipy.io import wavfile
-    with tempfile.NamedTemporaryFile(suffix=".wav") as f:
+    with tempfile.NamedTemporaryFile(suffix=".wav") as f, MODEL_LOCK:
         wavfile.write(f.name, SR, (np.clip(seg[: SR * 15], -1, 1) * 32767).astype(np.int16))
         p = _gigaam_emo().get_probs(f.name)
     return {k: round(float(v), 3) for k, v in p.items()}
@@ -118,8 +123,8 @@ def _gigaam_words(audio: np.ndarray) -> list[tuple[float, float, str]]:
     """GigaAM-v4: длинная запись режется встроенным VAD, у каждого слова — таймкоды."""
     import tempfile
     from scipy.io import wavfile
-    m = _gigaam()
-    with tempfile.NamedTemporaryFile(suffix=".wav") as f:
+    with tempfile.NamedTemporaryFile(suffix=".wav") as f, MODEL_LOCK:
+        m = _gigaam()
         wavfile.write(f.name, SR, (np.clip(audio, -1, 1) * 32767).astype(np.int16))
         pick = lambda r: r["e2e"] if isinstance(r, dict) else r  # v4: две головы (e2e/raw), v3 — один результат
         if len(audio) / SR <= 20:
