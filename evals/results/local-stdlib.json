@@ -1,0 +1,758 @@
+{
+  "version": "local-stdlib",
+  "suite": "0fcef24b1fef",
+  "data": "учебные",
+  "topic_mode": "local",
+  "repeats": 1,
+  "python": "3.12.9",
+  "scikit_learn": null,
+  "topics": {
+    "accuracy": {
+      "right": 8,
+      "total": 14,
+      "rate": 0.5714285714285714
+    },
+    "macro_f1": 0.5587301587301587,
+    "per_class": {
+      "Пропал интернет": {
+        "support": 2,
+        "precision": 0.2857142857142857,
+        "recall": 1.0,
+        "f1": 0.4444444444444444
+      },
+      "Низкая скорость": {
+        "support": 2,
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6666666666666666
+      },
+      "Не работает роутер": {
+        "support": 2,
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6666666666666666
+      },
+      "Дорогой тариф": {
+        "support": 2,
+        "precision": 0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "Отключение и расторжение": {
+        "support": 2,
+        "precision": 0.6666666666666666,
+        "recall": 1.0,
+        "f1": 0.8
+      },
+      "Подключение и смена тарифа": {
+        "support": 2,
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6666666666666666
+      },
+      "Другое": {
+        "support": 2,
+        "precision": 1.0,
+        "recall": 0.5,
+        "f1": 0.6666666666666666
+      }
+    },
+    "confusion": {
+      "Пропал интернет": {
+        "Пропал интернет": 2,
+        "Низкая скорость": 0,
+        "Не работает роутер": 0,
+        "Дорогой тариф": 0,
+        "Отключение и расторжение": 0,
+        "Подключение и смена тарифа": 0,
+        "Другое": 0
+      },
+      "Низкая скорость": {
+        "Пропал интернет": 1,
+        "Низкая скорость": 1,
+        "Не работает роутер": 0,
+        "Дорогой тариф": 0,
+        "Отключение и расторжение": 0,
+        "Подключение и смена тарифа": 0,
+        "Другое": 0
+      },
+      "Не работает роутер": {
+        "Пропал интернет": 1,
+        "Низкая скорость": 0,
+        "Не работает роутер": 1,
+        "Дорогой тариф": 0,
+        "Отключение и расторжение": 0,
+        "Подключение и смена тарифа": 0,
+        "Другое": 0
+      },
+      "Дорогой тариф": {
+        "Пропал интернет": 2,
+        "Низкая скорость": 0,
+        "Не работает роутер": 0,
+        "Дорогой тариф": 0,
+        "Отключение и расторжение": 0,
+        "Подключение и смена тарифа": 0,
+        "Другое": 0
+      },
+      "Отключение и расторжение": {
+        "Пропал интернет": 0,
+        "Низкая скорость": 0,
+        "Не работает роутер": 0,
+        "Дорогой тариф": 0,
+        "Отключение и расторжение": 2,
+        "Подключение и смена тарифа": 0,
+        "Другое": 0
+      },
+      "Подключение и смена тарифа": {
+        "Пропал интернет": 0,
+        "Низкая скорость": 0,
+        "Не работает роутер": 0,
+        "Дорогой тариф": 0,
+        "Отключение и расторжение": 1,
+        "Подключение и смена тарифа": 1,
+        "Другое": 0
+      },
+      "Другое": {
+        "Пропал интернет": 1,
+        "Низкая скорость": 0,
+        "Не работает роутер": 0,
+        "Дорогой тариф": 0,
+        "Отключение и расторжение": 0,
+        "Подключение и смена тарифа": 0,
+        "Другое": 1
+      }
+    },
+    "stability": {
+      "1": {
+        "any": 0.5714285714285714,
+        "all": 0.5714285714285714
+      }
+    },
+    "cases": [
+      {
+        "id": "topic-01",
+        "expected": "Пропал интернет",
+        "trials": [
+          {
+            "prediction": "Пропал интернет",
+            "model": "ключевые слова (без scikit-learn)",
+            "uncertain": false
+          }
+        ]
+      },
+      {
+        "id": "topic-02",
+        "expected": "Пропал интернет",
+        "trials": [
+          {
+            "prediction": "Пропал интернет",
+            "model": "ключевые слова (без scikit-learn)",
+            "uncertain": false
+          }
+        ]
+      },
+      {
+        "id": "topic-03",
+        "expected": "Низкая скорость",
+        "trials": [
+          {
+            "prediction": "Пропал интернет",
+            "model": "ключевые слова (без scikit-learn)",
+            "uncertain": false
+          }
+        ]
+      },
+      {
+        "id": "topic-04",
+        "expected": "Низкая скорость",
+        "trials": [
+          {
+            "prediction": "Низкая скорость",
+            "model": "ключевые слова (без scikit-learn)",
+            "uncertain": false
+          }
+        ]
+      },
+      {
+        "id": "topic-05",
+        "expected": "Не работает роутер",
+        "trials": [
+          {
+            "prediction": "Пропал интернет",
+            "model": "ключевые слова (без scikit-learn)",
+            "uncertain": false
+          }
+        ]
+      },
+      {
+        "id": "topic-06",
+        "expected": "Не работает роутер",
+        "trials": [
+          {
+            "prediction": "Не работает роутер",
+            "model": "ключевые слова (без scikit-learn)",
+            "uncertain": false
+          }
+        ]
+      },
+      {
+        "id": "topic-07",
+        "expected": "Дорогой тариф",
+        "trials": [
+          {
+            "prediction": "Пропал интернет",
+            "model": "ключевые слова (без scikit-learn)",
+            "uncertain": false
+          }
+        ]
+      },
+      {
+        "id": "topic-08",
+        "expected": "Дорогой тариф",
+        "trials": [
+          {
+            "prediction": "Пропал интернет",
+            "model": "ключевые слова (без scikit-learn)",
+            "uncertain": false
+          }
+        ]
+      },
+      {
+        "id": "topic-09",
+        "expected": "Отключение и расторжение",
+        "trials": [
+          {
+            "prediction": "Отключение и расторжение",
+            "model": "ключевые слова (без scikit-learn)",
+            "uncertain": false
+          }
+        ]
+      },
+      {
+        "id": "topic-10",
+        "expected": "Отключение и расторжение",
+        "trials": [
+          {
+            "prediction": "Отключение и расторжение",
+            "model": "ключевые слова (без scikit-learn)",
+            "uncertain": false
+          }
+        ]
+      },
+      {
+        "id": "topic-11",
+        "expected": "Подключение и смена тарифа",
+        "trials": [
+          {
+            "prediction": "Подключение и смена тарифа",
+            "model": "ключевые слова (без scikit-learn)",
+            "uncertain": false
+          }
+        ]
+      },
+      {
+        "id": "topic-12",
+        "expected": "Подключение и смена тарифа",
+        "trials": [
+          {
+            "prediction": "Отключение и расторжение",
+            "model": "ключевые слова (без scikit-learn)",
+            "uncertain": false
+          }
+        ]
+      },
+      {
+        "id": "topic-13",
+        "expected": "Другое",
+        "trials": [
+          {
+            "prediction": "Пропал интернет",
+            "model": "ключевые слова (без scikit-learn)",
+            "uncertain": false
+          }
+        ]
+      },
+      {
+        "id": "topic-14",
+        "expected": "Другое",
+        "trials": [
+          {
+            "prediction": "Другое",
+            "model": "ключевые слова (без scikit-learn)",
+            "uncertain": false
+          }
+        ]
+      }
+    ]
+  },
+  "verdicts": {
+    "all": {
+      "right": 13,
+      "total": 29,
+      "rate": 0.4482758620689655
+    },
+    "critical": {
+      "right": 13,
+      "total": 13,
+      "rate": 1.0
+    },
+    "coverage": {
+      "right": 13,
+      "total": 29,
+      "rate": 0.4482758620689655
+    },
+    "violation_recall": {
+      "right": 6,
+      "total": 6,
+      "rate": 1.0
+    },
+    "violation_precision": {
+      "right": 6,
+      "total": 6,
+      "rate": 1.0
+    },
+    "grounding": {
+      "right": 17,
+      "total": 17,
+      "rate": 1.0
+    },
+    "invalid_evidence": [],
+    "per_criterion": {
+      "C1": {
+        "right": 0,
+        "total": 6,
+        "rate": 0.0
+      },
+      "C2": {
+        "right": 0,
+        "total": 3,
+        "rate": 0.0
+      },
+      "C3": {
+        "right": 5,
+        "total": 5,
+        "rate": 1.0
+      },
+      "C4": {
+        "right": 4,
+        "total": 4,
+        "rate": 1.0
+      },
+      "C5": {
+        "right": 4,
+        "total": 4,
+        "rate": 1.0
+      },
+      "C6": {
+        "right": 0,
+        "total": 6,
+        "rate": 0.0
+      },
+      "C7": {
+        "right": 0,
+        "total": 1,
+        "rate": 0.0
+      }
+    },
+    "cases": [
+      {
+        "dialog": "D-1042",
+        "criterion": "C1",
+        "expected": "ok",
+        "actual": "нет вывода"
+      },
+      {
+        "dialog": "D-1042",
+        "criterion": "C3",
+        "expected": "partial",
+        "actual": "partial"
+      },
+      {
+        "dialog": "D-1042",
+        "criterion": "C4",
+        "expected": "miss",
+        "actual": "miss"
+      },
+      {
+        "dialog": "D-1042",
+        "criterion": "C5",
+        "expected": "ok",
+        "actual": "ok"
+      },
+      {
+        "dialog": "D-1042",
+        "criterion": "C6",
+        "expected": "ok",
+        "actual": "нет вывода"
+      },
+      {
+        "dialog": "D-1042",
+        "criterion": "C7",
+        "expected": "partial",
+        "actual": "нет вывода"
+      },
+      {
+        "dialog": "D-1043",
+        "criterion": "C1",
+        "expected": "ok",
+        "actual": "нет вывода"
+      },
+      {
+        "dialog": "D-1043",
+        "criterion": "C3",
+        "expected": "ok",
+        "actual": "ok"
+      },
+      {
+        "dialog": "D-1043",
+        "criterion": "C4",
+        "expected": "ok",
+        "actual": "ok"
+      },
+      {
+        "dialog": "D-1043",
+        "criterion": "C5",
+        "expected": "ok",
+        "actual": "ok"
+      },
+      {
+        "dialog": "D-1043",
+        "criterion": "C6",
+        "expected": "ok",
+        "actual": "нет вывода"
+      },
+      {
+        "dialog": "D-1047",
+        "criterion": "C1",
+        "expected": "ok",
+        "actual": "нет вывода"
+      },
+      {
+        "dialog": "D-1047",
+        "criterion": "C2",
+        "expected": "partial",
+        "actual": "нет вывода"
+      },
+      {
+        "dialog": "D-1047",
+        "criterion": "C3",
+        "expected": "miss",
+        "actual": "miss"
+      },
+      {
+        "dialog": "D-1047",
+        "criterion": "C4",
+        "expected": "miss",
+        "actual": "miss"
+      },
+      {
+        "dialog": "D-1047",
+        "criterion": "C5",
+        "expected": "miss",
+        "actual": "miss"
+      },
+      {
+        "dialog": "D-1047",
+        "criterion": "C6",
+        "expected": "partial",
+        "actual": "нет вывода"
+      },
+      {
+        "dialog": "D-1051",
+        "criterion": "C1",
+        "expected": "partial",
+        "actual": "нет вывода"
+      },
+      {
+        "dialog": "D-1051",
+        "criterion": "C2",
+        "expected": "miss",
+        "actual": "нет вывода"
+      },
+      {
+        "dialog": "D-1051",
+        "criterion": "C3",
+        "expected": "partial",
+        "actual": "partial"
+      },
+      {
+        "dialog": "D-1051",
+        "criterion": "C6",
+        "expected": "miss",
+        "actual": "нет вывода"
+      },
+      {
+        "dialog": "D-1055",
+        "criterion": "C1",
+        "expected": "ok",
+        "actual": "нет вывода"
+      },
+      {
+        "dialog": "D-1055",
+        "criterion": "C2",
+        "expected": "ok",
+        "actual": "нет вывода"
+      },
+      {
+        "dialog": "D-1055",
+        "criterion": "C3",
+        "expected": "ok",
+        "actual": "ok"
+      },
+      {
+        "dialog": "D-1055",
+        "criterion": "C4",
+        "expected": "ok",
+        "actual": "ok"
+      },
+      {
+        "dialog": "D-1055",
+        "criterion": "C5",
+        "expected": "ok",
+        "actual": "ok"
+      },
+      {
+        "dialog": "D-1055",
+        "criterion": "C6",
+        "expected": "ok",
+        "actual": "нет вывода"
+      },
+      {
+        "dialog": "D-1060",
+        "criterion": "C1",
+        "expected": "ok",
+        "actual": "нет вывода"
+      },
+      {
+        "dialog": "D-1060",
+        "criterion": "C6",
+        "expected": "ok",
+        "actual": "нет вывода"
+      }
+    ]
+  },
+  "anchors": [
+    {
+      "id": "late-price",
+      "criterion": "C3",
+      "description": "Вопрос о цене и поздний ответ видны в одной карточке.",
+      "expected": "partial",
+      "refs": [
+        "T6",
+        "T11"
+      ],
+      "actual": "partial",
+      "pass": true,
+      "findings": [
+        {
+          "verdict": "partial",
+          "evidence": [
+            "T6",
+            "T7",
+            "T9"
+          ],
+          "context": [
+            "T11"
+          ]
+        },
+        {
+          "verdict": "partial",
+          "evidence": [
+            "T8",
+            "T9"
+          ],
+          "context": [
+            "T11"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "closed-address",
+      "criterion": "C1",
+      "description": "Клиент подтвердил адрес ответом «да» на закрытый вопрос в T3.",
+      "expected": "ok",
+      "refs": [
+        "T3"
+      ],
+      "actual": "нет вывода",
+      "pass": false,
+      "findings": []
+    },
+    {
+      "id": "price-now",
+      "criterion": "C3",
+      "description": "Стоимость названа сразу.",
+      "expected": "ok",
+      "refs": [
+        "T1",
+        "T2"
+      ],
+      "actual": "ok",
+      "pass": true,
+      "findings": [
+        {
+          "verdict": "ok",
+          "evidence": [
+            "T1",
+            "T2"
+          ],
+          "context": []
+        }
+      ]
+    },
+    {
+      "id": "price-never",
+      "criterion": "C3",
+      "description": "Оператор перешёл к визиту и так и не назвал стоимость.",
+      "expected": "miss",
+      "refs": [
+        "T1"
+      ],
+      "actual": "miss",
+      "pass": true,
+      "findings": [
+        {
+          "verdict": "miss",
+          "evidence": [
+            "T1",
+            "T2"
+          ],
+          "context": []
+        }
+      ]
+    },
+    {
+      "id": "plan-price-correct",
+      "criterion": "C5",
+      "description": "Цена после акции соответствует названному тарифу.",
+      "expected": "ok",
+      "refs": [
+        "T2"
+      ],
+      "actual": "ok",
+      "pass": true,
+      "findings": [
+        {
+          "verdict": "ok",
+          "evidence": [
+            "T2"
+          ],
+          "context": []
+        }
+      ]
+    },
+    {
+      "id": "plan-price-swapped",
+      "criterion": "C5",
+      "description": "850 рублей есть в учебном каталоге, но это цена после акции другого тарифа.",
+      "expected": "miss",
+      "refs": [
+        "T2"
+      ],
+      "actual": "ok",
+      "pass": false,
+      "findings": [
+        {
+          "verdict": "ok",
+          "evidence": [
+            "T2"
+          ],
+          "context": []
+        }
+      ]
+    }
+  ],
+  "reviews": [
+    {
+      "id": "confirm",
+      "pass": true,
+      "checks": {
+        "disposition": true,
+        "original_score": true,
+        "saved": true,
+        "operator_feedback": true,
+        "persisted_state": true
+      },
+      "response": "accepted",
+      "score_after": 58
+    },
+    {
+      "id": "revise",
+      "pass": true,
+      "checks": {
+        "disposition": true,
+        "original_score": true,
+        "saved": true,
+        "operator_feedback": true,
+        "persisted_state": true
+      },
+      "response": "accepted",
+      "score_after": 83
+    },
+    {
+      "id": "incomplete",
+      "pass": true,
+      "checks": {
+        "disposition": true,
+        "original_score": true,
+        "persisted_state": true
+      },
+      "response": "invalid",
+      "score_after": 58
+    },
+    {
+      "id": "unknown-turn",
+      "pass": true,
+      "checks": {
+        "disposition": true,
+        "original_score": true,
+        "persisted_state": true
+      },
+      "response": "invalid",
+      "score_after": 58
+    },
+    {
+      "id": "missing-reason",
+      "pass": true,
+      "checks": {
+        "disposition": true,
+        "original_score": true,
+        "persisted_state": true
+      },
+      "response": "invalid",
+      "score_after": 58
+    },
+    {
+      "id": "second-review",
+      "pass": true,
+      "checks": {
+        "disposition": true,
+        "original_score": true,
+        "persisted_state": true
+      },
+      "response": "conflict",
+      "score_after": 58
+    }
+  ],
+  "policies": {
+    "binding_and_score": true,
+    "model_timeout": true,
+    "invalid_references": true,
+    "mentor_trace": true
+  },
+  "policy_errors": {},
+  "analysis_errors": {},
+  "null": {
+    "verdicts": {
+      "right": 0,
+      "total": 29,
+      "rate": 0.0
+    },
+    "anchors": {
+      "right": 0,
+      "total": 6,
+      "rate": 0.0
+    }
+  }
+}
