@@ -62,8 +62,12 @@ def question_kind(text: str) -> str:
     return "generic"
 
 
+RHETORIC = re.compile(r"сколько можно|мне какое дело|почему я должен|вы издеваетесь|это нормально")
+
+
 def is_question(turn: dict) -> bool:
-    return turn["role"] == "c" and "?" in turn["text"]
+    """Вопрос клиента, на который нужен ответ. Риторические возгласы раздражения («Сколько можно?») не в счёт."""
+    return turn["role"] == "c" and "?" in turn["text"] and not RHETORIC.search(norm(turn["text"]))
 
 
 def extract(turns: list[dict]) -> dict:

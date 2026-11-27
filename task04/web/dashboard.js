@@ -1,0 +1,270 @@
+/* Дашборд РОПа: автоматически строится из разборов звонков (здесь — учебная выборка data/team.json).
+   Без внешних библиотек: графики — inline SVG, работает без интернета.
+   Структура: KPI → 3 главные незакрытые проблемы → отделы (раскрываются: кольца, проблемы отдела,
+   менеджеры → раскрываются: кольца, сильное/слабое, письмо) → все проблемы по категориям → инфографика. */
+(function () {
+  const C = {green: "#6fb316", navy: "#050d33", blue: "#196dff", red: "#eb5656", amber: "#f2a100", grey: "#a3aaae", teal: "#14a3a3", violet: "#7b5cff"};
+  const KN = {K1: "Приветствие", K2: "Потребности", K3: "Презентация", K4: "Возражения", K5: "Завершение", K6: "Эмпатия", K7: "Управление и фокус", K8: "Визуализация", K9: "Убедительность", K10: "Грамотная речь", K11: "Стрессоустойчивость"};
+  const SN = {S1: "Приветствие", S2: "Цель звонка", S3: "Адрес", S4: "Потребности", S5: "Презентация", S6: "Возражения", S7: "Оборудование", S8: "Дата визита", S9: "Резюме"};
+  const OBJ = {price: "Дорого / цена после акции", think: "«Подумаю»", rent: "Нет аренды", competitor: "У конкурента дешевле", doubt: "Сомнение в выгоде", quality: "Качество связи", cancel: "Хочу отключиться", anger: "Раздражение клиента"};
+  const OUT = {connect: "подключение", think: "думает", refuse: "отказ", resolved: "решено", callback: "перезвон", retained: "удержан", churn: "ушёл"};
+  // советы по компетенциям: что сделать, пример фразы, упражнение на неделю
+  const TIP = {
+    K1: ["Начинать с имени, компании и цели звонка, затем вопрос клиенту.", "«Добрый день, SkyNet, меня зовут Марина. Звоню по вашей заявке на подключение — удобно две минуты?»", "Запишите на диктофон 5 вариантов приветствия и выберите самый живой."],
+    K2: ["Задавать минимум два вопроса о задачах: кто пользуется и для чего.", "«Расскажите, кто дома будет пользоваться интернетом и для чего чаще всего — работа, фильмы, игры?»", "В каждом звонке недели задайте два вопроса о задачах до названия тарифа."],
+    K3: ["Называть один-два тарифа и связывать свойство с выгодой клиента.", "«Для созвонов вдвоём и игр сына подойдёт 400 Мбит/с: никто никому не будет мешать вечером».", "Для трёх тарифов подготовьте по фразе «свойство → выгода» под типичные задачи."],
+    K4: ["Отрабатывать возражение по СВАТ: согласиться, уточнить, аргументировать от потребности, задать направляющий вопрос.", "«Понимаю, важно знать цену заранее. Вы сравниваете с текущим провайдером? После акции 750 ₽, при годовой оплате 700 ₽. Записываю на завтра?»", "Разберите 3 своих возражения этой недели и перепишите ответы по СВАТ."],
+    K5: ["Заканчивать резюме: тариф, цена по акции и после, дата и время, адрес, оборудование.", "«Итак: тариф 100 Мбит/с, 1300 ₽ за 4 месяца, затем 750 ₽; мастер завтра в 16:00 на Лесную, 12; роутер берёте свой. Всё верно?»", "Сделайте шпаргалку-резюме из 5 пунктов и проговаривайте её в каждом звонке."],
+    K6: ["Повторять слова клиента и присоединяться к его ситуации.", "«Понимаю, без интернета вечером работать неудобно. Давайте разберёмся прямо сейчас».", "В каждом звонке найдите момент, чтобы перефразировать слова клиента."],
+    K7: ["Не говорить дольше 30 секунд подряд: после блока условий — вопрос клиенту.", "«Как вам такой вариант?» / «Что из этого для вас важнее?»", "Прослушайте свой самый длинный монолог и разбейте его вопросами."],
+    K8: ["Описывать, как это будет у клиента, с примерами из его жизни.", "«Вечером вы смотрите сериал, сын играет, и ничего не тормозит — 400 Мбит/с хватает на всех».", "Подготовьте по одному образу для работы из дома, игр и кино."],
+    K9: ["Проговаривать технологию по шагам: что будет сначала, что потом.", "«Мастер приедет завтра в 16:00, сначала проведёт кабель, затем настроит роутер и покажет личный кабинет».", "Опишите процесс подключения в 3 шагах и используйте в каждом звонке."],
+    K10: ["Убрать «нету», «не совсем», «условно»; держать темп 5–6 слогов в секунду.", "Вместо «аренды нету» — «роутер можно купить у техника или взять свой».", "Отметьте 3 слова-паразита в своей записи и замените их."],
+    K11: ["С нервным клиентом: не оправдываться и не повышать тон; признать проблему, назвать конкретный шаг и срок.", "«Понимаю ваше раздражение: два дня без интернета — это серьёзно. Я сейчас оформляю выезд мастера на завтра с 10 до 12 и сам проверю, что заявка ушла».", "Прослушайте запись нервного клиента и выпишите, где вы оправдывались вместо конкретного шага."]
+  };
+  const pct = x => Math.round(x * 100);
+  const avg = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0;
+  const f1 = x => (Math.round(x * 10) / 10).toString().replace(".", ",");
+  const rub = x => Math.round(x).toLocaleString("ru-RU") + " ₽";
+  const rubShort = x => x >= 1e6 ? f1(x / 1e6) + " млн ₽" : x >= 1e3 ? Math.round(x / 1e3) + " тыс. ₽" : rub(x);
+
+  function agg(cs) {
+    const n = cs.length || 1, sales = cs.filter(c => c.fullPriceBeforeAgree !== null), angry = cs.filter(c => c.angry);
+    const objs = cs.flatMap(c => c.objections);
+    const comp = {}; for (const k of Object.keys(KN)) { const v = cs.map(c => c.comp[k]).filter(x => x !== undefined); comp[k] = v.length ? avg(v) : null; }
+    const steps = {}; for (const s of Object.keys(SN)) { const v = cs.map(c => c.steps[s]).filter(x => x !== null && x !== undefined); steps[s] = v.length ? avg(v) : null; }
+    return {n: cs.length, success: cs.filter(c => c.success).length / n, comp: avg(cs.map(c => c.compAvg)), compK: comp, steps,
+      closingFull: cs.filter(c => c.closing === "full").length / n, closingPartial: cs.filter(c => c.closing === "partial").length / n,
+      c4: sales.length ? sales.filter(c => c.fullPriceBeforeAgree).length / sales.length : null, engagement: avg(cs.map(c => c.engagement)),
+      profit: cs.filter(c => c.profit).length / n, angry: angry.length / n, angryN: angry.length, angryKept: angry.length ? angry.filter(c => c.angryReaction === "kept").length / angry.length : null,
+      monologue: cs.filter(c => c.monologue).length / n, clientShare: avg(cs.map(c => c.clientShare)), quiet: cs.filter(c => c.quietAgree).length / n,
+      lost: cs.reduce((s, c) => s + c.lostRub, 0), objN: objs.length, objOk: objs.length ? objs.filter(o => o.handled >= 3).length / objs.length : null,
+      reviewed: cs.filter(c => c.reviewed).length / n, ropAgree: avg(cs.filter(c => c.reviewed).map(c => c.ropAgree ? 1 : 0))};
+  }
+
+  // ---------- SVG-графики ----------
+  function ring(v, label, color, sub) {
+    const r = 34, L = 2 * Math.PI * r, val = Math.max(0, Math.min(1, v ?? 0));
+    return `<figure class="ring"><svg viewBox="0 0 84 84" width="84" height="84" role="img" aria-label="${label}: ${v === null ? "нет данных" : pct(val) + "%"}"><circle cx="42" cy="42" r="${r}" fill="none" stroke="var(--soft)" stroke-width="9"/>${val > 0.005 ? `<circle cx="42" cy="42" r="${r}" fill="none" stroke="${color}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(L * val).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 42 42)"/>` : ""}<text x="42" y="47" text-anchor="middle" font-size="17" font-weight="800" fill="var(--ink)">${v === null ? "—" : pct(val) + "%"}</text></svg><figcaption>${label}${sub ? `<small>${sub}</small>` : ""}</figcaption></figure>`;
+  }
+  function donut(parts, center, sub) {
+    const tot = parts.reduce((s, p) => s + p.v, 0) || 1, r = 52, L = 2 * Math.PI * r; let off = 0;
+    const arcs = parts.map(p => { const len = p.v / tot * L, a = `<circle cx="70" cy="70" r="${r}" fill="none" stroke="${p.color}" stroke-width="22" stroke-dasharray="${len.toFixed(1)} ${(L - len).toFixed(1)}" stroke-dashoffset="${(-off).toFixed(1)}" transform="rotate(-90 70 70)"><title>${p.label}: ${p.v} (${pct(p.v / tot)}%)</title></circle>`; off += len; return a; }).join("");
+    return `<div class="donut"><svg viewBox="0 0 140 140" width="140" height="140">${arcs}<text x="70" y="70" text-anchor="middle" font-size="22" font-weight="800" fill="var(--ink)">${center}</text><text x="70" y="88" text-anchor="middle" font-size="11" fill="var(--mute)">${sub || ""}</text></svg><ul class="legend">${parts.map(p => `<li><i style="background:${p.color}"></i>${p.label} <b>${pct(p.v / tot)}%</b></li>`).join("")}</ul></div>`;
+  }
+  function hbars(rows, opt = {}) {
+    const max = opt.max ?? Math.max(...rows.map(r => r.v), 1e-9);
+    return `<div class="hb">${rows.map(r => `<div class="hbr"><span title="${r.label}">${r.label}</span><div><i style="width:${Math.max(1, r.v / max * 100).toFixed(1)}%;background:${r.color || C.green}"></i></div><b>${opt.fmt ? opt.fmt(r.v, r) : r.v}</b></div>`).join("")}</div>`;
+  }
+  function stacked(rows, colors, legend) {
+    return `<ul class="legend inline">${legend.map((l, i) => `<li><i style="background:${colors[i]}"></i>${l}</li>`).join("")}</ul><div class="hb">${rows.map(r => { const t = r.parts.reduce((s, v) => s + v, 0) || 1;
+      return `<div class="hbr"><span title="${r.label}">${r.label}</span><div class="stk">${r.parts.map((v, i) => `<i style="width:${(v / t * 100).toFixed(1)}%;background:${colors[i]}" title="${legend[i]}: ${pct(v / t)}%"></i>`).join("")}</div><b>${pct(r.parts[0] / t)}%</b></div>`; }).join("")}</div>`;
+  }
+  function lines(series, xl, opt = {}) {
+    const W = 520, H = 190, P = 34, all = series.flatMap(s => s.pts), lo = opt.min ?? Math.min(...all), hi = opt.max ?? Math.max(...all);
+    const x = i => P + i * (W - P * 2) / Math.max(1, xl.length - 1), y = v => H - 26 - (v - lo) / (hi - lo || 1) * (H - 50);
+    return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img">${[0, .5, 1].map(t => { const v = lo + (hi - lo) * t; return `<line x1="${P}" x2="${W - P}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="4" y="${y(v) + 4}" font-size="11" fill="var(--mute)">${opt.fmt ? opt.fmt(v) : f1(v)}</text>`; }).join("")}
+      ${xl.map((l, i) => `<text x="${x(i)}" y="${H - 6}" font-size="11" text-anchor="middle" fill="var(--mute)">${l}</text>`).join("")}
+      ${series.map(s => `<polyline fill="none" stroke="${s.color}" stroke-width="3" points="${s.pts.map((v, i) => x(i) + "," + y(v)).join(" ")}"/>${s.pts.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4.5" fill="${s.color}"><title>${s.name} · ${xl[i]}: ${opt.fmt ? opt.fmt(v) : f1(v)}</title></circle>`).join("")}`).join("")}</svg>
+      <ul class="legend inline">${series.map(s => `<li><i style="background:${s.color}"></i>${s.name}</li>`).join("")}</ul>`;
+  }
+  function heat(rows, cols, val, fmt) {
+    const col = v => v === null ? "var(--soft)" : v >= 6 ? "#5c9c12" : v >= 5 ? "#9fd45a" : v >= 4 ? "#f7d774" : v >= 3 ? "#f5a35c" : "#eb5656";
+    return `<div class="scroll"><table class="heat"><thead><tr><th></th>${cols.map(c => `<th title="${KN[c] || c}">${c}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr><th>${r}</th>${cols.map(c => { const v = val(r, c); return `<td style="background:${col(v)}" title="${r} · ${KN[c] || c}: ${v === null ? "—" : f1(v)}">${v === null ? "" : fmt(v)}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>`;
+  }
+  function scatter(pts, xr, yr, xl, yl, quad) {
+    const W = 520, H = 300, P = 40, x = v => P + (v - xr[0]) / (xr[1] - xr[0]) * (W - P - 12), y = v => H - P + 8 - (v - yr[0]) / (yr[1] - yr[0]) * (H - P - 18);
+    const mx = avg(pts.map(p => p.x)), my = avg(pts.map(p => p.y));
+    return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img"><rect x="${x(mx)}" y="${y(yr[1])}" width="${x(xr[1]) - x(mx)}" height="${y(my) - y(yr[1])}" fill="${C.green}" opacity=".08"/><rect x="${x(xr[0])}" y="${y(my)}" width="${x(mx) - x(xr[0])}" height="${y(yr[0]) - y(my)}" fill="${C.red}" opacity=".08"/>
+      <line x1="${x(mx)}" x2="${x(mx)}" y1="${y(yr[0])}" y2="${y(yr[1])}" stroke="var(--line)" stroke-dasharray="4 4"/><line x1="${x(xr[0])}" x2="${x(xr[1])}" y1="${y(my)}" y2="${y(my)}" stroke="var(--line)" stroke-dasharray="4 4"/>
+      <text x="${W - 14}" y="${y(yr[1]) + 14}" font-size="11" text-anchor="end" fill="var(--mute)">${quad[0]}</text><text x="${P + 4}" y="${y(yr[0]) - 6}" font-size="11" fill="var(--mute)">${quad[1]}</text>
+      <text x="${W / 2}" y="${H - 4}" font-size="11" text-anchor="middle" fill="var(--mute)">${xl}</text><text x="12" y="${H / 2}" font-size="11" fill="var(--mute)" transform="rotate(-90 12 ${H / 2})" text-anchor="middle">${yl}</text>
+      ${pts.map(p => `<circle cx="${x(p.x)}" cy="${y(p.y)}" r="7" fill="${p.color}" opacity=".85"><title>${p.label}: ${f1(p.x)} · ${pct(p.y)}%</title></circle><text x="${x(p.x) + 9}" y="${y(p.y) + 4}" font-size="11" fill="var(--ink)">${p.label.split(" ")[0]}</text>`).join("")}</svg>`;
+  }
+  function funnel(rows) {
+    return `<div class="funnel">${rows.map((r, i) => `<div style="width:${Math.max(28, r.v * 100)}%;background:color-mix(in srgb, ${r.v >= .75 ? C.green : r.v >= .55 ? C.amber : C.red} ${85 - i * 3}%, transparent)" title="${r.label}: ${pct(r.v)}%"><span>${r.label}</span><b>${pct(r.v)}%</b></div>`).join("")}</div>`;
+  }
+  function gauge(v, label, good = .8) {
+    const a = Math.PI * (1 - Math.max(0, Math.min(1, v ?? 0))), cx = 70, cy = 70, r = 54, ex = cx + r * Math.cos(a), ey = cy - r * Math.sin(a);
+    const color = v === null ? C.grey : v >= good ? C.green : v >= good - .15 ? C.amber : C.red;
+    return `<figure class="gauge"><svg viewBox="0 0 140 84" width="140" height="84"><path d="M16 70 A54 54 0 0 1 124 70" fill="none" stroke="var(--soft)" stroke-width="12" stroke-linecap="round"/>${v === null ? "" : `<path d="M16 70 A54 54 0 0 1 ${ex.toFixed(1)} ${ey.toFixed(1)}" fill="none" stroke="${color}" stroke-width="12" stroke-linecap="round"/>`}<text x="70" y="66" text-anchor="middle" font-size="20" font-weight="800" fill="var(--ink)">${v === null ? "—" : pct(v) + "%"}</text></svg><figcaption>${label}</figcaption></figure>`;
+  }
+  function spark(pts, color) {
+    const W = 120, H = 32, lo = Math.min(...pts), hi = Math.max(...pts), x = i => 4 + i * (W - 8) / Math.max(1, pts.length - 1), y = v => H - 4 - (v - lo) / (hi - lo || 1) * (H - 8);
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><polyline fill="none" stroke="${color}" stroke-width="2.5" points="${pts.map((v, i) => x(i) + "," + y(v)).join(" ")}"/><circle cx="${x(pts.length - 1)}" cy="${y(pts.at(-1))}" r="3.5" fill="${color}"/></svg>`;
+  }
+
+  // ---------- движок проблем: что исправлять первым ----------
+  function problems(cs, managers) {
+    const by = m => cs.filter(c => c.manager === m);
+    const mgrRank = (fn, fmt) => managers.map(m => ({m, v: fn(by(m))})).filter(x => x.v !== null && !isNaN(x.v)).sort((a, b) => b.v - a.v).slice(0, 4).map(x => `${x.m} — ${fmt(x.v)}`);
+    const P = [];
+    const notFull = cs.filter(c => c.closing !== "full");
+    P.push({cat: "Скрипт и завершение", key: "closing", title: "Звонок заканчивается без полного резюме", n: notFull.length,
+      impact: notFull.length * 1.0 + notFull.filter(c => !c.success).length * 1.5, fact: `${pct(notFull.length / cs.length)}% звонков без итога «тариф, цена, дата, адрес, оборудование»`,
+      who: mgrRank(x => x.filter(c => c.closing !== "full").length / (x.length || 1), v => pct(v) + "%"), tip: TIP.K5});
+    for (const k of Object.keys(KN)) {
+      if (["K4", "K5", "K7", "K11"].includes(k)) continue;  // у них отдельные, более конкретные проблемы ниже
+      const low = cs.filter(c => c.comp[k] !== undefined && c.comp[k] <= 3);
+      if (!low.length) continue;
+      P.push({cat: k === "K11" ? "Нервные клиенты" : k === "K4" ? "Возражения и отказы" : "Компетенции", key: k, title: `${KN[k]}: балл 3 и ниже`, n: low.length,
+        impact: low.length * 1.1 + low.filter(c => !c.success).length * 1.2, fact: `${low.length} звонков, средний балл ${f1(avg(cs.map(c => c.comp[k]).filter(v => v !== undefined)))} из 7`,
+        who: mgrRank(x => { const v = x.map(c => c.comp[k]).filter(v => v !== undefined); return v.length ? 7 - avg(v) : null; }, v => f1(7 - v) + " из 7"), tip: TIP[k]});
+    }
+    const objBad = cs.filter(c => c.objections.some(o => o.type !== "anger" && o.handled < 3));
+    P.push({cat: "Возражения и отказы", key: "obj", title: "Возражения отработаны не по СВАТ", n: objBad.length, impact: objBad.length * 1.2 + objBad.filter(c => !c.success).length * 2,
+      fact: `${objBad.filter(c => !c.success).length} из ${objBad.length} таких звонков закончились отказом или «подумаю»`, who: mgrRank(x => x.filter(c => c.objections.some(o => o.type !== "anger" && o.handled < 3)).length / (x.length || 1), v => pct(v) + "%"), tip: TIP.K4});
+    const angryBad = cs.filter(c => c.angry && c.angryReaction !== "kept");
+    P.push({cat: "Нервные клиенты", key: "anger", title: "С нервным клиентом менеджер теряет манеру", n: angryBad.length, impact: angryBad.length * 2.2,
+      fact: `${angryBad.filter(c => c.angryReaction === "raised").length} раз повысил тон, ${angryBad.filter(c => c.angryReaction === "dry").length} раз ответил сухо и формально`, who: mgrRank(x => { const a = x.filter(c => c.angry); return a.length ? a.filter(c => c.angryReaction !== "kept").length / a.length : null; }, v => pct(v) + "%"), tip: TIP.K11});
+    const noPrice = cs.filter(c => c.fullPriceBeforeAgree === false);
+    P.push({cat: "Цена и честность условий", key: "c4", title: "Полная цена не названа до согласия", n: noPrice.length, impact: noPrice.length * 2.4,
+      fact: "Риск, что клиент уйдёт, увидев счёт после акции", who: mgrRank(x => { const s = x.filter(c => c.fullPriceBeforeAgree !== null); return s.length ? s.filter(c => !c.fullPriceBeforeAgree).length / s.length : null; }, v => pct(v) + "%"),
+      tip: ["Называть цену после акции и сумму активации до вопроса «оформляем?».", "«По акции 325 ₽ в месяц первые 4 месяца, затем 750 ₽, а при годовой оплате 700 ₽. Для старта вносите 1300 ₽. Оформляем?»", "Добавьте цену после акции в свою фразу-презентацию тарифа."]});
+    const mono = cs.filter(c => c.monologue);
+    P.push({cat: "Вовлечённость клиента", key: "mono", title: "Монологи дольше 30 секунд: клиент выключается", n: mono.length, impact: mono.length * .9,
+      fact: `Вовлечённость клиента ${Math.round(avg(mono.map(c => c.engagement)))} против ${Math.round(avg(cs.filter(c => !c.monologue).map(c => c.engagement)))} без монологов`, who: mgrRank(x => x.filter(c => c.monologue).length / (x.length || 1), v => pct(v) + "%"), tip: TIP.K7});
+    const quiet = cs.filter(c => c.quietAgree);
+    P.push({cat: "Вовлечённость клиента", key: "quiet", title: "Согласие без энтузиазма: риск неявки на подключение", n: quiet.length, impact: quiet.length * .8,
+      fact: "Клиент согласился тише и короче обычного — подтвердите визит SMS и звонком накануне", who: mgrRank(x => x.filter(c => c.quietAgree).length / (x.length || 1), v => pct(v) + "%"),
+      tip: ["После согласия задать открытый вопрос и подтвердить визит.", "«Отлично! Что для вас важно, чтобы мастер всё сделал за один визит?»", "В каждом закрытом звонке задайте один вопрос после согласия."]});
+    const sorted = P.filter(p => p.n > 0).sort((a, b) => b.impact - a.impact);
+    // три главные — из разных категорий, чтобы РОП видел разные рычаги, а не одну проблему трижды
+    const top = [], seen = new Set();
+    for (const p of sorted) if (top.length < 3 && !seen.has(p.cat)) { top.push(p); seen.add(p.cat); }
+    return [...top, ...sorted.filter(p => !top.includes(p))];
+  }
+
+  function problemCard(p, i, esc, open) {
+    return `<details class="prob" ${open ? "open" : ""}><summary><span class="pnum">${i + 1}</span><span class="ptxt"><b>${esc(p.title)}</b><small>${esc(p.cat)} · ${p.n} звонков · ${esc(p.fact)}</small></span></summary>
+      <div class="pbody"><div class="lbl">Кого касается больше всего</div><div class="tags">${p.who.map(w => `<span class="tag">${esc(w)}</span>`).join("")}</div>
+      <div class="lbl">Что сделать</div><p>${esc(p.tip[0])}</p><div class="lbl">Пример фразы</div><p class="phrase">${esc(p.tip[1])}</p><div class="lbl">Упражнение на неделю</div><p>${esc(p.tip[2])}</p></div></details>`;
+  }
+
+  // ---------- письмо менеджеру от РОПа ----------
+  function letterForManager(m, team, rop) {
+    const all = team.calls.filter(c => c.manager === m.name), wk = Math.max(...all.map(c => c.week));
+    const cur = all.filter(c => c.week === wk), prev = all.filter(c => c.week === wk - 1);
+    const a = agg(cur), b = agg(prev), teamA = agg(team.calls.filter(c => c.week === wk && c.dept === m.dept));
+    const ks = Object.keys(KN).filter(k => a.compK[k] !== null).sort((x, y) => a.compK[y] - a.compK[x]);
+    const best = ks[0], weak = ks.slice(-2).reverse().filter(k => a.compK[k] < 5.5);
+    const first = m.name.split(" ")[0];
+    const d = (x, y) => { const v = Math.round((x - y) * 100); return v > 0 ? `+${v} п.п.` : v < 0 ? `${v} п.п.` : "без изменений"; };
+    const L = [`${first}, добрый день!`, "",
+      `Разобрали ваши звонки за неделю ${team.weeks[wk - 1]} — ${cur.length} разговоров. Пишу коротко: что получается и на чём сфокусироваться на следующей неделе.`, "",
+      "Что получается:",
+      `• ${KN[best]} — ${f1(a.compK[best])} из 7, это одна из ваших сильных сторон.`,
+      `• Успешных звонков ${pct(a.success)}% (${d(a.success, b.success)} к прошлой неделе; в среднем по отделу ${pct(teamA.success)}%).`];
+    if (a.closingFull > teamA.closingFull) L.push(`• Резюме в конце звонка делаете чаще, чем отдел: ${pct(a.closingFull)}%.`);
+    L.push("", "На чём сфокусироваться (не больше двух вещей):");
+    (weak.length ? weak : [ks.at(-1)]).forEach((k, i) => { const t = TIP[k]; L.push(`${i + 1}. ${KN[k]} — сейчас ${f1(a.compK[k])} из 7.`, `   Что делать: ${t[0]}`, `   Попробуйте так: ${t[1]}`, `   Упражнение: ${t[2]}`); });
+    const angry = cur.filter(c => c.angry);
+    if (angry.length && angry.some(c => c.angryReaction !== "kept")) {
+      L.push("", `Про нервных клиентов: на неделе было ${angry.length}, в ${angry.filter(c => c.angryReaction !== "kept").length} разговорах ответ получился сухим или на повышенных тонах. Это нормальная реакция, но клиенту важнее конкретный шаг, чем оправдания.`, `   ${TIP.K11[1]}`);
+    }
+    const objs = cur.flatMap(c => c.objections).filter(o => o.type !== "anger");
+    if (objs.length) {
+      const top = Object.entries(objs.reduce((s, o) => (s[o.type] = (s[o.type] || 0) + 1, s), {})).sort((x, y) => y[1] - x[1])[0];
+      L.push("", `Чаще всего вы слышали возражение «${OBJ[top[0]]}» (${top[1]} раз). По СВАТ полностью отработано ${pct(objs.filter(o => o.handled >= 3).length / objs.length)}% возражений.`);
+    }
+    L.push("", "Цифры недели:", `• Полное резюме в конце: ${pct(a.closingFull)}% (${d(a.closingFull, b.closingFull)})`, `• Вовлечённость клиента: ${Math.round(a.engagement)} из 100`, `• Монологи дольше 30 с: ${pct(a.monologue)}% звонков`,
+      "", "Предлагаю 15 минут на неделе: послушаем вместе один звонок и отрепетируем фразы. Напишите, когда удобно.", "", `${rop || "Руководитель отдела"}`);
+    return {to: m.email, subject: `Разбор недели ${team.weeks[wk - 1]}: что получается и над чем поработаем`, body: L.join("\n")};
+  }
+
+  // ---------- рендер ----------
+  function render(ctx) {
+    const {team, esc, root, st} = ctx;
+    const weeks = team.weeks, last = weeks.length;
+    let cs = team.calls.filter(c => (st.week === "all" || c.week === +st.week) && (!st.dept || c.dept === st.dept));
+    const prevWeek = st.week === "all" ? last - 1 : +st.week - 1;
+    const cur = st.week === "all" ? team.calls.filter(c => c.week === last && (!st.dept || c.dept === st.dept)) : cs;
+    const prev = team.calls.filter(c => c.week === prevWeek && (!st.dept || c.dept === st.dept));
+    const A = agg(cs), Ac = agg(cur), Ap = agg(prev);
+    const managers = team.managers.filter(m => !st.dept || m.dept === st.dept).map(m => m.name);
+    const dpt = Object.fromEntries(team.depts.map(d => [d.id, d.name]));
+    const delta = (x, y, unit = "pp") => { if (y === null || x === null || !prev.length) return ""; const raw = unit === "pp" ? (x - y) * 100 : x - y; const v = unit === "pt" ? Math.round(raw * 10) / 10 : Math.round(raw);
+      const txt = unit === "pp" ? `${Math.abs(v)} п.п.` : unit === "pt" ? f1(Math.abs(v)) : Math.abs(v); return v ? `<em class="${v > 0 ? "up" : "down"}">${v > 0 ? "▲" : "▼"} ${txt}</em>` : `<em>без изменений</em>`; };
+    const kpi = (label, val, d, hint) => `<div class="kpit" title="${esc(hint)}"><small>${label}</small><b>${val}</b>${d}</div>`;
+    const P = problems(cs, managers);
+
+    // отделы → менеджеры
+    const deptBlocks = team.depts.filter(d => !st.dept || d.id === st.dept).map(d => {
+      const dc = cs.filter(c => c.dept === d.id), da = agg(dc), dP = problems(dc, team.managers.filter(m => m.dept === d.id).map(m => m.name));
+      const mgrs = team.managers.filter(m => m.dept === d.id).map(m => {
+        const mc = dc.filter(c => c.manager === m.name), ma = agg(mc);
+        const trend = weeks.map((_, i) => avg(team.calls.filter(c => c.manager === m.name && c.week === i + 1).map(c => c.compAvg)));
+        const ks = Object.keys(KN).filter(k => ma.compK[k] !== null).sort((x, y) => ma.compK[y] - ma.compK[x]);
+        return {m, ma, html: `<details class="mgr"><summary><span class="mname"><b>${esc(m.name)}</b><small>${mc.length} звонков · ${f1(ma.comp)} из 7</small></span>${spark(trend, trend.at(-1) >= trend[0] ? C.green : C.red)}<span class="mini">${pct(ma.success)}% успех</span></summary>
+          <div class="rings">${ring(ma.success, "Успешные звонки", C.green)}${ring(ma.closingFull, "Полное резюме", C.blue)}${ring(ma.c4, "Цена до согласия", C.navy)}${ring(ma.engagement / 100, "Вовлечённость клиента", C.teal)}${ring(ma.angryKept, "Спокойно с нервными", C.violet, ma.angryN + " звонков")}</div>
+          <div class="two"><div><div class="lbl">Сильные стороны</div>${hbars(ks.slice(0, 3).map(k => ({label: KN[k], v: ma.compK[k], color: C.green})), {max: 7, fmt: f1})}</div>
+          <div><div class="lbl">Зоны роста</div>${hbars(ks.slice(-3).reverse().map(k => ({label: KN[k], v: ma.compK[k], color: ma.compK[k] < 4 ? C.red : C.amber})), {max: 7, fmt: f1})}</div></div>
+          <p class="note">Повтор той же ошибки через 2 недели после разбора: ${pct(team.repeatAfterReview[m.name])}% · упущенная выручка: ${rub(ma.lost)}</p>
+          <div class="acts"><button class="pri" data-letter="${esc(m.name)}">Письмо менеджеру от РОПа</button></div></details>`};
+      }).sort((a, b) => a.ma.comp - b.ma.comp);
+      return `<details class="dept"><summary><span class="dname"><b>${esc(d.name)}</b><small>${dc.length} звонков · ${team.managers.filter(m => m.dept === d.id).length} менеджеров</small></span>
+          <span class="dkpi"><span class="pillk ${da.success >= .7 ? "g" : da.success >= .55 ? "a" : "r"}">${pct(da.success)}% успех</span><span class="pillk">${f1(da.comp)} из 7</span><span class="pillk">${pct(da.closingFull)}% резюме</span></span></summary>
+        <div class="rings">${ring(da.success, "Успешные звонки", C.green)}${ring(da.closingFull, "Полное резюме", C.blue)}${ring(da.c4, "Цена до согласия", C.navy)}${ring(da.engagement / 100, "Вовлечённость клиента", C.teal)}${ring(da.objOk, "Возражения по СВАТ", C.amber)}${ring(da.angryKept, "Спокойно с нервными", C.violet, da.angryN + " звонков")}</div>
+        <details class="subd" open><summary><h4>Главное в отделе: ${Math.min(3, dP.length)} проблемы</h4></summary>${dP.slice(0, 3).map((p, i) => problemCard(p, i, esc)).join("")}</details>
+        <details class="subd"><summary><h4>Компетенции отдела</h4></summary>${hbars(Object.keys(KN).filter(k => da.compK[k] !== null).map(k => ({label: KN[k], v: da.compK[k], color: da.compK[k] < 4.5 ? C.red : da.compK[k] < 5.3 ? C.amber : C.green})), {max: 7, fmt: f1})}</details>
+        <details class="subd" open><summary><h4>Менеджеры (сначала те, кому нужна помощь)</h4></summary>${mgrs.map(x => x.html).join("")}</details></details>`;
+    }).join("");
+
+    // проблемы по категориям (всё, кроме главных трёх)
+    const rest = P.slice(3), cats = [...new Set(rest.map(p => p.cat))];
+    const catBlocks = cats.map(cat => { const ps = rest.filter(p => p.cat === cat); return `<details class="subd"><summary><h4>${esc(cat)} <span class="cnt">${ps.length}</span></h4></summary>${ps.map((p, i) => problemCard(p, i, esc)).join("")}</details>`; }).join("");
+
+    // ---------- инфографика ----------
+    const wk = i => team.calls.filter(c => c.week === i + 1 && (!st.dept || c.dept === st.dept));
+    const W = weeks.map((_, i) => agg(wk(i)));
+    const mA = managers.map(m => ({m, a: agg(cs.filter(c => c.manager === m))}));
+    const fail = cs.filter(c => !c.success), failObj = fail.flatMap(c => c.objections.map(o => o.type));
+    const fo = Object.entries(failObj.reduce((s, t) => (s[t] = (s[t] || 0) + 1, s), {})).sort((a, b) => b[1] - a[1]);
+    const palette = [C.red, C.amber, C.blue, C.violet, C.teal, C.navy, C.grey, C.green];
+    const objTypes = Object.keys(OBJ).map(t => { const os = cs.flatMap(c => c.objections).filter(o => o.type === t); return {t, n: os.length, ok: os.length ? os.filter(o => o.handled >= 3).length / os.length : 0}; }).filter(x => x.n).sort((a, b) => b.n - a.n);
+    const curveS = [0, 1, 2, 3, 4].map(j => avg(cs.filter(c => c.success).map(c => c.engagementCurve[j]))), curveF = [0, 1, 2, 3, 4].map(j => avg(fail.map(c => c.engagementCurve[j])));
+    const topics = [...new Set(cs.map(c => c.topic))].map(t => { const x = cs.filter(c => c.topic === t); return {t, n: x.length, s: x.filter(c => c.success).length / x.length}; }).sort((a, b) => a.s - b.s);
+    const hist = [1, 2, 3, 4, 5, 6, 7].map(v => cs.reduce((s, c) => s + Object.values(c.comp).filter(x => x === v).length, 0));
+    const worstStep = Object.entries(A.steps).filter(([, v]) => v !== null).sort((a, b) => a[1] - b[1])[0];
+    const heatRows = managers;
+    const heatVal = (m, k) => { const v = cs.filter(c => c.manager === m).map(c => c.comp[k]).filter(x => x !== undefined); return v.length ? avg(v) : null; };
+    const lowCell = heatRows.flatMap(m => Object.keys(KN).slice(0, 10).map(k => ({m, k, v: heatVal(m, k)}))).filter(x => x.v !== null).sort((a, b) => a.v - b.v)[0];
+    const best = [...mA].sort((a, b) => b.a.comp - a.a.comp), lostTop = [...mA].sort((a, b) => b.a.lost - a.a.lost);
+    const card = (n, title, insight, body, wide) => `<article class="ig${wide ? " wide" : ""}"><div class="ign">${n}</div><h3>${title}</h3><p class="insight">${insight}</p>${body}</article>`;
+    const deptAg = team.depts.filter(d => !st.dept || d.id === st.dept).map(d => ({d, a: agg(cs.filter(c => c.dept === d.id))}));
+    const ig = [
+      card(1, "Успешные звонки по отделам", `Лучше всего — ${esc([...deptAg].sort((a, b) => b.a.success - a.a.success)[0].d.name)}, ${pct([...deptAg].sort((a, b) => b.a.success - a.a.success)[0].a.success)}%.`, `<div class="rings">${deptAg.map(x => ring(x.a.success, esc(x.d.name), C.green, x.a.n + " звонков")).join("")}</div>`),
+      card(2, "Динамика по неделям", `Успешные звонки: ${pct(W[0].success)}% → ${pct(W.at(-1).success)}%, средний балл ${f1(W[0].comp)} → ${f1(W.at(-1).comp)}.`, lines([{name: "Успешные, %", color: C.green, pts: W.map(w => w.success * 100)}, {name: "Полное резюме, %", color: C.blue, pts: W.map(w => w.closingFull * 100)}, {name: "Вовлечённость", color: C.teal, pts: W.map(w => w.engagement)}], weeks, {min: 0, max: 100, fmt: v => Math.round(v)})),
+      card(3, "Воронка скрипта S1 → S9", `Сильнее всего проседает «${SN[worstStep[0]]}» — ${pct(worstStep[1])}%.`, funnel(Object.entries(A.steps).filter(([, v]) => v !== null).map(([s, v]) => ({label: `${s} ${SN[s]}`, v})))),
+      card(4, "Тепловая карта: менеджер × компетенция", `Самая слабая клетка: ${esc(lowCell.m)}, ${KN[lowCell.k]} — ${f1(lowCell.v)}.`, heat(heatRows, Object.keys(KN).slice(0, 10), heatVal, f1), true),
+      card(5, "Как менеджеры завершают диалог", `Полное резюме только в ${pct(A.closingFull)}% звонков; без итога — ${pct(1 - A.closingFull - A.closingPartial)}%.`, stacked(mA.sort((a, b) => b.a.closingFull - a.a.closingFull).map(x => ({label: esc(x.m), parts: [x.a.closingFull, x.a.closingPartial, 1 - x.a.closingFull - x.a.closingPartial]})), [C.green, C.amber, C.red], ["полное резюме", "частичное", "без итога"])),
+      card(6, "Рейтинг менеджеров по чек-листу", `Лидер — ${esc(best[0].m)} (${f1(best[0].a.comp)}), нужна помощь — ${esc(best.at(-1).m)} (${f1(best.at(-1).a.comp)}).`, hbars(best.map(x => ({label: esc(x.m), v: x.a.comp, color: x.a.comp >= 5.4 ? C.green : x.a.comp >= 4.8 ? C.amber : C.red})), {max: 7, fmt: f1})),
+      card(7, "Навык × результат", "Справа сверху — хвалить и тиражировать; слева снизу — наставничество в первую очередь.", scatter(mA.map(x => ({x: x.a.comp, y: x.a.success, label: x.m, color: {sales: C.green, support: C.blue, retention: C.violet}[team.managers.find(m => m.name === x.m).dept]})), [3.5, 6.5], [0.3, 1], "средний балл компетенций", "успешные звонки", ["хвалить", "наставничество"]), true),
+      card(8, "Возражения: как часто и как отрабатываем", objTypes.length ? `Чаще всего — «${OBJ[objTypes[0].t]}», по СВАТ отработано ${pct(objTypes[0].ok)}%.` : "Возражений нет.", hbars(objTypes.map(x => ({label: OBJ[x.t], v: x.n, color: x.ok >= .6 ? C.green : x.ok >= .4 ? C.amber : C.red, ok: x.ok})), {fmt: (v, r) => `${v} · ${pct(r.ok)}%`})),
+      card(9, "Почему звонки не удались", fo.length ? `Главная причина неудач — «${OBJ[fo[0][0]]}».` : "Неудачных звонков нет.", donut(fo.slice(0, 6).map(([t, v], i) => ({label: OBJ[t], v, color: palette[i]})), fail.length, "неудачных")),
+      card(10, "Нервные клиенты и реакция менеджера", `Нервных клиентов ${pct(A.angry)}%; менеджер сохранил манеру в ${pct(A.angryKept ?? 0)}% случаев.`, stacked(deptAg.map(x => { const a = cs.filter(c => c.dept === x.d.id && c.angry); return {label: esc(x.d.name), parts: ["kept", "dry", "raised"].map(r => a.filter(c => c.angryReaction === r).length)}; }), [C.green, C.amber, C.red], ["сохранил манеру", "сухо, формально", "повысил тон"])),
+      card(11, "Вовлечённость клиента по ходу звонка", `В неудачных звонках клиент «выключается» к середине: ${Math.round(curveF[0])} → ${Math.round(curveF[4])}.`, lines([{name: "успешные", color: C.green, pts: curveS}, {name: "неудачные", color: C.red, pts: curveF}], ["начало", "", "середина", "", "конец"], {min: 30, max: 90, fmt: v => Math.round(v)})),
+      card(12, "Монологи и доля речи клиента", `Монологи дольше 30 с — в ${pct(A.monologue)}% звонков; клиент говорит ${Math.round(A.clientShare)}% времени.`, hbars(mA.sort((a, b) => b.a.monologue - a.a.monologue).map(x => ({label: esc(x.m), v: x.a.monologue, color: x.a.monologue > .35 ? C.red : x.a.monologue > .2 ? C.amber : C.green, cs: x.a.clientShare})), {max: 1, fmt: (v, r) => `${pct(v)}% · ${Math.round(r.cs)}%`})),
+      card(13, "Полная цена до согласия", "Ниже 80% — риск, что клиенты уйдут, увидев счёт после акции.", `<div class="rings">${deptAg.filter(x => x.a.c4 !== null).map(x => gauge(x.a.c4, esc(x.d.name))).join("")}</div>`),
+      card(14, "Упущенная выручка", `Всего ${rubShort(A.lost)} за период; больше всего — ${esc(lostTop[0].m)} (${rub(lostTop[0].a.lost)}).`, hbars(lostTop.slice(0, 8).map(x => ({label: esc(x.m), v: x.a.lost, color: C.red})), {fmt: v => rubShort(v)})),
+      card(15, "Повтор ошибки через 2 недели после разбора", "Высокий повтор — обратная связь не доходит: нужна встреча один на один, а не только письмо.", hbars(managers.map(m => ({label: esc(m), v: team.repeatAfterReview[m]})).sort((a, b) => b.v - a.v).map(r => ({...r, color: r.v > .4 ? C.red : r.v > .25 ? C.amber : C.green})), {max: 1, fmt: v => pct(v) + "%"})),
+      card(16, "Охват разборами и доверие к агенту", `Разобрано ${pct(A.reviewed)}% звонков; РОП согласен с выводами агента в ${pct(A.ropAgree)}% случаев.`, `<div class="rings">${gauge(A.reviewed, "звонков разобрано", .6)}${gauge(A.ropAgree, "согласие РОПа с агентом", .8)}</div>`),
+      card(17, "Распределение баллов 1–7", `Баллов 3 и ниже — ${pct((hist[0] + hist[1] + hist[2]) / hist.reduce((a, b) => a + b, 0))}% всех оценок.`, hbars(hist.map((v, i) => ({label: `${i + 1} ${["не продемонстрировано", "только отрицательные", "отрицательных больше", "есть отрицательные", "в основном положительные", "почти идеально", "в полной мере"][i]}`, v, color: i < 3 ? C.red : i < 4 ? C.amber : C.green})))),
+      card(18, "Темы обращений: где проседаем", `Хуже всего — «${esc(topics[0].t)}», ${pct(topics[0].s)}% успешных.`, hbars(topics.map(x => ({label: esc(x.t), v: x.s, color: x.s >= .7 ? C.green : x.s >= .55 ? C.amber : C.red, n: x.n})), {max: 1, fmt: (v, r) => `${pct(v)}% · ${r.n}`})),
+      card(19, "Тихие согласия: риск неявки", `Клиент согласился без энтузиазма в ${pct(A.quiet)}% звонков — таким нужно подтверждение визита накануне.`, hbars(mA.sort((a, b) => b.a.quiet - a.a.quiet).slice(0, 8).map(x => ({label: esc(x.m), v: x.a.quiet, color: C.amber})), {max: .5, fmt: v => pct(v) + "%"}))
+    ];
+
+    root.innerHTML = `<div class="dhead"><div><h2>Эффективность команды</h2><p class="note" style="margin:2px 0">Стрелки — изменение последней недели к предыдущей.</p><p class="note">${esc(team.note)}</p></div>
+        <div class="filters"><select id="dWeek" aria-label="Период"><option value="all" ${st.week === "all" ? "selected" : ""}>Все ${weeks.length} недели</option>${weeks.map((w, i) => `<option value="${i + 1}" ${st.week === String(i + 1) ? "selected" : ""}>Неделя ${w}</option>`).join("")}</select>
+        <select id="dDept" aria-label="Отдел"><option value="">Все отделы</option>${team.depts.map(d => `<option value="${d.id}" ${st.dept === d.id ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select></div></div>
+      <div class="kpis6">${kpi("Успешные звонки", pct(A.success) + "%", delta(Ac.success, Ap.success), "Подключение, решённый вопрос или удержанный клиент")}${kpi("Средний балл", f1(A.comp) + "<small> / 7</small>", delta(Ac.comp, Ap.comp, "pt"), "Компетенции по чек-листу организаторов")}
+        ${kpi("Правильное завершение", pct(A.closingFull) + "%", delta(Ac.closingFull, Ap.closingFull), "Полное резюме: тариф, цена, дата, адрес, оборудование")}${kpi("Цена до согласия", A.c4 === null ? "—" : pct(A.c4) + "%", delta(Ac.c4, Ap.c4), "Полная стоимость названа до «да»")}
+        ${kpi("Вовлечённость клиента", Math.round(A.engagement) + "<small> / 100</small>", delta(Ac.engagement, Ap.engagement, "n"), "По голосу и словам клиента")}${kpi("Упущенная выручка", rubShort(A.lost), "<em>оценка за период</em>", "Оценка выручки по неудачным звонкам и непроданным допам")}</div>
+      <section class="top3"><h2>Главное сейчас: 3 незакрытые проблемы</h2><p class="note">Отсортированы по влиянию на результат: сколько звонков затронуто и сколько из них закончились неудачей. Остальное — ниже по категориям, чтобы не перегружать.</p>${P.slice(0, 3).map((p, i) => problemCard(p, i, esc, i === 0)).join("")}</section>
+      <section><h2 class="sec">Отделы</h2>${deptBlocks}</section>
+      <section><details class="dept"><summary><span class="dname"><b>Все остальные проблемы по категориям</b><small>${rest.length} проблем в ${cats.length} категориях</small></span></summary>${catBlocks}</details></section>
+      <section><h2 class="sec">Инфографика</h2><div class="igrid">${ig.join("")}</div></section>`;
+  }
+
+  window.Dashboard = {render, agg, letterForManager, TIP, KN};
+})();

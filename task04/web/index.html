@@ -3,44 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SkyNet Signal: разбор разговоров</title>
+<title>SkyNet Signal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: рабочий инструмент руководителя, спокойный и точный, как пульт диспетчера.
    IDEA: схема метро. Разговор — линия, реплики — станции, замечания окрашивают станции.
    PICTURE: транскрипт-линия с цветными станциями, рядом карточки выводов агента с цитатами.
-   COLOUR and TYPE: цвета хакатона SkyNet Signal — тёмная бирюза #0c4843, зелёный #11695b, мята #a2f7ce; статусы красный/янтарный/синий/зелёный; Inter.
+   COLOUR and TYPE: фирменный стиль SkyNet (skynet.ru) — тёмно-синий #050d33, зелёный #6fb316, синий #196dff, фон #f2f2f2; Inter.
    LAYOUT: очередь сверху, линия разговора слева, решения справа; на телефоне всё в одну колонку. */
 :root{color-scheme:light dark;
-/* Цвета хакатона SkyNet Signal (как у учебной платформы в репозитории): тёмная бирюза, зелёный, мята */
---brand:#0c4843;--brand2:#11695b;--mint:#a2f7ce;--mintsoft:light-dark(#c4f4d9,#173f37);
---bg:light-dark(#f5f7f5,#0b1715);--card:light-dark(#fff,#10211e);--ink:light-dark(#173632,#e4f1ec);--mute:light-dark(#536964,#93aaa3);--line:light-dark(#dce4df,#22403a);--soft:light-dark(#edf3ef,#152b27);
---red:#d64545;--blue:#2f6fb0;--amber:#e0a106;--green:#11a37f;--redbg:light-dark(#fbe9e7,#3a1715);--bluebg:light-dark(#e6eff8,#13263b);--ambbg:light-dark(#fdf3d8,#372b0c);--grnbg:light-dark(#dcf6ea,#0f3127)}
+/* Фирменный стиль SkyNet (skynet.ru, 27.11.2026): тёмно-синий #050d33, зелёный #6fb316, синий #196dff, светло-серый фон, Inter */
+--brand:#050d33;--brand2:light-dark(#4f8a0c,#8fd13a);--accent:#6fb316;--mint:#6fb316;--mintsoft:light-dark(#eaf6dc,#1d2f12);
+--bg:light-dark(#f2f2f2,#0a0d1c);--card:light-dark(#fff,#121732);--ink:light-dark(#212326,#e8eaf2);--mute:light-dark(#6b6e76,#9aa0b8);--line:light-dark(#d6d6d6,#272d4d);--soft:light-dark(#f2f5fa,#1a2040);
+--red:#eb5656;--blue:#196dff;--amber:#f2a100;--green:#5c9c12;--redbg:light-dark(#fdeaea,#3a1717);--bluebg:light-dark(#e6efff,#13234a);--ambbg:light-dark(#fff3d6,#3a2c08);--grnbg:light-dark(#eaf6dc,#1d2f12)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
 h1,h2,h3{font-weight:800;line-height:1.1;margin:0;text-wrap:balance}
 h1{font-size:clamp(22px,3vw,30px)}h2{font-size:20px}h3{font-size:16px}
 button,select,textarea,input{font:inherit;color:inherit}
-button{cursor:pointer;border:2px solid var(--brand2);background:var(--card);border-radius:999px;padding:8px 16px;min-height:44px;font-weight:700}
-button.pri{background:var(--brand2);border-color:var(--brand2);color:#fff}button:disabled{opacity:.4;cursor:default}
-button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #148778;outline-offset:2px}
+button{cursor:pointer;border:2px solid var(--accent);background:var(--card);border-radius:999px;padding:8px 16px;min-height:44px;font-weight:700}
+button.pri{background:var(--accent);border-color:var(--accent);color:#050d33}button:disabled{opacity:.4;cursor:default}
+button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 textarea,select,input{width:100%;font-size:16px;border:1.5px solid var(--line);border-radius:10px;padding:10px;background:var(--card)}
 textarea{min-height:76px;resize:vertical}
-.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding:16px max(4vw,16px);background:var(--brand);color:#eafff5;border-bottom:6px solid var(--mint)}
-.top .sub{color:#a9d8c6}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding:16px max(4vw,16px);background:var(--brand);color:#fff;border-bottom:6px solid var(--accent)}
+.top .sub{color:#aeb4d0}
 .brand{display:flex;gap:12px;align-items:center}
 .brand svg{flex:none}
 .sub{color:var(--mute);font-size:14px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap}
-.tabs button{border-color:#2b6f66;background:transparent;color:#eafff5}.tabs button[aria-current=true]{border-color:var(--mint);background:var(--mint);color:var(--brand)}
-.badge{display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:#ffffff1a;color:#eafff5}
+.tabs button{border-color:#2a3366;background:transparent;color:#fff}.tabs button[aria-current=true]{border-color:var(--accent);background:var(--accent);color:#050d33}
+.badge{display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:#ffffff1a;color:#fff}
 .badge i{width:10px;height:10px;border-radius:50%;background:var(--amber)}.badge.live i{background:var(--green)}
 .wrap{padding:16px max(4vw,16px) 48px;max-width:1440px;margin:0 auto}
 .queue{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}
 .filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
-.chip{min-height:36px;padding:4px 14px;border-color:var(--line);font-weight:500}.chip[aria-pressed=true]{border-color:var(--brand2);background:var(--brand2);color:#fff}
+.chip{min-height:36px;padding:4px 14px;border-color:var(--line);font-weight:500}.chip[aria-pressed=true]{border-color:var(--accent);background:var(--accent);color:#050d33}
 #modeSel,.filters select{max-width:220px;width:auto;min-height:36px;padding:4px 10px}
 .qi .pill{display:inline-block;margin-top:6px}
 .qi{flex:none;width:250px;text-align:left;border:2px solid var(--line);border-radius:14px;padding:10px 12px;scroll-snap-align:start;font-weight:500;background:var(--card)}
@@ -97,7 +97,7 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .scroll{overflow-x:auto}
 dialog{border:3px solid var(--brand2);border-radius:16px;background:var(--card);color:var(--ink);max-width:640px;width:calc(100% - 24px);padding:18px}
 dialog::backdrop{background:#0008}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--brand);color:var(--mint);padding:10px 18px;border-radius:999px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s;z-index:9}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--brand);color:#fff;padding:10px 18px;border-radius:999px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s;z-index:9}
 .toast.show{opacity:1}
 
 /* новые блоки: клиент, скрипт, компетенции, цели */
@@ -128,10 +128,50 @@ dialog::backdrop{background:#0008}
 .loop{display:flex;flex-wrap:wrap;gap:8px;counter-reset:s}
 .loop div{flex:1 1 150px;border:2px solid var(--line);border-radius:12px;padding:10px;background:var(--card);counter-increment:s}
 .loop div b::before{content:counter(s) ". ";color:var(--brand2)}
-.hero{background:var(--brand);color:#eafff5;border-radius:16px;padding:16px 18px;margin-bottom:14px}
-.hero b{color:var(--mint)}
+.hero{background:var(--brand);color:#fff;border-radius:16px;padding:16px 18px;margin-bottom:14px}
+.hero b{color:var(--accent)}
 .recpill{background:var(--mintsoft);color:light-dark(var(--brand),var(--mint))}
 @media(max-width:600px){.comp{grid-template-columns:minmax(0,1fr) 3em}.comp .meter{grid-column:1/-1;order:3}.plan{grid-template-columns:minmax(0,1fr)}}
+
+/* дашборд */
+.dhead{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:flex-end;margin-bottom:12px}.dhead .filters{margin:0}
+.kpis6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}@media(min-width:1200px){.kpis6{grid-template-columns:repeat(6,minmax(0,1fr))}}@media(max-width:560px){.kpis6{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpit{background:var(--card);border-radius:14px;padding:12px 14px;border-left:6px solid var(--accent);box-shadow:0 1px 0 var(--line)}
+.kpit small{display:block;color:var(--mute);font-size:13px;font-weight:600}.kpit b{display:block;font-size:clamp(24px,3vw,32px);line-height:1.15;font-variant-numeric:tabular-nums}.kpit b small{display:inline;font-size:14px}
+.kpit em{font-style:normal;font-size:12px;font-weight:700;color:var(--mute)}.kpit em.up{color:var(--green)}.kpit em.down{color:var(--red)}
+.top3{background:var(--brand);color:#fff;border-radius:18px;padding:16px;margin-bottom:18px}.top3 .note{color:#aeb4d0}.top3 h2{color:#fff}
+.prob{background:var(--card);color:var(--ink);border-radius:12px;margin:8px 0;border:2px solid var(--line)}
+.prob>summary{display:flex;gap:12px;align-items:center;padding:10px 12px;cursor:pointer;list-style:none}.prob>summary::-webkit-details-marker{display:none}
+.pnum{flex:none;width:34px;height:34px;border-radius:50%;background:var(--accent);color:#050d33;display:grid;place-items:center;font-weight:800}
+.ptxt b{display:block}.ptxt small{display:block;color:var(--mute);font-size:13px}
+.pbody{padding:0 14px 12px 58px}.phrase{background:var(--mintsoft);border-radius:10px;padding:8px 10px}
+.sec{margin:18px 0 10px}
+.dept{background:var(--card);border-radius:16px;border:2px solid var(--line);margin-bottom:10px}
+.dept>summary,.mgr>summary{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:12px 14px;cursor:pointer;list-style:none}
+.dept>summary::-webkit-details-marker,.mgr>summary::-webkit-details-marker,.subd>summary::-webkit-details-marker{display:none}
+.dept>summary::before,.mgr>summary::before,.subd>summary h4::before{content:"▸";color:var(--brand2);font-weight:800;margin-right:2px}
+.dept[open]>summary::before,.mgr[open]>summary::before,.subd[open]>summary h4::before{content:"▾"}
+.dname,.mname{flex:1 1 200px}.dname b,.mname b{display:block;font-size:17px;color:var(--ink)}.dname small,.mname small{color:var(--mute);font-size:13px}
+.dkpi{display:flex;flex-wrap:wrap;gap:6px}.pillk{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--soft)}.pillk.g{background:var(--grnbg);color:var(--green)}.pillk.a{background:var(--ambbg)}.pillk.r{background:var(--redbg);color:var(--red)}
+.dept>*:not(summary){margin-left:14px;margin-right:14px}.dept>.rings{margin-bottom:6px}
+.subd{border-top:1px solid var(--line);padding:4px 0}.subd>summary{cursor:pointer;list-style:none;padding:8px 0}.subd h4{margin:0;font-size:15px}.cnt{font-size:12px;background:var(--soft);border-radius:999px;padding:1px 8px;margin-left:4px}
+.mgr{border:1.5px solid var(--line);border-radius:12px;margin:6px 0;background:var(--bg)}.mgr>*:not(summary){margin:0 12px 10px}.mini{font-size:13px;font-weight:700;color:var(--mute)}
+.rings{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-start}
+.ring,.gauge{margin:0;display:flex;flex-direction:column;align-items:center;width:110px;text-align:center}.ring figcaption,.gauge figcaption{font-size:12px;font-weight:600;line-height:1.25}.ring small{display:block;color:var(--mute);font-weight:400}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.hb{display:grid;gap:6px}.hbr{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px}.hbr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbr>div{height:12px;background:var(--soft);border-radius:6px;overflow:hidden;display:flex}.hbr>div i{display:block;height:100%}.hbr b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.legend{list-style:none;padding:0;margin:6px 0;display:grid;gap:3px;font-size:13px}.legend.inline{display:flex;flex-wrap:wrap;gap:4px 12px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.donut{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.chart{width:100%;height:auto;display:block}
+.funnel{display:grid;gap:4px;justify-items:center}.funnel div{display:flex;justify-content:space-between;gap:8px;padding:4px 10px;border-radius:8px;font-size:13px;color:#050d33;font-weight:600}
+.heat{border-collapse:separate;border-spacing:2px;font-size:12px}.heat th{font-weight:600;white-space:nowrap;text-align:left;padding:2px 6px}.heat td{min-width:34px;text-align:center;border-radius:4px;color:#050d33;font-weight:700;padding:5px 2px;border:0}
+.igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));grid-auto-flow:dense;gap:12px}
+.ig{background:var(--card);border-radius:16px;border:2px solid var(--line);padding:14px;position:relative}.ig.wide{grid-column:span 2}
+.ig h3{padding-right:36px}.ign{position:absolute;right:12px;top:12px;width:26px;height:26px;border-radius:50%;background:var(--brand);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center}
+.insight{font-size:14px;color:var(--mute);margin:4px 0 10px}
+.letter textarea{min-height:300px;font-size:14px;line-height:1.5}
+@media(max-width:800px){.ig.wide{grid-column:auto}.two{grid-template-columns:1fr}.pbody{padding-left:14px}.hbr{grid-template-columns:minmax(0,8em) minmax(0,1fr) auto}}
 @media(prefers-reduced-motion:reduce){.turn,.toast{transition:none}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,1fr) 4em}.bar div{grid-column:1/-1;order:3}}
 </style>
@@ -140,11 +180,12 @@ dialog::backdrop{background:#0008}
 <body>
 <header class="top">
   <div class="brand">
-    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#11695b"/><g stroke="#a2f7ce" stroke-width="3.2" stroke-linecap="round"><path d="M9 19v3m5-10v17m6-22v24m6-19v14m5-10v5"/></g></svg>
-    <div><h1>Разбор разговоров</h1><div class="sub">SkyNet Signal · голос клиента, скрипт и компетенции оператора</div></div>
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#6fb316"/><g stroke="#050d33" stroke-width="3.2" stroke-linecap="round"><path d="M9 19v3m5-10v17m6-22v24m6-19v14m5-10v5"/></g></svg>
+    <div><h1>SkyNet Signal</h1><div class="sub">Качество звонков: дашборд РОПа, разбор разговора, голос клиента</div></div>
   </div>
   <nav class="tabs" aria-label="Разделы">
-    <button data-view="review" aria-current="true">Разбор</button>
+    <button data-view="dash" aria-current="true">Дашборд</button>
+    <button data-view="review">Разбор звонка</button>
     <button data-view="topics">Темы</button>
     <button data-view="experiments">Эксперименты</button>
     <button data-view="saved">Сохранённые <span id="savedN"></span></button>
@@ -155,7 +196,9 @@ dialog::backdrop{background:#0008}
 </header>
 
 <main class="wrap">
-  <section id="v-review">
+  <section id="v-dash"><div id="dash"></div></section>
+
+  <section id="v-review" hidden>
     <div class="phead"><h2>Очередь разговоров</h2><button id="addDlg">+ Свой диалог</button></div>
     <div class="filters" id="filters"></div>
     <div class="queue" id="queue"></div>
@@ -216,7 +259,20 @@ dialog::backdrop{background:#0008}
     <div class="acts"><button class="pri" id="addOk">Добавить в очередь</button><button id="addCancel">Отмена</button></div>
   </div>
 </dialog>
+<dialog id="dlgMail" class="letter">
+  <h2>Письмо менеджеру от РОПа</h2>
+  <p class="note" id="mailNote"></p>
+  <div class="form">
+    <label>От кого (подпись РОПа)<input id="mFrom" placeholder="Например: Ирина Соколова, руководитель отдела продаж"></label>
+    <label>Кому<input id="mTo" type="email"></label>
+    <label>Тема<input id="mSubj"></label>
+    <label>Текст<textarea id="mBody"></textarea></label>
+    <p class="warn" id="mErr"></p>
+    <div class="acts"><button class="pri" id="mSend">Отправить</button><button id="mOpen">Открыть в почте</button><button id="mCopy">Скопировать для мессенджера</button><button id="mClose">Закрыть</button></div>
+  </div>
+</dialog>
 <div class="toast" id="toast" role="status"></div>
+<script src="dashboard.js"></script>
 
 <script>
 (async () => {
@@ -234,7 +290,7 @@ const withTime = turns => { let sec = 0; return turns.map(t => { const o = {...t
 function fmtT(sec){ return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0"); }
 // Диалоги приходят с сервера уже с номерами реплик, таймкодами и предварительным локальным разбором (pre).
 const dialogs = D.dialogs;
-const S = {filter: "all", op: "", topic: "", sel: dialogs[0].id, an: {}, active: null, busy: false, reviews: [], view: "review",
+const S = {filter: "all", op: "", topic: "", sel: dialogs[0].id, an: {}, active: null, busy: false, reviews: [], view: "dash", dash: {week: "all", dept: ""},
   mode: "local", api: true};
 
 function setBadge(){
@@ -317,9 +373,9 @@ function status(d){
 }
 function render(){
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.view === S.view));
-  ["review","topics","experiments","saved","goals","rules"].forEach(v => $("#v-" + v).hidden = S.view !== v);
+  ["dash","review","topics","experiments","saved","goals","rules"].forEach(v => $("#v-" + v).hidden = S.view !== v);
   $("#savedN").textContent = S.reviews.length ? "· " + S.reviews.length : "";
-  if (S.view === "review") renderReview(); else if (S.view === "topics") renderTopics(); else if (S.view === "experiments") renderExperiments(); else if (S.view === "saved") renderSaved(); else if (S.view === "goals") renderGoals(); else renderRules();
+  if (S.view === "dash") Dashboard.render({team: D.team, esc, root: $("#dash"), st: S.dash}); else if (S.view === "review") renderReview(); else if (S.view === "topics") renderTopics(); else if (S.view === "experiments") renderExperiments(); else if (S.view === "saved") renderSaved(); else if (S.view === "goals") renderGoals(); else renderRules();
 }
 
 function renderReview(){
@@ -382,7 +438,7 @@ function renderReview(){
     <div class="scores"><div class="score"><b>${sA}</b><small>оценка агента, из 100</small></div><div class="score"><b>${p ? "—" : sF}</b><small>после решения руководителя</small></div><div class="score"><b>${rej}</b><small>замечаний снято</small></div><div class="score"><b>${p ? "—" : rate(an, true)}</b><small>оценка звонка от 1 до 3</small></div>${an.competencies ? `<div class="score"><b>${an.competencies.avg ?? "—"}</b><small>компетенции, из 7</small></div><div class="score"><b>${an.script.done}/${an.script.total}</b><small>шагов скрипта</small></div><div class="score"><b>${an.competencies.profit.value}</b><small>профит</small></div><div class="score"><b>${an.client.engagement ?? "—"}</b><small>вовлечённость клиента</small></div>` : ""}</div>
     ${p ? `<p class="warn">Осталось решить по выводам: ${p}</p>` : `<p class="note">Снятые замечания не попадут оператору как ошибки и не снижают оценку.</p>`}
     <label class="lbl" for="svNote">Комментарий руководителя</label><textarea id="svNote" placeholder="Что обсудить на встрече один на один">${esc(an.note || "")}</textarea>
-    <div class="acts"><button class="pri" id="saveBtn" ${p ? "disabled" : ""}>Сохранить разбор</button></div></section>`;
+    <div class="acts"><button class="pri" id="saveBtn" ${p ? "disabled" : ""}>Сохранить разбор</button><button id="callLetter" ${p ? "disabled" : ""}>Письмо менеджеру</button></div></section>`;
 }
 
 function formHtml(f){
@@ -548,13 +604,45 @@ function renderGoals(){
   const live = [["Разборов с новой оценкой", rs.length], ["Скрипт, % выполнения", avg(rs.map(r => r.script.pct))], ["Компетенции, из 7", avg(rs.map(r => r.competencies.avg).filter(x => x !== null))],
     ["Профит = 1, доля", rs.length ? Math.round(rs.filter(r => r.competencies.profit.value).length / rs.length * 100) + "%" : "—"], ["Вовлечённость клиента", avg(rs.map(r => r.client.engagement).filter(x => x !== null))]];
   const preRows = pre.map(d => `<tr><td>${esc(d.id)}</td><td>${esc(d.title)}</td><td class="n">${d.pre.script}%</td><td class="n">${d.pre.comp ?? "—"}</td><td class="n">${d.pre.engagement ?? "—"}</td><td>${esc(d.pre.outcome)}</td></tr>`).join("");
-  $("#goals").innerHTML = `<div class="hero"><div class="sub" style="color:#a9d8c6">Зачем всё это</div><h2 style="margin:4px 0 8px">${esc(B.mission)}</h2><p style="margin:0"><b>Главная метрика:</b> ${esc(B.northStar.name)}. ${esc(B.northStar.why)}</p><p class="sub" style="margin:6px 0 0;color:#a9d8c6">Формула: ${esc(B.northStar.formula)}</p></div>
+  $("#goals").innerHTML = `<div class="hero"><div class="sub" style="color:#aeb4d0">Зачем всё это</div><h2 style="margin:4px 0 8px">${esc(B.mission)}</h2><p style="margin:0"><b>Главная метрика:</b> ${esc(B.northStar.name)}. ${esc(B.northStar.why)}</p><p class="sub" style="margin:6px 0 0;color:#aeb4d0">Формула: ${esc(B.northStar.formula)}</p></div>
     <div class="phead"><h2>Цели и как система к ним ведёт</h2></div>
     <div class="grid" style="margin-top:0">${B.goals.map(g => `<article class="card"><div class="ftop"><span class="pill p-crit">${g.id}</span><span class="pill recpill">${esc(g.signal)}</span></div><h3>${esc(g.name)}</h3><p class="note">Метрика: ${esc(g.metric)}</p><ul>${g.levers.map(l => `<li>${esc(l)}</li>`).join("")}</ul></article>`).join("")}</div>
     <div class="phead" style="margin-top:8px"><h2>Цикл: от звонка до стандарта</h2></div><div class="loop">${B.loop.map(l => `<div><b>${esc(l.step)}</b><div class="note">${esc(l.what)}</div></div>`).join("")}</div>
     <div class="grid"><div class="panel"><div class="phead"><h2>Ориентиры пилота</h2></div><div class="scroll"><table class="stack"><thead><tr><th>Метрика</th><th>База</th><th>Цель</th></tr></thead><tbody>${B.targets.map(t => `<tr><td>${esc(t.metric)}</td><td>${esc(t.base)}</td><td>${esc(t.goal)}</td></tr>`).join("")}</tbody></table></div><p class="note">${esc(B.caveat)}</p></div>
     <div class="panel"><div class="phead"><h2>Сейчас по сохранённым разборам</h2></div><div class="scores">${live.map(([l, v]) => `<div class="score"><b>${v}</b><small>${esc(l)}</small></div>`).join("")}</div>
     <div class="lbl">Предварительная оценка ленты (локальный режим)</div><div class="scroll"><table class="stack"><thead><tr><th>ID</th><th>Звонок</th><th>Скрипт</th><th>Компетенции</th><th>Вовлечённость</th><th>Итог</th></tr></thead><tbody>${preRows}</tbody></table></div></div></div>`;
+}
+
+// ---------- письма менеджеру от имени РОПа ----------
+function ropName(){ try { return localStorage.getItem("signal-rop") || ""; } catch (e) { return ""; } }
+function saveRop(){ try { localStorage.setItem("signal-rop", $("#mFrom").value.trim()); } catch (e) {} }
+function withSign(body){ const r = $("#mFrom").value.trim(); return r && !body.trim().endsWith(r) ? body.replace(/\n(Руководитель отдела)?\s*$/, "") + "\n\n" + r : body; }
+function openLetter(L){
+  $("#mFrom").value = ropName(); $("#mTo").value = L.to || ""; $("#mSubj").value = L.subject; $("#mBody").value = L.body; $("#mErr").textContent = "";
+  $("#mailNote").textContent = D.mail.configured ? `Письмо уйдёт с адреса ${D.mail.from} от имени, указанного ниже. Проверьте текст перед отправкой.` : "Почта на сервере не настроена (SMTP_* в .env): можно открыть письмо в своей почте или скопировать текст в мессенджер.";
+  $("#mSend").disabled = !D.mail.configured; $("#dlgMail").showModal();
+}
+async function sendLetter(){
+  saveRop(); const to = $("#mTo").value.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) { $("#mErr").textContent = "Укажите адрес менеджера"; return; }
+  if (!confirm(`Отправить письмо на ${to}?`)) return;
+  $("#mSend").disabled = true;
+  try { const r = await fetch("api/send-mail", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({to, subject: $("#mSubj").value, body: withSign($("#mBody").value), fromName: $("#mFrom").value.trim()})});
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || "ошибка"); $("#dlgMail").close(); toast("Письмо отправлено: " + to); }
+  catch (e) { $("#mErr").textContent = "Не отправлено: " + e.message; }
+  $("#mSend").disabled = false;
+}
+function callLetter(r){
+  const first = (r.operator || "").split(" ")[0] || "Коллега", T = Dashboard.TIP, L = [`${first}, добрый день!`, "", `Разобрали ваш разговор ${r.dialogId} от ${r.date}. Коротко — что получилось и что попробовать в следующий раз.`, ""];
+  if (r.good.length) { L.push("Что получилось:"); r.good.slice(0, 3).forEach(g => L.push("• " + g.title)); L.push(""); }
+  const weak = r.competencies ? r.competencies.items.filter(c => c.score !== null && c.score <= 4).sort((a, b) => a.score - b.score).slice(0, 2) : [];
+  if (r.items.length || weak.length) L.push("Над чем поработать (не больше двух вещей):");
+  r.items.slice(0, 2).forEach((it, i) => { L.push(`${i + 1}. ${it.title}`); it.quotes.slice(0, 2).forEach(q => L.push("   " + q)); if (it.action) L.push("   Что могло помочь: " + it.action); if (it.phrase) L.push("   Попробуйте так: " + it.phrase); });
+  weak.slice(0, Math.max(0, 2 - r.items.slice(0, 2).length)).forEach((c, i) => { const t = T[c.id]; L.push(`${r.items.slice(0, 2).length + i + 1}. ${c.name} — ${c.score} из 7.${c.neg.length ? " " + c.neg[0] + "." : ""}`); if (t) { L.push("   Что делать: " + t[0], "   Попробуйте так: " + t[1], "   Упражнение: " + t[2]); } });
+  if (r.client && r.client.actions.length) { L.push("", "Что сделать с этим клиентом:"); r.client.actions.slice(0, 2).forEach(a => L.push("• " + a)); }
+  if (r.note) L.push("", r.note);
+  L.push("", "Если удобно, давайте 10 минут послушаем этот звонок вместе и отрепетируем фразы.", "", ropName() || "Руководитель отдела");
+  return L.join("\n");
 }
 
 let tt; function toast(m){ const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 3200); }
@@ -564,6 +652,12 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("button, .q, [data-card], [data-turn]"); if (!b) return;
   const an = S.an[S.sel];
   if (b.dataset.view) { S.view = b.dataset.view; render(); return; }
+  if (b.dataset.letter) { const m = D.team.managers.find(x => x.name === b.dataset.letter); openLetter(Dashboard.letterForManager(m, D.team, ropName())); return; }
+  if (b.id === "callLetter") { keepNote(); const d = cur(); const rv = buildReview(); openLetter({to: "", subject: `Разбор звонка ${d.id}: что получилось и что попробовать`, body: callLetter(rv)}); return; }
+  if (b.id === "mClose") { $("#dlgMail").close(); return; }
+  if (b.id === "mCopy") { try { await navigator.clipboard.writeText($("#mBody").value); toast("Текст скопирован: вставьте в корпоративный мессенджер"); } catch (err) { toast("Не удалось скопировать: выделите текст вручную"); } return; }
+  if (b.id === "mOpen") { saveRop(); location.href = "mailto:" + encodeURIComponent($("#mTo").value) + "?subject=" + encodeURIComponent($("#mSubj").value) + "&body=" + encodeURIComponent(withSign($("#mBody").value)); return; }
+  if (b.id === "mSend") { return sendLetter(); }
   if (b.dataset.topic) { S.topic = b.dataset.topic; S.filter = "all"; S.view = "review"; render(); return; }
   if (b.dataset.filter) { S.filter = b.dataset.filter; render(); return; }
   if (b.dataset.dlg) { S.sel = b.dataset.dlg; S.active = null; S.form = null; render(); return; }
@@ -590,7 +684,7 @@ document.addEventListener("click", async e => {
   if (b.dataset.copy) { const r = S.reviews.find(x => x.id === b.dataset.copy); try { await navigator.clipboard.writeText(reviewText(r)); toast("Текст скопирован"); } catch(err) { toast("Не удалось скопировать: выделите текст вручную"); } return; }
   if (b.dataset.card && !e.target.closest("button,textarea,select,input")) { S.active = S.active === b.dataset.card ? null : b.dataset.card; keepNote(); render(); }
 });
-document.addEventListener("change", e => { if (e.target.id === "modeSel") { S.mode = e.target.value; } if (e.target.id === "opSel") { S.op = e.target.value; render(); } if (e.target.id === "topSel") { S.topic = e.target.value; render(); } });
+document.addEventListener("change", e => { if (e.target.id === "dWeek") { S.dash.week = e.target.value; render(); } if (e.target.id === "dDept") { S.dash.dept = e.target.value; render(); } if (e.target.id === "modeSel") { S.mode = e.target.value; } if (e.target.id === "opSel") { S.op = e.target.value; render(); } if (e.target.id === "topSel") { S.topic = e.target.value; render(); } });
 function keepNote(){ const n = $("#svNote"), an = S.an[S.sel]; if (n && an) an.note = n.value; }
 
 async function addDialog(){

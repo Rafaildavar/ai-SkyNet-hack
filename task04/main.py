@@ -7,7 +7,10 @@ LLM_BASE_URL, LLM_API_KEY, LLM_MODEL (любая OpenAI-совместимая �
 import json
 import os
 import re
+import smtplib
 import tempfile
+from email.message import EmailMessage
+from email.utils import formataddr
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -52,7 +55,34 @@ def api_data() -> dict:
         "dialogs": ds,
         "llm": {"configured": llm.configured(), "model": llm.model_name() if llm.configured() else None},
         "checklist": data.checklist(), "business": data.load("business.json"), "audio": audio.available(),
+        "team": data.load("team.json"), "mail": {"configured": mail_configured(), "from": os.environ.get("SMTP_FROM", "")},
     }
+
+
+EMAIL = re.compile(r"^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$")
+
+
+def mail_configured() -> bool:
+    return all(os.environ.get(k) for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM"))
+
+
+def send_mail(to: str, subject: str, body: str, sender_name: str = "") -> None:
+    """Письмо менеджеру от имени РОПа через SMTP организации. Настройки — в .env (SMTP_*)."""
+    msg = EmailMessage()
+    msg["From"] = formataddr((sender_name or os.environ.get("SMTP_FROM_NAME", ""), os.environ["SMTP_FROM"]))
+    msg["To"] = to
+    msg["Subject"] = subject
+    msg.set_content(body)
+    port = int(os.environ.get("SMTP_PORT", 465))
+    if port == 465:
+        with smtplib.SMTP_SSL(os.environ["SMTP_HOST"], port, timeout=30) as s:
+            s.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+            s.send_message(msg)
+    else:
+        with smtplib.SMTP(os.environ["SMTP_HOST"], port, timeout=30) as s:
+            s.starttls()
+            s.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+            s.send_message(msg)
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -103,6 +133,14 @@ class Handler(SimpleHTTPRequestHandler):
                     if isinstance(au, dict) and len(au.get("features", [])) == len(turns):
                         d["audio"] = au
                 return self.send_json(200, meta.analyze(d, mode))
+            if self.path == "/api/send-mail":
+                if not mail_configured():
+                    return self.send_json(400, {"error": "Почта не настроена: заполните SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM в .env"})
+                to, subj, text = str(body.get("to", "")).strip(), str(body.get("subject", "")).strip(), str(body.get("body", ""))
+                if not EMAIL.match(to) or not subj or not text.strip() or len(text) > 20000:
+                    return self.send_json(400, {"error": "Проверьте адрес, тему и текст письма"})
+                send_mail(to, subj, text, str(body.get("fromName", ""))[:120])
+                return self.send_json(200, {"ok": True})
             if self.path == "/api/reviews":
                 if not SAFE_ID.match(str(body.get("id", ""))):
                     return self.send_json(400, {"error": "bad id"})

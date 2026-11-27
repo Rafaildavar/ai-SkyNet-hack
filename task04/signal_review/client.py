@@ -19,6 +19,8 @@ ARGUMENT = re.compile(r"потому|поэтому|выгодн|удобн|за
 CONNECT = re.compile(r"мастер|техник|подключ|визит|приед|слот")
 THINKING = re.compile(r"подумаю|посоветуюсь|не сейчас|позже|перезвоню")
 REFUSE = re.compile(r"не буду|не надо|откажусь|не интересно|нет,? спасибо,? не")
+CONCRETE = re.compile(r"оформ|мастер|завтра|сегодня|в течение|с \d{1,2} до \d{1,2}|перерасч|проверю|перезвоню|приоритет|заявк\w* \d")
+JUSTIFY = re.compile(r"у нас (сейчас )?много|все заняты|не от нас|это не к нам|такие правила|ничего не могу|не моя|мы не виноваты|не я решаю")
 MONOLOGUE_SEC = 30
 
 
@@ -74,8 +76,8 @@ def turn_states(turns: list[dict], audio: dict | None) -> list[dict]:
         else:
             arousal = None
         e = max(0, min(100, round(e)))
-        if neg and (arousal is None or arousal > 0.5 or (f and f.get("interrupt"))):
-            state = "раздражён" if not obj else "возражает"
+        if obj == "anger" or (neg and (arousal is None or arousal > 0.5 or (f and f.get("interrupt"))) and not obj):
+            state = "раздражён"
         elif obj:
             state = "возражает"
         elif hes and not interest:
@@ -119,8 +121,8 @@ def objections(turns: list[dict], states: list[dict]) -> list[dict]:
         if reply:
             x = nlp.norm(reply["text"])
             steps["agree"] = bool(re.search(r"понима|соглас|действительно|хороший вопрос|да,|верно|конечно", x))
-            steps["ask"] = "?" in reply["text"][:-1] and bool(re.search(r"подскажите|какой|какая|что именно|правильно ли", x))
-            steps["argue"] = bool(ARGUMENT.search(x))
+            steps["ask"] = bool(re.search(r"подскажите|уточните|назовите|расскажите|какой|какая|что именно|правильно ли", x))
+            steps["argue"] = bool(ARGUMENT.search(x)) if s["objection"] != "anger" else bool(CONCRETE.search(x)) and not JUSTIFY.search(x)
             steps["lead"] = bool(DIRECTING_Q.search(reply["text"].strip()))
         res.append({"type": s["objection"], "label": pb[s["objection"]]["label"], "turn": s["turn"],
                     "reply": reply["id"] if reply else None, "steps": steps, "handled": sum(steps.values())})

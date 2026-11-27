@@ -114,3 +114,31 @@ class CompetencyTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AngryClientTest(unittest.TestCase):
+    def setUp(self):
+        self.r = meta.analyze(DIALOGS["D-1060"], "local")
+
+    def test_angry_client_detected_and_stress_scored(self):
+        states = {s["turn"]: s["state"] for s in self.r["client"]["states"]}
+        self.assertEqual(states["T2"], "раздражён")
+        k11 = next(c for c in self.r["competencies"]["items"] if c["id"] == "K11")
+        self.assertIsNotNone(k11["score"])
+        self.assertTrue(any("Оправдывается" in n["text"] for n in k11["neg"]))
+        self.assertTrue(any("конкретным шагом" in p["text"] for p in k11["pos"]))
+
+    def test_rhetorical_question_is_not_unanswered(self):
+        self.assertFalse(nlp.is_question({"role": "c", "text": "Третий день без интернета! Сколько можно?"}))
+        self.assertFalse(any(f["criterion"] == "C3" and f["verdict"] == "miss" for f in self.r["findings"]))
+
+
+class TeamDataTest(unittest.TestCase):
+    def test_team_dataset_shape(self):
+        t = data.load("team.json")
+        self.assertEqual(len(t["depts"]), 3)
+        self.assertEqual(len(t["managers"]), 12)
+        c = t["calls"][0]
+        for k in ("week", "dept", "manager", "success", "steps", "comp", "closing", "objections", "angry", "engagementCurve", "profit"):
+            self.assertIn(k, c)
+        self.assertTrue(all(1 <= v <= 7 for x in t["calls"] for v in x["comp"].values()))

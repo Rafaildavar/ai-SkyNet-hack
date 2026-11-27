@@ -8,6 +8,7 @@
 """
 import re
 
+from . import client as client_mod
 from . import nlp
 from .data import load
 
@@ -59,7 +60,14 @@ def run(turns: list[dict], steps: list[dict], client: dict, rule_findings: list[
     ev = lambda sid: S.get(sid, {}).get("evidence", [])
     res = {}
 
+    def merge(items):
+        out = {}
+        for x in items:  # одинаковые индикаторы склеиваем, реплики объединяем
+            out.setdefault(x["text"], {"text": x["text"], "turns": []})["turns"] += [t for t in x["turns"] if t not in out[x["text"]]["turns"]]
+        return list(out.values())
+
     def put(cid, pos, neg, expected, note="", basis="текст", observed=True):
+        pos, neg = merge(pos), merge(neg)
         res[cid] = {"pos": pos, "neg": neg, "expected": expected, "note": note, "basis": basis,
                     "score": scale(len(pos), len(neg), expected) if observed else None}
 
@@ -97,7 +105,7 @@ def run(turns: list[dict], steps: list[dict], client: dict, rule_findings: list[
     elif st("S4") == "partial":
         pos.append(ind("Задал вопрос о задачах клиента", ev("S4")))
         neg.append(ind("Уточняющих вопросов мало: не спросил про число устройств и людей", ev("S4")))
-    else:
+    elif st("S4") != "na":
         neg.append(ind("Не задаёт вопросов о задачах клиента", []))
     needs = client.get("needs", [])
     echo = []
@@ -130,7 +138,10 @@ def run(turns: list[dict], steps: list[dict], client: dict, rule_findings: list[
             neg.append(ind("Для игр предложил только 100 Мбит/с без внешнего IP", ev("S5")))
         elif needs:
             pos.append(ind("Понятно, почему клиенту нужен именно этот тариф", ev("S5")[:1]))
-    put("K3", pos, neg, 4)
+    if st("S5") == "na":
+        put("K3", [], [], 0, note="Сервисное обращение: презентации тарифа не было и не требовалось.", observed=False)
+    else:
+        put("K3", pos, neg, 4)
 
     # K4 Возражения
     objs = client.get("objections", [])
@@ -146,6 +157,9 @@ def run(turns: list[dict], steps: list[dict], client: dict, rule_findings: list[
                 pos.append(ind(label, [x for o in hit for x in (o["turn"], o["reply"])]))
             else:
                 neg.append(ind("Нет шага: " + label.lower(), [x for o in objs for x in (o["turn"], o["reply"])]))
+        for o in objs:
+            if o["handled"] <= 1:
+                neg.append(ind(f"Возражение «{o['label']}» оставлено почти без отработки", [o["turn"], o["reply"]]))
         put("K4", pos, neg, 4)
 
     # K5 Завершение
@@ -196,7 +210,7 @@ def run(turns: list[dict], steps: list[dict], client: dict, rule_findings: list[
     # K7 Управление и фокус
     pos, neg = [], []
     oq = [t["id"] for t in ops if "?" in t["text"]]
-    cq = [t["id"] for t in turns if t["role"] == "c" and "?" in t["text"]]
+    cq = [t["id"] for t in turns if nlp.is_question(t)]
     lead = [t["id"] for t in ops if t["text"].strip().endswith("?")]
     if len(oq) >= len(cq):
         pos.append(ind(f"Ведёт разговор вопросами ({len(oq)} у оператора против {len(cq)} у клиента)", oq[:3]))
@@ -222,7 +236,10 @@ def run(turns: list[dict], steps: list[dict], client: dict, rule_findings: list[
         pos.append(ind("Описывает, как это будет у клиента", oid(re.compile(r"у вас (будет|месяц)|вы сможете|можете (смотреть|использовать)"))[:2]))
     if not pos:
         neg.append(ind("Только сухие факты, без образов", [t["id"] for t in ops][:2]))
-    put("K8", pos, neg, 3)
+    if st("S5") == "na" and not pos:
+        put("K8", [], [], 0, note="Сервисное обращение: образы и примеры не требовались.", observed=False)
+    else:
+        put("K8", pos, neg, 3)
 
     # K9 Убедительность
     pos, neg = [], []
@@ -285,8 +302,12 @@ def run(turns: list[dict], steps: list[dict], client: dict, rule_findings: list[
                 neg.append(ind("Повысил тон в ответ на давление", [s["turn"], nxt["id"]]))
             elif NEG_LEX.search(N[nxt["id"]]) or re.search(r"вы сами|вы же|я же говорил", N[nxt["id"]]):
                 neg.append(ind("Оценочное суждение в ответ клиенту", [s["turn"], nxt["id"]]))
+            elif client_mod.JUSTIFY.search(N[nxt["id"]]):
+                neg.append(ind("Оправдывается загрузкой вместо конкретного шага", [s["turn"], nxt["id"]]))
             else:
                 pos.append(ind("Сохранил манеру при давлении", [s["turn"], nxt["id"]]))
+                if client_mod.CONCRETE.search(N[nxt["id"]]):
+                    pos.append(ind("Ответил на раздражение конкретным шагом и сроком", [s["turn"], nxt["id"]]))
         put("K11", pos, neg, 2, basis="текст + голос" if fo else "текст",
             note="Поведение после звонка и состояние тела по записи не видны: дополняет руководитель.")
 
