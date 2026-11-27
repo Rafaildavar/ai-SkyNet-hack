@@ -232,22 +232,28 @@ function checkDetails(finding) {
         </div>`).join('') + '</div>';
 }
 
-function findingBox(f, a, team) {
-    const decision = a.review?.decisions.find(d => d.id === f.id), v = decision?.verdict || f.verdict;
+function findingState(finding, a) {
+    const decision = a.review?.decisions.find(d => d.id === finding.id);
+    const turnId = decision?.turn || finding.evidence.at(-1);
+    const turn = a.analysis.turns.find(t => t.id === turnId && t.role === "Сотрудник");
+    return {finding, decision, turn, verdict: decision?.verdict || finding.verdict};
+}
+
+function findingBox({finding: f, decision, turn, verdict: v}, a, team) {
     const turns = a.analysis.turns, ids = [...new Set([...f.evidence, ...(decision ? [decision.turn] : [])])];
-    const turn = turns.find(t => t.id === (decision?.turn || f.evidence.at(-1)));
     const tag = decision ? ({ confirm: "Подтверждено", edit: "Уточнено", dismiss: "Снято" })[decision.action] : "";
     let body = '<article class="panel finding"><div class="actions">' + pill(f.criterion) + ' ' + pill(verdicts[v], v === "ok" ? "green" : v === "miss" ? "red" : "gold") + (tag ? pill(tag) : '') + '</div><h3>' + esc(f.title) + '</h3>' +
-        '<div class="evidence">Реплики ' + ids.map(id => '<button type="button" data-turn="' + id + '">' + id + '</button>').join("") + '</div><blockquote class="quote">' + esc(turn.text) + '</blockquote>';
+        '<div class="evidence">Реплики ' + ids.map(id => '<button type="button" data-turn="' + esc(id) + '">' + esc(id) + '</button>').join("") + '</div>' +
+        (turn ? '<blockquote class="quote">' + esc(turn.text) + '</blockquote>' : '');
     body += checkDetails(f);
     if (v !== "ok")
-        body += '<p>' + esc(f.advice) + '</p><p class="small">Фраза для следующего разговора</p><p>«' + esc(f.example) + '»</p>';
+        body += '<p>' + esc(decision?.coaching?.advice || f.advice) + '</p><p class="small">Фраза для следующего разговора</p><p>«' + esc(decision?.coaching?.example || f.example) + '»</p>';
     if (decision?.comment)
         body += '<p class="small">Комментарий руководителя</p><p>' + esc(decision.comment) + '</p>';
     if (team && a.status === "pending" && f.verdict !== "ok") {
         body += '<fieldset class="form-part" data-finding="' + f.id + '"><label class="field">Решение руководителя<select required name="action"><option value="">Выберите решение</option><option value="confirm">Подтвердить</option><option value="edit">Уточнить</option><option value="dismiss">Снять</option></select></label>' +
             '<div class="edit-fields" hidden><label class="field">Уточнённый вердикт<select name="verdict">' + Object.entries(verdicts).map(([id, t]) => '<option value="' + id + '" ' + (id === v ? 'selected' : '') + '>' + t + '</option>').join("") + '</select></label>' +
-            '<label class="field">Реплика сотрудника<select name="turn">' + turns.filter(t => t.role === 'Сотрудник').map(t => '<option value="' + t.id + '" ' + (t.id === turn.id ? 'selected' : '') + '>' + t.id + ' · ' + esc(t.text) + '</option>').join("") + '</select></label></div>' +
+            '<label class="field">Реплика сотрудника<select name="turn">' + turns.filter(t => t.role === 'Сотрудник').map(t => '<option value="' + t.id + '" ' + (t.id === turn?.id ? 'selected' : '') + '>' + t.id + ' · ' + esc(t.text) + '</option>').join("") + '</select></label></div>' +
             '<label class="field">Комментарий<textarea name="comment" maxlength="1500"></textarea></label></fieldset>';
     }
     if (!team && decision && v !== "ok")
@@ -255,16 +261,104 @@ function findingBox(f, a, team) {
     return body + '</article>';
 }
 
+function operatorFocus({finding, decision, turn, verdict}, a) {
+    const coach = decision?.coaching || (!a.review && a.coach?.cards.find(c => c.id === finding.id && c.turn === turn?.id));
+    const feedback = coach || finding;
+    // Цитируем лишний пункт только из исходного ответа на этот вопрос.
+    const excerpt = turn && turn.id === finding.evidence.at(-1) &&
+        finding.checks?.flatMap(check => check.extra || []).find(text => turn.text.includes(text));
+    const replyLabel = courses[a.course].kind === "quiz" ? (excerpt ? "Из вашего ответа" : "Ваш ответ") : "Ваша реплика";
+    return `<section class="result-focus" data-focus="${esc(finding.id)}" aria-labelledby="focus-title">
+        <div class="result-reply">
+            <h2 id="focus-title">Что улучшить</h2>
+            <p class="focus-criterion">${pill(verdicts[verdict], verdict === "miss" ? "red" : "gold")} ${esc(finding.title)}</p>
+            ${turn ? `<button class="turn-reference" type="button" data-turn="${esc(turn.id)}">${replyLabel} · ${esc(turn.id)}</button>
+                <blockquote>${esc(excerpt || turn.text)}</blockquote>` : ""}
+        </div>
+        <div class="result-example">
+            <h2>${icon("chat")}Попробуйте сказать</h2>
+            <blockquote>«${esc(feedback.example)}»</blockquote>
+            <p class="phrase-advice">${esc(feedback.advice)}</p>
+        </div>
+        ${decision?.comment ? `<div class="result-comment"><strong>Комментарий руководителя</strong><p>${esc(decision.comment)}</p></div>` : ""}
+    </section>`;
+}
+
+function operatorFeedback(a, score, passed, focus) {
+    const strengths = passed.map(({finding, turn}) => `<li>${icon("check")}${turn ?
+        `<button class="turn-reference" type="button" data-turn="${esc(turn.id)}" aria-label="${esc(finding.title)} · открыть ответ ${esc(turn.id)}">${esc(finding.title)}</button>` :
+        esc(finding.title)}</li>`).join("");
+    let lesson = "";
+    if (focus) {
+        lesson = operatorFocus(focus, a);
+    } else {
+        const success = passed.find(({finding, turn}) => turn && finding.verdict === "ok" && finding.example);
+        if (success) {
+            lesson = `<section class="result-keep"><div class="result-example">
+                <h2>${icon("chat")}Фраза для следующего разговора</h2>
+                <blockquote>«${esc(success.finding.example)}»</blockquote>
+                <button class="turn-reference" type="button" data-turn="${esc(success.turn.id)}">Ваш ответ · ${esc(success.turn.id)}</button>
+            </div></section>`;
+        }
+    }
+    return `<div class="result-feedback">
+            <div class="result-outcome">
+                <div class="result-grade">${score}</div>
+                <section class="result-strengths"><h2>Что получилось</h2>
+                    ${strengths ? `<ul>${strengths}</ul>` : "<p>Пока нет полностью выполненных критериев.</p>"}
+                </section>
+            </div>
+            ${lesson}
+        </div>
+        <div class="actions result-actions">
+            ${focus?.decision ? link('run/' + focus.finding.practice + '/' + a.id, 'Отработать в тренажёре', 'dark', 'headset') : ""}
+            ${link('run/' + a.course, 'Пройти ещё раз', 'quiet')}
+        </div>`;
+}
+
 function result(a, team) {
-    const c = courses[a.course], problems = a.analysis.findings.filter(f => f.verdict !== "ok"), passed = a.analysis.findings.filter(f => f.verdict === "ok");
-    const turnList = a.analysis.turns.map(t => '<div class="turn" tabindex="-1" id="turn-' + t.id + '"><strong>' + t.id + ' · ' + esc(t.role) + '</strong><p>' + esc(t.text) + '</p></div>').join("");
-    return back(team ? 'journal' : 'history', team ? 'Журнал команды' : 'Мои попытки') + head(c.title, model.people[a.person] + ' · ' + kind(c) + ' · ' + fmt(a.created)) +
-        '<div class="panel section-line"><div><strong>' + a.score + ' / 100</strong><p class="small">' + (a.review ? 'Итог руководителя · Исходная оценка ' + a.analysis.score : 'Оценка по учебным критериям') + '</p></div>' + pill(statuses[a.status], a.status === "pending" ? 'gold' : 'green') + '</div>' +
-        (a.sourceAttempt ? '<p class="note">Отработка замечания · <a class="text-link" href="#' + (team ? 'review' : 'result') + '/' + esc(a.sourceAttempt) + '">Исходная попытка</a></p>' : '') +
-        '<div class="section-line block"><h2>Разбор попытки</h2></div><p class="small">' + esc(a.analysis.source) + (a.status === "pending" ? ' · Замечания ожидают решения руководителя.' : '') + '</p>' + (a.analysis.followup ? '<p class="note">' + esc(a.analysis.followup) + '</p>' : '') + '<div class="result block"><form id="findings" class="stack">' +
-        problems.map(f => findingBox(f, a, team)).join("") + (passed.length ? '<details class="panel" ' + (!problems.length ? 'open' : '') + '><summary>Выполненные критерии (' + passed.length + ')</summary>' + passed.map(f => '<div class="turn"><strong>' + f.criterion + ' · ' + esc(f.title) + '</strong>' + checkDetails(f) + '<div class="evidence">Реплики ' + f.evidence.map(id => '<button type="button" data-turn="' + id + '">' + id + '</button>').join("") + '</div></div>').join("") + '</details>' : '') +
-        (team && a.status === "pending" ? '<p id="actionError" class="error" role="alert"></p><button class="btn dark">Сохранить разбор</button>' : '') + '</form>' +
-        '<aside class="stack"><div class="panel"><h2>' + (c.kind === "quiz" ? "Вопросы и ответы" : "Диалог") + '</h2>' + (a.analysis.facts ? '<h3 class="case-subtitle">' + esc(a.analysis.caseTitle) + '</h3>' + caseFacts(a.analysis.facts) : '') + turnList + '</div>' + (!team ? link('run/' + c.id, 'Пройти ещё раз', '') : '') + '</aside></div>';
+    const c = courses[a.course];
+    const items = a.analysis.findings.map(f => findingState(f, a));
+    const problems = items.filter(item => item.verdict !== "ok");
+    const passed = items.filter(item => item.verdict === "ok");
+    const successes = passed.map(item => {
+        if (item.decision) return findingBox(item, a, team);
+        const f = item.finding;
+        const links = f.evidence.map(id => `<button type="button" data-turn="${esc(id)}">${esc(id)}</button>`);
+        return `<div class="turn"><strong>${esc(f.criterion)} · ${esc(f.title)}</strong>${checkDetails(f)}
+            <div class="evidence">Реплики ${links.join("")}</div></div>`;
+    });
+    const findings = problems.map(f => findingBox(f, a, team)).join("") +
+        (passed.length ? `<details class="panel" ${problems.length ? "" : "open"}>
+            <summary>Выполненные критерии (${passed.length})</summary>${successes.join("")}</details>` : "") +
+        (team && a.status === "pending" ?
+            '<p id="actionError" class="error" role="alert"></p><button class="btn dark">Сохранить разбор</button>' : "");
+    const origin = a.sourceAttempt ? '<p class="note">Отработка замечания · <a class="text-link" href="#' +
+        (team ? 'review' : 'result') + '/' + esc(a.sourceAttempt) + '">Исходная попытка</a></p>' : '';
+    const header = back(team ? "journal" : "history", team ? "Журнал команды" : "Мои попытки") +
+        head(c.title, model.people[a.person] + " · " + kind(c) + " · " + fmt(a.created));
+    const score = `<div><strong>${a.score}<small> / 100</small></strong>
+        <p class="small">${a.review ? 'Итог руководителя · Исходная оценка ' + a.analysis.score : 'Оценка по учебным критериям'}</p></div>
+        ${pill(statuses[a.status], a.status === "pending" ? "gold" : "green")}`;
+    const transcriptTitle = c.kind === "quiz" ? "Вопросы и ответы" : "Диалог";
+    const transcript = (a.analysis.facts ? '<div class="panel case-summary"><h3>' + esc(a.analysis.caseTitle) + '</h3>' + caseFacts(a.analysis.facts) + '</div>' : '') +
+        a.analysis.turns.map(t => '<div class="turn" tabindex="-1" id="turn-' + t.id + '"><strong>' + t.id + ' · ' + esc(t.role) + '</strong><p>' + esc(t.text) + '</p></div>').join("");
+    const review = `<p class="small">${esc(a.analysis.source)}${a.status === "pending" ? ' · Замечания ожидают решения руководителя.' : ''}</p>
+        ${a.analysis.followup ? '<p class="note">' + esc(a.analysis.followup) + '</p>' : ''}
+        <form id="findings" class="stack">${findings}</form>`;
+    if (!team) {
+        const focus = problems.find(item => item.verdict === "miss") || problems[0];
+        return `<div class="operator-result">${header}${operatorFeedback(a, score, passed, focus)}${origin}
+            <div class="result-details">
+                <details><summary>Разбор по критериям</summary>${review}</details>
+                <details><summary>${transcriptTitle}</summary>${transcript}</details>
+            </div></div>`;
+    }
+    return `${header}<div class="panel section-line">${score}</div>${origin}
+        <div class="section-line block"><h2>Разбор попытки</h2></div>
+        <div class="result block"><div>${review}</div>
+            <aside class="panel"><h2>${transcriptTitle}</h2>${transcript}</aside>
+        </div>`;
 }
 
 async function render(reloadList = false) {
@@ -317,6 +411,11 @@ async function render(reloadList = false) {
                 return;
             }
             main.innerHTML = result(a, team);
+            const tabs = $("#nav");
+            if (!team && tabs.scrollWidth > tabs.clientWidth) {
+                const active = $('[aria-current="page"]', tabs);
+                tabs.scrollLeft = active.offsetLeft + (active.offsetWidth - tabs.clientWidth) / 2;
+            }
             $("#findings").onsubmit = e => submitReview(e, a.id);
         }
         catch (e) {
@@ -439,7 +538,10 @@ main.addEventListener("click", e => {
     }
     const b = e.target.closest("[data-turn]");
     if (b) {
-        const t = $("#turn-" + b.dataset.turn);
+        const t = document.getElementById("turn-" + b.dataset.turn);
+        if (!t) return;
+        const transcript = t.closest("details");
+        if (transcript) transcript.open = true;
         t.focus();
         t.scrollIntoView({ block: "center" });
     }
