@@ -4,7 +4,10 @@
 (порядок реплик, сумма, номер заявки) и мета-агент не может его перевернуть.
 Смысловые критерии (C2 выявление потребности, C7 тон) правила оценивают только в явных случаях.
 """
+import re
+
 from . import nlp
+from .data import catalog
 
 
 def finding(criterion, verdict, title, reasoning, evidence, context=(), binding=True, confidence="высокая",
@@ -114,6 +117,32 @@ def check_c4(turns, f):
                     [tid(turns, min(i)) for _, i in need if i])]
 
 
+TARIFF_NAME = re.compile(r"скайн[эе]т\s*(1000|400|100)\b|\b(1000|400|100)\s*(?:мбит|мегабит)|(гигабит)")
+PRICE_KIND = [("afterPromo", re.compile(r"после акци|после окончания|акционного периода|потом")),
+              ("activation", re.compile(r"активаци|на сч[её]т")), ("promo", re.compile(r"по акции|акционн|первые"))]
+
+
+def tariff_mismatch(text: str, vals: list[int]) -> str | None:
+    """Названа цена тарифа X с явным видом цены (после акции, по акции, активация) — она должна быть ценой X."""
+    names = {int(a or b or 1000) for a, b, c in TARIFF_NAME.findall(text)}
+    if len(names) != 1:
+        return None  # тариф не назван или их несколько — сверять не с чем
+    speed = names.pop()
+    t = next((x for x in catalog()["tariffs"] if x["speed"].startswith(str(speed) + " ")), None)
+    if not t:
+        return None
+    equip = {e["price"] for e in catalog()["equipment"]}
+    own = {t["promo"], t["afterPromo"], t.get("afterPromoAnnual"), t["activation"]} - {None}
+    kinds = [k for k, rx in PRICE_KIND if rx.search(text)]
+    # один вид цены в фразе — точное совпадение; несколько (итоговое резюме) — сумма должна быть у этого тарифа
+    allowed = ({t[kinds[0]]} | ({t.get("afterPromoAnnual")} if kinds[0] == "afterPromo" else set())) if len(kinds) == 1 else own
+    bad = [v for v in vals if v not in allowed and v not in equip]
+    if not kinds or not bad:
+        return None
+    what = {"afterPromo": "цена после акции", "activation": "сумма активации", "promo": "цена по акции"}[kinds[0]] if len(kinds) == 1 else "цены"
+    return f"Для «{t['name']}» {what} — {', '.join(str(a) for a in sorted(allowed - {None}))} ₽, а названо {bad[0]} ₽."
+
+
 def check_c5(turns, f):
     out = []
     if f["existing_client"] is not None and f["promo"]:
@@ -122,11 +151,19 @@ def check_c5(turns, f):
                            [tid(turns, f["existing_client"]), tid(turns, f["promo"][0])],
                            suggestion="Проверить, новый ли абонент, до того как называть акционную цену."))
     known = nlp.catalog_numbers()
+    by_id = {t["id"]: t for t in turns}
     for t_id, vals in f["amounts"].items():
         unknown = [v for v in vals if v not in known]
         if unknown:
             out.append(finding("C5", "check", "Сумма не найдена в каталоге", f"В {t_id} названо {unknown} ₽, такой суммы нет в каталоге.",
                                [t_id], binding=False, confidence="средняя"))
+            continue
+        # Сумма есть в каталоге, но у другого тарифа: «для СкайНэт 1000 после акции 850 ₽» (850 — цена тарифа 400)
+        wrong = tariff_mismatch(nlp.norm(by_id[t_id]["text"]), vals)
+        if wrong:
+            out.append(finding("C5", "miss", "Цена не того тарифа", wrong, [t_id],
+                               suggestion="Сверять цену с тарифом, который называете клиенту.",
+                               better="Проверить цену в карточке тарифа перед тем, как назвать её клиенту."))
     if not out and f["amounts"]:
         out.append(finding("C5", "ok", "Суммы совпадают с каталогом", "Все названные суммы есть в каталоге тарифов и оборудования.",
                            list(f["amounts"])[:3]))

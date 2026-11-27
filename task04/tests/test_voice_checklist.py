@@ -173,3 +173,17 @@ class MonoDiarizationTest(unittest.TestCase):
         truth = [order[int(((a + b) / 2) // 2.5)] for a, b, k in parts]
         acc = max(np.mean(np.array(labels) == np.array(truth)), np.mean(np.array(labels) != np.array(truth)))
         self.assertGreater(acc, 0.9)
+
+
+class TariffPriceTest(unittest.TestCase):
+    def run_c5(self, text):
+        from signal_review import rules
+        t = data.prepare_turns([{"role": "c", "text": "Хочу подключить гигабитный интернет."}, {"role": "o", "text": text}])
+        return [f["verdict"] for f in rules.run(t)[0] if f["criterion"] == "C5"]
+
+    def test_price_of_other_tariff_is_violation(self):
+        self.assertEqual(self.run_c5("Для «Хочу СкайНэт 1000» цена после акции составляет 850 рублей в месяц."), ["miss"])
+        self.assertEqual(self.run_c5("Для «Хочу СкайНэт 1000» цена после акции составляет 1000 рублей в месяц."), ["ok"])
+
+    def test_summary_with_several_prices_of_same_tariff_is_ok(self):
+        self.assertEqual(self.run_c5("Итак: «Хочу СкайНэт 1000», 540 ₽ по акции, затем 1000 ₽; 1800 ₽ на счёт для активации."), ["ok"])
