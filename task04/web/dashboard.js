@@ -1,4 +1,4 @@
-/* Дашборд РОПа: автоматически строится из разборов звонков (здесь — учебная выборка data/team.json).
+/* Дашборд РОПа: C4 по локальным разборам расшифровок и учебная сводка из data/team.json.
    Без внешних библиотек: графики — inline SVG, работает без интернета.
    Структура: KPI → 3 главные незакрытые проблемы → отделы (раскрываются: кольца, проблемы отдела,
    менеджеры → раскрываются: кольца, сильное/слабое, письмо) → все проблемы по категориям → инфографика. */
@@ -173,6 +173,32 @@
   }
 
   // ---------- рендер ----------
+  function transcriptC4(sample, esc) {
+    if (!sample) return "";
+    const labels = {ok: "Выполнено", partial: "Частично", miss: "Нарушение"};
+    const rows = Object.entries(labels).map(([verdict, label]) => {
+      const calls = sample.calls.filter(call => call.verdict === verdict);
+      if (!calls.length) return "";
+      const links = calls.map(call =>
+        `<a href="#review/${encodeURIComponent(call.id)}/C4" title="${esc(call.title)}" style="color:inherit;text-underline-offset:.18em;padding-block:3px">${esc(call.id)}</a>`
+      ).join("");
+      return `<tr><th scope="row"><span class="pill p-${verdict}">${label}</span></th>
+        <td><div style="display:flex;flex-wrap:wrap;gap:2px 14px">${links}</div></td></tr>`;
+    }).join("");
+    const result = sample.assessed
+      ? `<strong>${sample.passed} из ${sample.assessed} (${pct(sample.passed / sample.assessed)}%)</strong>`
+      : "нет оценённых звонков";
+    return `<section class="card" aria-labelledby="c4-title" style="display:flex;flex-wrap:wrap;gap:16px 32px;padding:18px;margin-bottom:22px">
+      <div style="flex:1 1 22rem">
+        <h2 id="c4-title">Цена до согласия</h2>
+        <p style="margin:8px 0">Выполнение C4 по оценённым звонкам — ${result}.</p>
+        <p class="note" style="margin:0">Проверяем, названы ли цена после акции и сумма активации до согласия клиента. Всего расшифровок — ${sample.transcripts}.</p>
+      </div>
+      ${rows ? `<div style="flex:1 1 19rem"><table aria-label="Звонки в расчёте C4">
+        <caption style="text-align:left;font-weight:700">Звонки в расчёте</caption><tbody>${rows}</tbody></table></div>` : ""}
+    </section>`;
+  }
+
   function render(ctx) {
     const {team, esc, root, st} = ctx;
     const weeks = team.weeks, last = weeks.length;
@@ -254,11 +280,12 @@
       card(19, "Тихие согласия: риск неявки", `Клиент согласился без энтузиазма в ${pct(A.quiet)}% звонков — таким нужно подтверждение визита накануне.`, hbars(mA.sort((a, b) => b.a.quiet - a.a.quiet).slice(0, 8).map(x => ({label: esc(x.m), v: x.a.quiet, color: C.amber})), {max: .5, fmt: v => pct(v) + "%"}))
     ];
 
-    root.innerHTML = `<div class="dhead"><div><h2>Эффективность команды</h2><p class="note" style="margin:2px 0">Стрелки — изменение последней недели к предыдущей.</p><p class="note">${esc(team.note)}</p></div>
+    root.innerHTML = `${transcriptC4(team.transcriptC4, esc)}
+      <div class="dhead"><div><h2>Эффективность команды</h2><p style="margin:4px 0">Учебная сводка · ${cs.length === team.calls.length ? "" : cs.length + " из "}${team.calls.length} звонков</p><p class="note" style="margin:2px 0">Стрелки — изменение последней недели к предыдущей.</p><p class="note">${esc(team.note)}</p></div>
         <div class="filters"><select id="dWeek" aria-label="Период"><option value="all" ${st.week === "all" ? "selected" : ""}>Все ${weeks.length} недели</option>${weeks.map((w, i) => `<option value="${i + 1}" ${st.week === String(i + 1) ? "selected" : ""}>Неделя ${w}</option>`).join("")}</select>
         <select id="dDept" aria-label="Отдел"><option value="">Все отделы</option>${team.depts.map(d => `<option value="${d.id}" ${st.dept === d.id ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select></div></div>
       <div class="kpis6">${kpi("Успешные звонки", pct(A.success) + "%", delta(Ac.success, Ap.success), "Подключение, решённый вопрос или удержанный клиент")}${kpi("Средний балл", f1(A.comp) + "<small> / 7</small>", delta(Ac.comp, Ap.comp, "pt"), "Компетенции по чек-листу организаторов")}
-        ${kpi("Правильное завершение", pct(A.closingFull) + "%", delta(Ac.closingFull, Ap.closingFull), "Полное резюме: тариф, цена, дата, адрес, оборудование")}${kpi("Цена до согласия", A.c4 === null ? "—" : pct(A.c4) + "%", delta(Ac.c4, Ap.c4), "Полная стоимость названа до «да»")}
+        ${kpi("Правильное завершение", pct(A.closingFull) + "%", delta(Ac.closingFull, Ap.closingFull), "Полное резюме: тариф, цена, дата, адрес, оборудование")}${kpi("Цена до согласия в сводке", A.c4 === null ? "—" : pct(A.c4) + "%", delta(Ac.c4, Ap.c4), "Полная стоимость названа до «да»")}
         ${kpi("Вовлечённость клиента", Math.round(A.engagement) + "<small> / 100</small>", delta(Ac.engagement, Ap.engagement, "n"), "По голосу и словам клиента")}${kpi("Упущенная выручка", rubShort(A.lost), "<em>оценка за период</em>", "Оценка выручки по неудачным звонкам и непроданным допам")}</div>
       <section class="top3"><h2>Главное сейчас: 3 незакрытые проблемы</h2><p class="note">Отсортированы по влиянию на результат: сколько звонков затронуто и сколько из них закончились неудачей. Остальное — ниже по категориям, чтобы не перегружать.</p>${P.slice(0, 3).map((p, i) => problemCard(p, i, esc, i === 0)).join("")}</section>
       <section><h2 class="sec">Отделы</h2>${deptBlocks}</section>

@@ -28,6 +28,7 @@ def load_env(path: Path = ROOT / ".env") -> None:
 load_env()
 
 from signal_review import abtest, audio, data, llm, meta, voice  # noqa: E402  (после загрузки .env)
+from signal_review.evaluate import verdicts
 
 WEB = ROOT / "web"
 REVIEWS = ROOT / "reviews"
@@ -35,6 +36,19 @@ REVIEWS.mkdir(exist_ok=True)
 SAFE_ID = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
 MODES = {"local", "hybrid", "llm"}
 MAX_AUDIO = 50 * 1024 * 1024
+
+
+def transcript_c4(dialogs: list[dict]) -> dict:
+    """Один звонок — один вердикт C4 из предварительного локального разбора."""
+    transcripts = [d for d in dialogs if d["turns"]]
+    calls = []
+    for dialog in transcripts:
+        verdict = verdicts(dialog["pre"]).get("C4")
+        if verdict in {"ok", "partial", "miss"}:
+            calls.append({"id": dialog["id"], "title": dialog["title"],
+                          "verdict": verdict})
+    return {"transcripts": len(transcripts), "assessed": len(calls),
+            "passed": sum(c["verdict"] == "ok" for c in calls), "calls": calls}
 
 
 def api_data() -> dict:
@@ -55,7 +69,8 @@ def api_data() -> dict:
         "dialogs": ds,
         "llm": {"configured": llm.configured(), "model": llm.model_name() if llm.configured() else None},
         "checklist": data.checklist(), "business": data.load("business.json"), "audio": audio.available(),
-        "team": data.load("team.json"), "voice": voice.thresholds(), "mail": {"configured": mail_configured(), "from": os.environ.get("SMTP_FROM", "")},
+        "team": {**data.load("team.json"), "transcriptC4": transcript_c4(ds)},
+        "voice": voice.thresholds(), "mail": {"configured": mail_configured(), "from": os.environ.get("SMTP_FROM", "")},
     }
 
 
