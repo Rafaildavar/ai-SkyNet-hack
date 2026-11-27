@@ -121,11 +121,11 @@ def _gigaam_words(audio: np.ndarray) -> list[tuple[float, float, str]]:
     m = _gigaam()
     with tempfile.NamedTemporaryFile(suffix=".wav") as f:
         wavfile.write(f.name, SR, (np.clip(audio, -1, 1) * 32767).astype(np.int16))
+        pick = lambda r: r["e2e"] if isinstance(r, dict) else r  # v4: две головы (e2e/raw), v3 — один результат
         if len(audio) / SR <= 20:
-            r = m.transcribe(f.name, word_timestamps=True)
-            segs = [r["e2e"]]
+            segs = [pick(m.transcribe(f.name, word_timestamps=True))]
         else:
-            segs = m.transcribe_longform(f.name, word_timestamps=True)["e2e"].segments
+            segs = pick(m.transcribe_longform(f.name, word_timestamps=True)).segments
     out = []
     for sg in segs:
         ws = getattr(sg, "words", None) or []
