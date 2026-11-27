@@ -7,6 +7,7 @@ LLM_BASE_URL, LLM_API_KEY, LLM_MODEL (любая OpenAI-совместимая �
 import json
 import os
 import re
+import tempfile
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -23,13 +24,14 @@ def load_env(path: Path = ROOT / ".env") -> None:
 
 load_env()
 
-from signal_review import abtest, data, llm, meta  # noqa: E402  (после загрузки .env)
+from signal_review import abtest, audio, data, llm, meta  # noqa: E402  (после загрузки .env)
 
 WEB = ROOT / "web"
 REVIEWS = ROOT / "reviews"
 REVIEWS.mkdir(exist_ok=True)
 SAFE_ID = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
 MODES = {"local", "hybrid", "llm"}
+MAX_AUDIO = 50 * 1024 * 1024
 
 
 def api_data() -> dict:
@@ -38,7 +40,10 @@ def api_data() -> dict:
     for d in data.dialogs():
         pre = meta.analyze(d, "local")  # предварительный локальный разбор для ленты «по исключениям»
         ds.append({k: d[k] for k in ("id", "title", "operator", "date", "channel", "turns")} |
-                  {"pre": {"topic": pre["topic"], "topicUncertain": pre["topicUncertain"], "findings": pre["findings"]}})
+                  {"recorded": bool(d.get("audio")),
+                   "pre": {"topic": pre["topic"], "topicUncertain": pre["topicUncertain"], "findings": pre["findings"],
+                           "engagement": pre["client"]["engagement"], "outcome": pre["client"]["outcome"]["label"],
+                           "comp": pre["competencies"]["avg"], "script": pre["script"]["pct"]}})
     return {
         "criteria": data.criteria(), "catalog": cat["tariffs"], "equipment": cat["equipment"],
         "promoRules": cat["promoRules"], "sourceNote": cat["source"],
@@ -46,6 +51,7 @@ def api_data() -> dict:
         "experiments": [abtest.summarize(e) for e in data.load("experiments.json")["experiments"]],
         "dialogs": ds,
         "llm": {"configured": llm.configured(), "model": llm.model_name() if llm.configured() else None},
+        "checklist": data.checklist(), "business": data.load("business.json"), "audio": audio.available(),
     }
 
 
@@ -76,6 +82,8 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
+        if self.path == "/api/transcribe":
+            return self.transcribe()
         try:
             body = self.read_json()
             if self.path == "/api/analyze":
@@ -91,6 +99,9 @@ class Handler(SimpleHTTPRequestHandler):
                     if len(turns) < 2:
                         return self.send_json(400, {"error": "нужно хотя бы две реплики"})
                     d = {"id": "custom", "turns": data.prepare_turns(turns)}
+                    au = body.get("audio")
+                    if isinstance(au, dict) and len(au.get("features", [])) == len(turns):
+                        d["audio"] = au
                 return self.send_json(200, meta.analyze(d, mode))
             if self.path == "/api/reviews":
                 if not SAFE_ID.match(str(body.get("id", ""))):
@@ -100,6 +111,28 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json(404, {"error": "not found"})
         except Exception as e:
             return self.send_json(500, {"error": str(e)})
+
+
+    def transcribe(self):
+        """Запись звонка → реплики с ролями и признаки голоса. Файл обрабатывается локально и удаляется."""
+        av = audio.available()
+        if not av["ffmpeg"] or not av["asr"]:
+            return self.send_json(400, {"error": "Для записей нужны ffmpeg и mlx-whisper или faster-whisper (см. README)"})
+        n = int(self.headers.get("Content-Length", 0))
+        if not 0 < n <= MAX_AUDIO:
+            return self.send_json(400, {"error": "Файл пустой или больше 50 МБ"})
+        suffix = Path(self.headers.get("X-Filename", "call.mp3")).suffix.lower()
+        if suffix not in {".mp3", ".wav", ".m4a", ".ogg", ".opus", ".flac", ".aac", ".webm"}:
+            suffix = ".mp3"
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as f:
+            f.write(self.rfile.read(n))
+            tmp = f.name
+        try:
+            return self.send_json(200, audio.process(tmp))
+        except Exception as e:
+            return self.send_json(500, {"error": f"Не удалось разобрать запись: {e}"})
+        finally:
+            os.unlink(tmp)
 
 
 if __name__ == "__main__":

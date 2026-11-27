@@ -14,7 +14,7 @@ SPECIFIC_TIME = re.compile(
 )
 VAGUE_TIME = re.compile(r"в течение (дня|недели)|скоро|как можно|позже")
 SUMMARY = re.compile(r"\bитак\b|\bготово\b|вс[её] верно|оформлен|перенес[её]н|записал")
-ACTION = re.compile(r"оформ|переоформ|ставлю|записал|перенес|подключ\w* вас")
+ACTION = re.compile(r"оформ|переоформ|ставлю|записал|перенес|подключ\w* вас|заявку укажу|заявку в работу|анкету составил")
 SENT = re.compile(r"(?<=[.!?])\s+")
 AGREE = re.compile(r"^(да|удобно|хорошо|давайте|согласен|согласна|оформляйте|подходит|ок)\b")
 VISIT = re.compile(r"мастер|приехать|оформ|подключ(им|ить|аем)|визит|заявк")
@@ -23,8 +23,8 @@ IDENT = re.compile(r"адрес|договор|улиц|\bдом\b|дом \w+|к
 ASK = re.compile(r"назовите|подскажите|уточните|продиктуйте")
 INTRO_HINT = re.compile(r"меня зовут|skynet|скайнэт")
 PROMO = re.compile(r"акци|скидк")
-AFTER_PROMO = re.compile(r"после акци|потом|после окончания|акционного периода")
-ACTIVATION = re.compile(r"на сч[её]т|активаци")
+AFTER_PROMO = re.compile(r"после акци|потом|после окончания|акционного периода|тарифный план|годов")
+ACTIVATION = re.compile(r"на сч[её]т|активаци|стоимость (такой )?акции")
 EXISTING = re.compile(r"перейти|переходим|сменить тариф|поменять тариф|у меня уже|мы уже (ваш|абонент)")
 ALREADY_TRIED = re.compile(r"\bуже\b|пробовал|перезагружал")
 
@@ -123,6 +123,6 @@ def catalog_numbers() -> set[int]:
     c = catalog()
     nums = set()
     for t in c["tariffs"]:
-        nums |= {t["promo"], t["afterPromo"], t["activation"]}
+        nums |= {t["promo"], t["afterPromo"], t.get("afterPromoAnnual", t["afterPromo"]), t["activation"]}
     nums |= {e["price"] for e in c["equipment"]}
     return nums

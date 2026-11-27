@@ -5,3 +5,7 @@ __pycache__/
 .DS_Store
 .env
 reviews/*.json
+.llm_cache/
+*.mp3
+*.wav
+*.m4a

@@ -3,4 +3,9 @@ name = "ai-skynet-hack"
 version = "0.1.0"
 description = "SkyNet Signal, задача 04: разбор разговора и обратная связь оператору"
 requires-python = ">=3.12"
-dependencies = ["scikit-learn>=1.4"]
+dependencies = ["scikit-learn>=1.4", "numpy>=1.26"]
+
+[project.optional-dependencies]
+# Записи звонков: ffmpeg в системе + одна из моделей распознавания речи
+audio-mac = ["mlx-whisper>=0.4"]
+audio = ["faster-whisper>=1.0"]

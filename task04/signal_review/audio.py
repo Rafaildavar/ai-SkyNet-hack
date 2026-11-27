@@ -1,0 +1,305 @@
+"""Аудио-субагент: запись звонка → реплики с ролями и таймкодами + признаки голоса.
+
+Шаги:
+1. ffmpeg декодирует запись в 16 кГц. Стерео из телефонии обычно пишет оператора и клиента
+   в разные каналы: тогда роли разделяются без отдельной модели диаризации.
+2. Детектор речи по энергии находит, кто и когда говорит (паузы, перебивания, поддакивания).
+3. Распознавание речи (mlx-whisper на Mac или faster-whisper) даёт текст каждого канала.
+   Куски, где канал звучит, а модель ничего не распознала, распознаются повторно по смеси каналов.
+4. По каждой реплике: громкость, высота и разброс тона, темп (слоги в секунду), пауза перед ответом,
+   перебивание. Признаки сравниваются с обычной манерой этого же говорящего в звонке (z-оценки),
+   а не с «нормой вообще»: так меньше зависимость от микрофона и голоса.
+
+Модели эмоций на русском (например, обученные на датасете Dusha) в прототипе нет: состояние клиента
+считается прозрачными правилами в client.py и калибруется в пилоте по решениям руководителей.
+"""
+import os
+import re
+import shutil
+import subprocess
+
+import numpy as np
+
+SR = 16000
+FRAME = 0.02  # 20 мс
+HALLUCINATIONS = re.compile(r"продолжение следует|субтитры|спасибо за просмотр|редактор субтитров|подписывайтесь", re.I)
+VOWELS = re.compile(r"[аеёиоуыэюяaeiouy]", re.I)
+
+
+def available() -> dict:
+    """Что доступно для разбора аудио на этой машине."""
+    backend = None
+    try:
+        import mlx_whisper  # noqa: F401
+        backend = "mlx-whisper"
+    except Exception:
+        try:
+            import faster_whisper  # noqa: F401
+            backend = "faster-whisper"
+        except Exception:
+            pass
+    return {"ffmpeg": bool(shutil.which("ffmpeg")), "asr": backend}
+
+
+def decode(path: str) -> np.ndarray:
+    """Стерео float32, форма (n, 2). Моно-запись даёт два одинаковых канала."""
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "2", "-ar", str(SR), "-f", "f32le", "-"],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
+
+
+def frame_db(x: np.ndarray) -> np.ndarray:
+    n = int(SR * FRAME)
+    k = len(x) // n
+    fr = x[:k * n].reshape(k, n)
+    return 20 * np.log10(np.sqrt((fr ** 2).mean(axis=1)) + 1e-9)
+
+
+def vad(db: np.ndarray, other: np.ndarray | None = None) -> np.ndarray:
+    """Речь в кадре: выше порога и (в стерео) заметно громче другого канала, чтобы не ловить эхо."""
+    thr = max(np.percentile(db, 20) + 12, np.percentile(db, 97) - 32)
+    sp = db > thr
+    if other is not None:
+        sp &= db > other - 6
+    return smooth(sp)
+
+
+def smooth(sp: np.ndarray, gap: float = 0.3, short: float = 0.2) -> np.ndarray:
+    sp = sp.copy()
+    segs = runs(sp)
+    for (a, b), (c, _) in zip(segs, segs[1:]):  # заполняем короткие паузы внутри фразы
+        if (c - b) * FRAME < gap:
+            sp[b:c] = True
+    for a, b in runs(sp):
+        if (b - a) * FRAME < short:
+            sp[a:b] = False
+    return sp
+
+
+def runs(mask: np.ndarray) -> list[tuple[int, int]]:
+    d = np.diff(np.concatenate([[0], mask.astype(np.int8), [0]]))
+    return list(zip(np.where(d == 1)[0], np.where(d == -1)[0]))
+
+
+def pitch(x: np.ndarray, voiced: np.ndarray) -> np.ndarray:
+    """Основной тон по автокорреляции в кадрах 40 мс, 70–400 Гц. NaN там, где тона нет."""
+    n = int(SR * FRAME)
+    win = 2 * n
+    lo, hi = SR // 400, SR // 70
+    f0 = np.full(len(voiced), np.nan)
+    for i in np.where(voiced)[0]:
+        seg = x[i * n:i * n + win]
+        if len(seg) < win:
+            break
+        seg = seg - seg.mean()
+        spec = np.fft.rfft(seg, 2 * win)
+        ac = np.fft.irfft(spec * np.conj(spec))[:win]
+        if ac[0] <= 0:
+            continue
+        lag = lo + int(np.argmax(ac[lo:hi]))
+        if ac[lag] / ac[0] > 0.35:
+            f0[i] = SR / lag
+    return f0
+
+
+# ---------- распознавание ----------
+
+def _split_words(words: list[tuple[float, float, str]], gap: float = 1.0) -> list[dict]:
+    """Сегмент модели может накрыть две фразы, между которыми говорил собеседник: режем по паузам между словами."""
+    out, cur = [], []
+    for w in words:
+        if cur and w[0] - cur[-1][1] > gap:
+            out.append(cur)
+            cur = []
+        cur.append(w)
+    if cur:
+        out.append(cur)
+    return [{"start": c[0][0], "end": c[-1][1], "text": "".join(x[2] for x in c).strip()} for c in out]
+
+
+def _asr(audio: np.ndarray) -> list[dict]:
+    back = available()["asr"]
+    res = []
+    if back == "mlx-whisper":
+        import mlx_whisper
+        r = mlx_whisper.transcribe(audio, path_or_hf_repo=os.environ.get("ASR_MODEL", "mlx-community/whisper-large-v3-turbo"),
+                                   language="ru", condition_on_previous_text=False, word_timestamps=True)
+        for s in r["segments"]:
+            ws = [(w["start"], w["end"], w["word"]) for w in s.get("words", [])]
+            res += _split_words(ws) if ws else [{"start": s["start"], "end": s["end"], "text": s["text"].strip()}]
+        return res
+    if back == "faster-whisper":
+        from faster_whisper import WhisperModel
+        m = WhisperModel(os.environ.get("ASR_MODEL", "small"), compute_type="int8")
+        segs, _ = m.transcribe(audio, language="ru", vad_filter=True, word_timestamps=True)
+        for s in segs:
+            ws = [(w.start, w.end, w.word) for w in (s.words or [])]
+            res += _split_words(ws) if ws else [{"start": s.start, "end": s.end, "text": s.text.strip()}]
+        return res
+    raise RuntimeError("Нет модели распознавания речи: установите mlx-whisper (Mac) или faster-whisper")
+
+
+def _clean(segs: list[dict], offset: float = 0.0) -> list[dict]:
+    out = []
+    for s in segs:
+        t = s["text"].strip()
+        if t and not HALLUCINATIONS.search(t):
+            out.append({"start": round(s["start"] + offset, 2), "end": round(s["end"] + offset, 2), "text": t})
+    return out
+
+
+def trim(s: dict, m: np.ndarray) -> dict:
+    """Whisper растягивает конец сегмента до следующей фразы. Подрезаем по детектору речи канала."""
+    a, b = int(s["start"] / FRAME), int(s["end"] / FRAME) + 1
+    idx = np.where(m[a:b])[0]
+    if len(idx):
+        s = {**s, "start": round((a + idx[0]) * FRAME, 2), "end": round((a + idx[-1] + 1) * FRAME, 2)}
+    return s
+
+
+def share(m: np.ndarray, s: dict) -> float:
+    a, b = int(s["start"] / FRAME), int(s["end"] / FRAME) + 1
+    return float(m[a:b].mean()) if b > a and a < len(m) else 0.0
+
+
+def transcribe_channels(x: np.ndarray, masks: list[np.ndarray]) -> list[list[dict]]:
+    """Текст каждого канала. Куски, где канал звучит ≥3 с, а модель ничего не распознала,
+    повторно распознаются по смеси каналов; из результата берутся только фразы этого канала."""
+    mono = x.mean(axis=1)
+    res = []
+    for ch, m in enumerate(masks):
+        other = masks[1 - ch] if len(masks) == 2 else np.zeros_like(m)
+        segs = [trim(s, m) for s in _clean(_asr(np.ascontiguousarray(x[:, ch])))]
+        # Слишком мало слогов на секунду речи — модель пропустила часть фразы: распознаём кусок заново
+        segs = [s for s in segs if not ((sp := share(m, s) * (s["end"] - s["start"])) >= 3
+                                        and len(VOWELS.findall(s["text"])) / sp < 2)]
+        covered = np.zeros(len(m), bool)
+        for s in segs:
+            covered[int(s["start"] / FRAME):int(s["end"] / FRAME) + 1] = True
+        for a, b in runs(smooth(m & ~covered, gap=1.0)):
+            if (b - a) * FRAME < 3:
+                continue
+            pad = int(0.5 / FRAME)
+            a0, b0 = max(0, a - pad), min(len(m), b + pad)
+            lo, hi = int(a0 * FRAME * SR), int(b0 * FRAME * SR)
+            best = []
+            for src in (x[lo:hi, ch], mono[lo:hi]):  # сначала свой канал, потом смесь каналов
+                got = [trim(s, m) for s in _clean(_asr(np.ascontiguousarray(src)), offset=a0 * FRAME)
+                       if share(m, s) >= share(other, s)]
+                if sum(len(VOWELS.findall(s["text"])) for s in got) > sum(len(VOWELS.findall(s["text"])) for s in best):
+                    best = got
+            segs += best
+        res.append(sorted(segs, key=lambda s: s["start"]))
+    return res
+
+
+# ---------- реплики и признаки ----------
+
+def build_turns(chan_segs: list[list[dict]], roles: list[str], masks: list[np.ndarray]) -> tuple[list[dict], dict]:
+    """Склейка сегментов в реплики. Короткое «угу/да» поверх речи собеседника — поддакивание, а не реплика."""
+    items = []
+    for ch, segs in enumerate(chan_segs):
+        for s in segs:
+            items.append({**s, "ch": ch, "role": roles[ch]})
+    items.sort(key=lambda s: s["start"])
+    back = {"o": 0, "c": 0}
+    turns = []
+    for s in items:
+        other = masks[1 - s["ch"]] if len(masks) == 2 else None
+        words = len(s["text"].split())
+        if other is not None and words <= 2:
+            a, b = int(s["start"] / FRAME), int(s["end"] / FRAME) + 1
+            if other[a:b].mean() > 0.6:
+                back[s["role"]] += 1
+                continue
+        if turns and turns[-1]["role"] == s["role"]:
+            turns[-1]["text"] += " " + s["text"]
+            turns[-1]["end"] = max(turns[-1]["end"], s["end"])
+        else:
+            turns.append({"role": s["role"], "text": s["text"], "start": s["start"], "end": s["end"], "ch": s["ch"]})
+    return turns, back
+
+
+def z(v, arr):
+    arr = [a for a in arr if a is not None and not np.isnan(a)]
+    if v is None or np.isnan(v) or len(arr) < 3:
+        return 0.0
+    sd = float(np.std(arr)) or 1.0
+    return float((v - np.median(arr)) / sd)
+
+
+def features(x: np.ndarray, turns: list[dict], masks: list[np.ndarray], dbs: list[np.ndarray]) -> list[dict]:
+    f0s = [pitch(np.ascontiguousarray(x[:, ch]), masks[ch]) for ch in range(len(masks))]
+    out = []
+    for i, t in enumerate(turns):
+        ch = t["ch"]
+        a, b = int(t["start"] / FRAME), max(int(t["start"] / FRAME) + 1, int(t["end"] / FRAME))
+        sp = masks[ch][a:b]
+        speech = float(sp.sum() * FRAME) or max(0.5, t["end"] - t["start"])
+        f0 = f0s[ch][a:b][sp] if sp.any() else np.array([])
+        f0 = f0[~np.isnan(f0)]
+        # Пауза перед репликой и перебивание — по детектору речи собеседника, а не по таймкодам модели
+        latency, interrupt = None, False
+        if len(masks) == 2 and masks[1 - ch].any():
+            om = masks[1 - ch]
+            before = np.where(om[:a])[0]
+            if len(before):
+                latency = round((a - before[-1] - 1) * FRAME, 2)
+                pre, post = om[max(0, a - 25):a], om[a:a + 30]
+                interrupt = bool(len(pre) and pre.mean() > 0.7 and len(post) and post.mean() > 0.7)
+                if interrupt:
+                    latency = 0.0
+        out.append({"role": t["role"], "start": t["start"], "end": t["end"],
+                    "energy": round(float(dbs[ch][a:b][sp].mean()), 1) if sp.any() else None,
+                    "f0": round(float(np.median(f0)), 1) if len(f0) > 5 else None,
+                    "f0Range": round(float(np.percentile(f0, 90) - np.percentile(f0, 10)), 1) if len(f0) > 5 else None,
+                    "rate": round(len(VOWELS.findall(t["text"])) / speech, 2),
+                    "latency": latency, "interrupt": interrupt, "speech": round(speech, 1)})
+    for role in ("o", "c"):  # сравнение с манерой этого же говорящего
+        mine = [f for f in out if f["role"] == role]
+        for k in ("energy", "f0", "rate"):
+            vals = [f[k] for f in mine]
+            for f in mine:
+                f["z_" + k] = round(z(f[k], vals), 2)
+    return out
+
+
+def detect_roles(chan_segs: list[list[dict]], masks: list[np.ndarray]) -> list[str]:
+    """Оператор — канал, где звучит представление компании; иначе тот, кто говорит дольше."""
+    hint = re.compile(r"skynet|скайнэт|скайнет|меня зовут|компания", re.I)
+    score = [sum(bool(hint.search(s["text"])) for s in segs[:4]) for segs in chan_segs]
+    if score[0] != score[1]:
+        op = int(np.argmax(score))
+    else:
+        op = int(np.argmax([m.sum() for m in masks]))
+    return ["o" if ch == op else "c" for ch in range(2)]
+
+
+def process(path: str) -> dict:
+    """Полный разбор записи: реплики для пайплайна и признаки голоса для client.py."""
+    x = decode(path)
+    stereo = float(np.corrcoef(x[:SR * 30, 0], x[:SR * 30, 1])[0, 1]) < 0.95 if len(x) > SR else False
+    notes = []
+    if stereo:
+        dbs = [frame_db(x[:, 0]), frame_db(x[:, 1])]
+        masks = [vad(dbs[0], dbs[1]), vad(dbs[1], dbs[0])]
+        chan = transcribe_channels(x, masks)
+        roles = detect_roles(chan, masks)
+    else:  # моно: без диаризации роли чередуются по паузам, руководитель может поправить
+        mono = x[:, :1].repeat(2, axis=1)
+        dbs = [frame_db(mono[:, 0])] * 2
+        masks = [vad(dbs[0])] * 2
+        segs = _clean(_asr(np.ascontiguousarray(mono[:, 0])))
+        chan = [[], []]
+        for i, s in enumerate(segs):
+            chan[i % 2].append(s)
+        roles = detect_roles(chan, masks)
+        masks = [masks[0], np.zeros_like(masks[0])]
+        notes.append("Запись моно: роли определены приблизительно (по очерёдности фраз). Для точного разделения нужна двухканальная запись.")
+    turns, back = build_turns(chan, roles, masks)
+    feats = features(x, turns, masks, dbs)
+    dur = len(x) / SR
+    talk = {r: round(sum(f["speech"] for f in feats if f["role"] == r), 1) for r in ("o", "c")}
+    return {"turns": [{"role": t["role"], "text": t["text"], "start": round(t["start"], 2), "end": round(t["end"], 2)} for t in turns],
+            "audio": {"stereo": stereo, "duration": round(dur, 1), "asr": available()["asr"], "talk": talk,
+                      "backchannels": back, "features": feats, "notes": notes}}

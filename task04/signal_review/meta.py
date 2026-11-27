@@ -9,7 +9,7 @@
 перевернуть LLM. LLM добавляет смысловые критерии, объяснения и примеры фраз. Если субагент
 недоступен, мета-агент не гадает: помечает «нужна проверка» и пишет, что не оценивалось.
 """
-from . import llm, rules, topics
+from . import client, competency, llm, nlp, rules, script, topics
 from .data import crit_map, topics_week
 
 VERDICTS = {"miss", "partial", "check", "ok"}
@@ -116,6 +116,59 @@ def analyze(dialog: dict, mode: str = "local") -> dict:
         summary = (f"Найдено замечаний: {len(bad)}. " + "; ".join(sorted({f['title'] for f in bad}))[:400]) if bad else "Замечаний не найдено."
     for i, f in enumerate(findings, 1):
         f["id"] = f"F{i}"
+
+    # Клиент (голос + текст), скрипт организаторов и компетенции 1–7
+    audio = dialog.get("audio")
+    cl = client.analyze(turns, audio)
+    sure_topic = topic if (topic_conf is None or topic_conf >= TOPIC_MIN_CONFIDENCE) else None
+    steps = script.run(turns, nlp.extract(turns), cl["objections"], sure_topic, cl["needs"])
+    comp = competency.run(turns, steps, cl, findings, audio, sure_topic)
+    coach_note = None
+    if mode_used in ("hybrid", "llm") and llm.configured():
+        try:
+            coach_note = merge_coach(llm.coach(turns, comp, cl), comp, cl, turns)
+        except Exception as e:
+            notes.append(f"LLM не оценила компетенции ({e}): показаны баллы правил.")
+    if coach_note:
+        notes.append(coach_note)
+    if not cl["byVoice"]:
+        notes.append("Состояние клиента оценено только по тексту: для оценки по голосу загрузите запись.")
     return {"mode": mode_used, "requestedMode": mode, "topic": topic, "topicConfidence": topic_conf, "topicModel": topic_src,
             "topicUncertain": topic_conf is not None and topic_conf < TOPIC_MIN_CONFIDENCE,
-            "summary": summary, "findings": findings, "notes": notes, "llmModel": llm.model_name() if llm_f else None}
+            "summary": summary, "findings": findings, "notes": notes, "llmModel": llm.model_name() if (llm_f or coach_note) else None,
+            "client": cl, "script": {"steps": steps, **script.completion(steps)}, "competencies": comp,
+            "audio": {k: audio[k] for k in ("duration", "stereo", "asr", "talk", "notes") if k in audio} if audio else None}
+
+
+def merge_coach(res: dict, comp: dict, cl: dict, turns: list[dict]) -> str | None:
+    """LLM уточняет баллы компетенций и формулирует суть запроса клиента.
+    Правило арбитража: балл LLM принимается, только если он в пределах ±2 от балла по индикаторам;
+    компетенции, которые по записи не наблюдаются, LLM не оценивает."""
+    ids = {t["id"] for t in turns}
+    by = {c["id"]: c for c in comp["items"]}
+    conflicts = 0
+    for x in res.get("competencies", []) if isinstance(res, dict) else []:
+        c = by.get(x.get("id"))
+        if not c or c["localScore"] is None:
+            continue
+        try:
+            s = int(x.get("score"))
+        except (TypeError, ValueError):
+            continue
+        if not 1 <= s <= 7:
+            continue
+        c["llmScore"] = s
+        c["llmComment"] = str(x.get("comment") or "")
+        c["llmEvidence"] = [str(e) for e in x.get("evidence", []) if str(e) in ids]
+        if abs(s - c["localScore"]) <= 2:
+            c["score"], c["source"] = s, "правила + LLM"
+        else:
+            conflicts += 1
+    scored = [c["score"] for c in comp["items"] if c["score"] is not None]
+    comp["avg"] = round(sum(scored) / len(scored), 1) if scored else None
+    if isinstance(res, dict):
+        if res.get("clientGoal"):
+            cl["goalLLM"] = str(res["clientGoal"])
+        if res.get("nextBestAction"):
+            cl["actions"].insert(0, str(res["nextBestAction"]))
+    return f"LLM расходилась с индикаторами больше чем на 2 балла в {conflicts} компетенциях: оставлены баллы правил." if conflicts else None
