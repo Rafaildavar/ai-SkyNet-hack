@@ -26,6 +26,29 @@ HALLUCINATIONS = re.compile(r"продолжение следует|субтит
 VOWELS = re.compile(r"[аеёиоуыэюяaeiouy]", re.I)
 
 
+VOICE_FEATURES = ["energy", "f0", "f0Range", "centroid", "tilt", "eStd"]
+
+
+def voice_stats(x: np.ndarray, sp: np.ndarray, db: np.ndarray, f0: np.ndarray) -> dict | None:
+    """Признаки голоса куска речи: громкость, тон, размах тона (пт), разброс громкости, яркость и наклон спектра.
+    x — сигнал (канал), sp/db/f0 — маска речи, громкость и тон по кадрам этого же куска."""
+    if sp.sum() < 5:
+        return None
+    n = int(SR * FRAME)
+    frames = x[:len(sp) * n].reshape(-1, n)[: len(sp)][sp]
+    if len(frames) < 3:
+        return None
+    spec = np.abs(np.fft.rfft(frames * np.hanning(n), 512)) ** 2
+    fq = np.fft.rfftfreq(512, 1 / SR)
+    hi, lo = spec[:, fq >= 1000].sum(1), spec[:, fq < 1000].sum(1) + 1e-12
+    p = f0[sp] if len(f0) == len(sp) else f0
+    p = p[~np.isnan(p)]
+    return {"energy": float(db[sp].mean()), "f0": float(np.median(p)) if len(p) > 5 else None,
+            "f0Range": float(12 * np.log2(np.percentile(p, 90) / np.percentile(p, 10))) if len(p) > 5 else None,
+            "eStd": float(db[sp].std()), "centroid": float((spec @ fq / (spec.sum(1) + 1e-12)).mean()),
+            "tilt": float(np.median(10 * np.log10(hi / lo + 1e-12)))}
+
+
 def available() -> dict:
     """Что доступно для разбора аудио на этой машине."""
     backend = None
@@ -249,7 +272,10 @@ def features(x: np.ndarray, turns: list[dict], masks: list[np.ndarray], dbs: lis
                 interrupt = bool(len(pre) and pre.mean() > 0.7 and len(post) and post.mean() > 0.7)
                 if interrupt:
                     latency = 0.0
-        out.append({"role": t["role"], "start": t["start"], "end": t["end"],
+        n = int(SR * FRAME)
+        vs = voice_stats(np.ascontiguousarray(x[a * n:b * n, ch]), sp, dbs[ch][a:b], f0s[ch][a:b]) or {}
+        out.append({"role": t["role"], "start": t["start"], "end": t["end"], "centroid": vs.get("centroid"), "tilt": vs.get("tilt"),
+                    "eStd": vs.get("eStd"), "f0RangeSt": vs.get("f0Range"),
                     "energy": round(float(dbs[ch][a:b][sp].mean()), 1) if sp.any() else None,
                     "f0": round(float(np.median(f0)), 1) if len(f0) > 5 else None,
                     "f0Range": round(float(np.percentile(f0, 90) - np.percentile(f0, 10)), 1) if len(f0) > 5 else None,
@@ -361,25 +387,44 @@ def mono_channels(x: np.ndarray) -> tuple[list[list[dict]], list[np.ndarray], li
     for a, b, k in parts:
         spk[int(a / FRAME):int(b / FRAME)] = k
     masks = [m & (spk == 0), m & (spk == 1)]
-    words = []
-    for s in _asr_words(mono):
-        mid = int((s["start"] + s["end"]) / 2 / FRAME)
-        k = spk[min(max(mid, 0), len(spk) - 1)]
-        if k < 0:  # слово вне найденной речи — к ближайшему куску
-            near = min(parts, key=lambda p: abs((p[0] + p[1]) / 2 - (s["start"] + s["end"]) / 2)) if parts else (0, 0, 0)
-            k = near[2]
-        words.append((s["start"], s["end"], s["text"], int(k)))
+    # Голос назначается целой фразе (сегмент между паузами), большинством по её кускам:
+    # так граница реплики не режет фразу пополам. Длинная фраза с явной сменой голоса делится по словам.
+    words = _asr_words(mono)
+    phrases = _split_words([(w["start"], w["end"], w["text"]) for w in words], gap=0.6)
+    def vote(st, en):
+        a_, b_ = int(st / FRAME), max(int(st / FRAME) + 1, int(en / FRAME))
+        seg = spk[a_:b_]
+        seg = seg[seg >= 0]
+        if not len(seg):
+            near = min(parts, key=lambda p: abs((p[0] + p[1]) / 2 - (st + en) / 2)) if parts else (0, 0, 0)
+            return near[2], 1.0
+        share = float((seg == 1).mean())
+        return (1 if share >= 0.5 else 0), max(share, 1 - share)
     chan = [[], []]
-    cur = None
-    for st, en, tx, k in words:
-        if cur and cur["k"] == k and st - cur["end"] <= 1.0:
-            cur["end"], cur["text"] = en, cur["text"] + tx
-        else:
-            if cur:
-                chan[cur["k"]].append({"start": cur["start"], "end": cur["end"], "text": cur["text"].strip()})
-            cur = {"k": k, "start": st, "end": en, "text": tx}
-    if cur:
-        chan[cur["k"]].append({"start": cur["start"], "end": cur["end"], "text": cur["text"].strip()})
+    for ph in phrases:
+        ws = [w for w in words if w["start"] >= ph["start"] - 0.01 and w["end"] <= ph["end"] + 0.01] or [{**ph}]
+        labs = [vote(w["start"], w["end"])[0] for w in ws]
+        # короткий «перескок» (< 0,8 с) внутри фразы — шум разметки, отдаём соседям
+        runs_ = []
+        for w, k in zip(ws, labs):
+            if runs_ and runs_[-1]["k"] == k:
+                runs_[-1]["ws"].append(w)
+            else:
+                runs_.append({"k": k, "ws": [w]})
+        for i, r in enumerate(runs_):
+            if len(runs_) > 1 and r["ws"][-1]["end"] - r["ws"][0]["start"] < 0.8:
+                r["k"] = runs_[i - 1]["k"] if i > 0 else runs_[i + 1]["k"]
+        cur = None
+        for r in runs_:
+            for w in r["ws"]:
+                if cur and cur["k"] == r["k"]:
+                    cur["end"], cur["text"] = w["end"], cur["text"] + w["text"]
+                else:
+                    if cur:
+                        chan[cur["k"]].append({"start": cur["start"], "end": cur["end"], "text": cur["text"].strip()})
+                    cur = {"k": r["k"], "start": w["start"], "end": w["end"], "text": w["text"]}
+        if cur:
+            chan[cur["k"]].append({"start": cur["start"], "end": cur["end"], "text": cur["text"].strip()})
     return chan, masks, [db, db]
 
 

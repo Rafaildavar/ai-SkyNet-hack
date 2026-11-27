@@ -528,7 +528,11 @@
      "speech": 0.3,
      "z_energy": 1.63,
      "z_f0": 0.46,
-     "z_rate": 0.67
+     "z_rate": 0.67,
+     "centroid": 463.31,
+     "tilt": -16.7,
+     "eStd": 3.87,
+     "f0RangeSt": 3.9
     },
     {
      "role": "o",
@@ -543,7 +547,11 @@
      "speech": 3.6,
      "z_energy": 3.21,
      "z_f0": 0.32,
-     "z_rate": 0.0
+     "z_rate": 0.0,
+     "centroid": 668.59,
+     "tilt": -11.64,
+     "eStd": 10.91,
+     "f0RangeSt": 7.78
     },
     {
      "role": "c",
@@ -558,7 +566,11 @@
      "speech": 0.7,
      "z_energy": -0.03,
      "z_f0": 0.0,
-     "z_rate": 0.67
+     "z_rate": 0.67,
+     "centroid": 634.0,
+     "tilt": -15.26,
+     "eStd": 16.32,
+     "f0RangeSt": 3.55
     },
     {
      "role": "o",
@@ -573,7 +585,11 @@
      "speech": 7.2,
      "z_energy": 0.13,
      "z_f0": -0.16,
-     "z_rate": -1.13
+     "z_rate": -1.13,
+     "centroid": 806.14,
+     "tilt": -11.05,
+     "eStd": 14.18,
+     "f0RangeSt": 12.54
     },
     {
      "role": "c",
@@ -588,7 +604,11 @@
      "speech": 0.7,
      "z_energy": 0.9,
      "z_f0": 0.0,
-     "z_rate": -1.08
+     "z_rate": -1.08,
+     "centroid": 711.11,
+     "tilt": -15.64,
+     "eStd": 10.2,
+     "f0RangeSt": 1.94
     },
     {
      "role": "o",
@@ -603,7 +623,11 @@
      "speech": 6.1,
      "z_energy": 1.3,
      "z_f0": 2.93,
-     "z_rate": 1.45
+     "z_rate": 1.45,
+     "centroid": 735.68,
+     "tilt": -11.34,
+     "eStd": 12.87,
+     "f0RangeSt": 12.16
     },
     {
      "role": "c",
@@ -618,7 +642,11 @@
      "speech": 4.2,
      "z_energy": 0.34,
      "z_f0": -1.3,
-     "z_rate": 0.13
+     "z_rate": 0.13,
+     "centroid": 748.84,
+     "tilt": -13.75,
+     "eStd": 11.95,
+     "f0RangeSt": 4.19
     },
     {
      "role": "o",
@@ -633,7 +661,11 @@
      "speech": 7.9,
      "z_energy": 0.0,
      "z_f0": 0.0,
-     "z_rate": 1.37
+     "z_rate": 1.37,
+     "centroid": 801.52,
+     "tilt": -9.06,
+     "eStd": 12.5,
+     "f0RangeSt": 11.85
     },
     {
      "role": "c",
@@ -648,7 +680,11 @@
      "speech": 7.5,
      "z_energy": 0.34,
      "z_f0": 0.46,
-     "z_rate": 0.82
+     "z_rate": 0.82,
+     "centroid": 701.2,
+     "tilt": -17.82,
+     "eStd": 15.79,
+     "f0RangeSt": 6.66
     },
     {
      "role": "o",
@@ -663,7 +699,11 @@
      "speech": 41.5,
      "z_energy": -0.7,
      "z_f0": 1.36,
-     "z_rate": -0.11
+     "z_rate": -0.11,
+     "centroid": 888.79,
+     "tilt": -9.92,
+     "eStd": 15.88,
+     "f0RangeSt": 12.12
     },
     {
      "role": "c",
@@ -678,7 +718,11 @@
      "speech": 5.1,
      "z_energy": -0.22,
      "z_f0": 1.95,
-     "z_rate": -0.21
+     "z_rate": -0.21,
+     "centroid": 736.44,
+     "tilt": -12.12,
+     "eStd": 14.97,
+     "f0RangeSt": 5.17
     },
     {
      "role": "o",
@@ -693,7 +737,11 @@
      "speech": 20.7,
      "z_energy": -0.07,
      "z_f0": 0.16,
-     "z_rate": 0.38
+     "z_rate": 0.38,
+     "centroid": 865.43,
+     "tilt": -9.8,
+     "eStd": 14.56,
+     "f0RangeSt": 11.88
     },
     {
      "role": "c",
@@ -708,7 +756,11 @@
      "speech": 2.2,
      "z_energy": 0.32,
      "z_f0": -1.3,
-     "z_rate": 0.77
+     "z_rate": 0.77,
+     "centroid": 681.62,
+     "tilt": -16.86,
+     "eStd": 12.34,
+     "f0RangeSt": 5.11
     },
     {
      "role": "o",
@@ -723,7 +775,11 @@
      "speech": 21.3,
      "z_energy": 0.43,
      "z_f0": -0.62,
-     "z_rate": 0.18
+     "z_rate": 0.18,
+     "centroid": 767.93,
+     "tilt": -10.27,
+     "eStd": 13.21,
+     "f0RangeSt": 11.46
     },
     {
      "role": "c",
@@ -738,7 +794,11 @@
      "speech": 3.9,
      "z_energy": 0.61,
      "z_f0": 0.0,
-     "z_rate": 1.27
+     "z_rate": 1.27,
+     "centroid": 596.71,
+     "tilt": -19.88,
+     "eStd": 12.19,
+     "f0RangeSt": 5.45
     },
     {
      "role": "o",
@@ -753,7 +813,11 @@
      "speech": 14.1,
      "z_energy": 0.54,
      "z_f0": 0.0,
-     "z_rate": -0.35
+     "z_rate": -0.35,
+     "centroid": 849.28,
+     "tilt": -9.6,
+     "eStd": 13.37,
+     "f0RangeSt": 11.53
     },
     {
      "role": "c",
@@ -768,7 +832,11 @@
      "speech": 2.3,
      "z_energy": -2.77,
      "z_f0": 1.68,
-     "z_rate": -0.69
+     "z_rate": -0.69,
+     "centroid": 668.02,
+     "tilt": -18.64,
+     "eStd": 35.74,
+     "f0RangeSt": 5.73
     },
     {
      "role": "o",
@@ -783,7 +851,11 @@
      "speech": 5.2,
      "z_energy": -0.27,
      "z_f0": 0.82,
-     "z_rate": -1.77
+     "z_rate": -1.77,
+     "centroid": 774.51,
+     "tilt": -9.79,
+     "eStd": 14.98,
+     "f0RangeSt": 15.52
     },
     {
      "role": "c",
@@ -798,7 +870,11 @@
      "speech": 0.7,
      "z_energy": -0.38,
      "z_f0": 0.94,
-     "z_rate": -2.84
+     "z_rate": -2.84,
+     "centroid": 1055.61,
+     "tilt": -13.57,
+     "eStd": 12.37,
+     "f0RangeSt": 5.73
     },
     {
      "role": "o",
@@ -813,7 +889,11 @@
      "speech": 3.0,
      "z_energy": -0.2,
      "z_f0": -0.32,
-     "z_rate": -0.28
+     "z_rate": -0.28,
+     "centroid": 857.34,
+     "tilt": -9.46,
+     "eStd": 12.98,
+     "f0RangeSt": 12.39
     },
     {
      "role": "c",
@@ -828,7 +908,11 @@
      "speech": 0.8,
      "z_energy": -0.28,
      "z_f0": -1.3,
-     "z_rate": -0.52
+     "z_rate": -0.52,
+     "centroid": 843.95,
+     "tilt": -13.47,
+     "eStd": 10.97,
+     "f0RangeSt": 3.48
     },
     {
      "role": "o",
@@ -843,7 +927,11 @@
      "speech": 8.2,
      "z_energy": 1.37,
      "z_f0": -0.16,
-     "z_rate": -0.6
+     "z_rate": -0.6,
+     "centroid": 787.58,
+     "tilt": -9.03,
+     "eStd": 11.57,
+     "f0RangeSt": 11.57
     },
     {
      "role": "c",
@@ -858,7 +946,11 @@
      "speech": 1.2,
      "z_energy": -0.9,
      "z_f0": 0.0,
-     "z_rate": -0.47
+     "z_rate": -0.47,
+     "centroid": 867.56,
+     "tilt": -20.34,
+     "eStd": 14.4,
+     "f0RangeSt": 7.01
     },
     {
      "role": "o",
@@ -873,7 +965,11 @@
      "speech": 18.3,
      "z_energy": -0.3,
      "z_f0": -0.16,
-     "z_rate": 0.52
+     "z_rate": 0.52,
+     "centroid": 848.56,
+     "tilt": -9.56,
+     "eStd": 14.41,
+     "f0RangeSt": 12.57
     },
     {
      "role": "c",
@@ -888,7 +984,11 @@
      "speech": 1.9,
      "z_energy": 0.03,
      "z_f0": -0.45,
-     "z_rate": -0.13
+     "z_rate": -0.13,
+     "centroid": 770.44,
+     "tilt": -20.21,
+     "eStd": 11.93,
+     "f0RangeSt": 6.54
     },
     {
      "role": "o",
@@ -903,7 +1003,11 @@
      "speech": 2.6,
      "z_energy": -0.2,
      "z_f0": -1.35,
-     "z_rate": 1.95
+     "z_rate": 1.95,
+     "centroid": 828.64,
+     "tilt": -10.08,
+     "eStd": 11.81,
+     "f0RangeSt": 10.6
     },
     {
      "role": "c",
@@ -918,7 +1022,11 @@
      "speech": 1.4,
      "z_energy": -1.09,
      "z_f0": -0.89,
-     "z_rate": 0.29
+     "z_rate": 0.29,
+     "centroid": 790.21,
+     "tilt": -16.04,
+     "eStd": 16.48,
+     "f0RangeSt": 4.26
     }
    ],
    "notes": []

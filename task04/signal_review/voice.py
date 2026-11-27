@@ -17,6 +17,7 @@ from functools import lru_cache
 
 from .data import DATA, load
 
+# стартовые ±10 дБ; рабочие пороги — из калибровки (data/voice_thresholds.json)
 DEFAULTS = {"db_up": 10.0, "db_down": -10.0, "st_up": 3.0, "st_down": -3.0, "rate_up": 0.25, "rate_down": -0.25,
             "op_db_spike": 6.0, "op_db_std": 4.0, "source": "стартовые значения, до калибровки"}
 
@@ -26,6 +27,24 @@ def thresholds() -> dict:
     if (DATA / "voice_thresholds.json").exists():
         return {**DEFAULTS, **load("voice_thresholds.json")}
     return dict(DEFAULTS)
+
+
+@lru_cache
+def model() -> dict | None:
+    """Логистическая регрессия по 6 признакам голоса (tools/calibrate_voice.py, RESD)."""
+    return load("voice_model.json") if (DATA / "voice_model.json").exists() else None
+
+
+FEAT_KEYS = {"energy": "energy", "f0": "f0", "f0Range": "f0RangeSt", "centroid": "centroid", "tilt": "tilt", "eStd": "eStd"}
+
+
+def predict(vec: list[float]) -> dict:
+    m = model()
+    z = [(v - mu) / sd for v, mu, sd in zip(vec, m["mu"], m["sd"])]
+    logits = [b + sum(w * x for w, x in zip(ws, z)) for ws, b in zip(m["coef"], m["intercept"])]
+    mx = max(logits)
+    ex = [math.exp(l - mx) for l in logits]
+    return {c: e / sum(ex) for c, e in zip(m["classes"], ex)}
 
 
 def _median(xs):
@@ -46,9 +65,14 @@ def deltas(features: list[dict]) -> list[dict]:
         mean_db = sum(e * s for e, s in w) / sum(s for _, s in w) if w else None
         med_f0 = _median([features[i].get("f0") for i in idx])
         med_rate = _median([features[i].get("rate") for i in idx if (features[i].get("speech") or 0) >= 1])
+        meds = {k: _median([features[i].get(fk) for i in idx]) for k, fk in FEAT_KEYS.items()}
         for i in idx:
             f = features[i]
-            out[i] = {
+            vec = None
+            if model() and all(meds[k] is not None for k in FEAT_KEYS) and f.get("centroid") is not None:
+                vec = [(12 * math.log2(f[fk] / meds[k]) if k == "f0" else f[fk] - meds[k]) if f.get(fk) is not None else 0.0
+                       for k, fk in FEAT_KEYS.items()]
+            out[i] = {"speech": f.get("speech"), "p": {c: round(v, 2) for c, v in predict(vec).items()} if vec else None,
                 "dDb": round(f["energy"] - mean_db, 1) if f.get("energy") is not None and mean_db is not None else None,
                 "dSt": round(12 * math.log2(f["f0"] / med_f0), 1) if f.get("f0") and med_f0 else None,
                 "dRate": round(f["rate"] / med_rate - 1, 2) if f.get("rate") and med_rate and (f.get("speech") or 0) >= 1 else None,
@@ -59,18 +83,24 @@ def deltas(features: list[dict]) -> list[dict]:
 def classify(d: dict, th: dict | None = None) -> dict:
     """Эмоциональная окраска реплики по голосу. Возвращает метку и объяснение в цифрах."""
     th = th or thresholds()
-    db, st, rate = d.get("dDb"), d.get("dSt"), d.get("dRate")
+    db, st, rate, p = d.get("dDb"), d.get("dSt"), d.get("dRate"), d.get("p") or {}
     why = []
     if db is None:
         return {"label": "нет данных", "level": 0, "why": why}
-    if db >= th["db_up"] or (db >= th["db_up"] * 0.6 and st is not None and st >= th["st_up"]):
+    short = (d.get("speech") or 9) < 0.8  # «Алло», «да» — короткие, громкость у них скачет сама по себе
+    up_model, down_model = p.get("up", 0) >= 0.7, p.get("down", 0) >= 0.7  # модель — подсказка, решает правило громкости
+    if not short and (db >= th["db_up"] or (db >= th["db_up"] * 0.6 and st is not None and st >= th["st_up"]) or (up_model and db > 0)):
+        if up_model:
+            why.append(f"модель: вероятность восклицания {p['up']:.0%}")
         why.append(f"громче своего среднего на {db:+.0f} дБ")
         if st is not None and st >= th["st_up"]:
             why.append(f"тон выше на {st:+.0f} пт")
         if rate is not None and rate >= th["rate_up"]:
             why.append(f"темп быстрее на {rate * 100:+.0f}%")
         return {"label": "восклицание, возбуждение", "level": 1, "why": why}
-    if db <= th["db_down"] or (db <= th["db_down"] * 0.6 and st is not None and st <= th["st_down"]):
+    if db <= th["db_down"] or (db <= th["db_down"] * 0.6 and st is not None and st <= th["st_down"]) or (down_model and db < 0):
+        if down_model:
+            why.append(f"модель: вероятность пониженного голоса {p['down']:.0%}")
         why.append(f"тише своего среднего на {db:+.0f} дБ")
         if st is not None and st <= th["st_down"]:
             why.append(f"тон ниже на {st:+.0f} пт")
