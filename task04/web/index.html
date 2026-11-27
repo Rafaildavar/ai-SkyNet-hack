@@ -133,6 +133,9 @@ dialog::backdrop{background:#0008}
 .recpill{background:var(--mintsoft);color:light-dark(var(--brand),var(--mint))}
 @media(max-width:600px){.comp{grid-template-columns:minmax(0,1fr) 3em}.comp .meter{grid-column:1/-1;order:3}.plan{grid-template-columns:minmax(0,1fr)}}
 
+.hints{background:var(--mintsoft);border-radius:14px;padding:12px 14px;margin-bottom:12px;border-left:6px solid var(--accent)}.hints ol{margin:6px 0 0;padding-left:20px}.hints li{margin:6px 0}.hints.ok{border-left-color:var(--green)}
+.tip{background:var(--soft);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px}
+.vrow{display:grid;gap:4px;font-size:14px;margin:4px 0 8px}
 /* дашборд */
 .dhead{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:flex-end;margin-bottom:12px}.dhead .filters{margin:0}
 .kpis6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}@media(min-width:1200px){.kpis6{grid-template-columns:repeat(6,minmax(0,1fr))}}@media(max-width:560px){.kpis6{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -240,7 +243,7 @@ dialog::backdrop{background:#0008}
     <div class="grid">
       <div class="panel"><div class="phead"><h2>Чек-лист организаторов: компетенции 1–7</h2></div><div class="scroll"><table class="stack" id="compTable"></table></div>
         <div class="phead" style="margin-top:16px"><h2>Скрипт разговора</h2></div><div class="scroll"><table class="stack" id="scriptTable"></table></div>
-        <div class="phead" style="margin-top:16px"><h2>Обязательные факты C1–C7</h2></div><div class="scroll"><table class="stack" id="critTable"></table></div></div>
+        <div class="phead" style="margin-top:16px"><h2>Обязательные факты C3–C5 (не пересекаются с чек-листом жюри)</h2></div><div class="scroll"><table class="stack" id="critTable"></table></div></div>
       <div class="panel"><div class="phead"><h2>Тарифы для учебных диалогов</h2></div><div class="scroll"><table class="stack" id="catTable"></table></div><p class="note" id="srcNote"></p></div>
     </div>
   </section>
@@ -283,7 +286,7 @@ const VERD = {miss:"Нарушение",partial:"Частично",check:"Нуж
 const VAL = {ok:1,partial:.5,miss:0};
 const CRIT = Object.fromEntries(D.criteria.map(c => [c.id, c]));
 const WHO = {o:"Оператор", c:"Клиент"};
-const MODES = {local: "Локально: NLP + ML", hybrid: "Гибрид: правила + LLM", llm: "Только LLM"};
+const MODES = {local: "Тема: ML-классификатор", hybrid: "Тема: LLM"};
 
 // Таймкоды для своих диалогов (учебные): ~14 символов в секунду. Для учебных диалогов их считает сервер.
 const withTime = turns => { let sec = 0; return turns.map(t => { const o = {...t, time: fmtT(sec)}; sec += Math.max(2, Math.round(t.text.length / 14)) + 1; return o; }); };
@@ -332,7 +335,7 @@ function score(an, withDecisions){
 const needsDecision = f => f.verdict !== "ok";
 // Оценка звонка 1–3: 1 — критично (нарушен критичный критерий или < 50), 2 — есть замечания, 3 — хорошо.
 function rate(an, withDecisions){
-  const critMiss = an.findings.some(f => CRIT[f.criterion].critical && effVerdict(f, withDecisions) === "miss");
+  const critMiss = an.findings.some(f => (CRIT[f.criterion] || {}).critical && effVerdict(f, withDecisions) === "miss");
   const sc = score(an, withDecisions);
   return critMiss || sc < 50 ? 1 : sc < 80 ? 2 : 3;
 }
@@ -400,7 +403,8 @@ function renderReview(){
   $("#transcript").innerHTML = (d.channel && d.recorded ? `<p class="note" style="margin:0 0 6px -34px">${esc(d.channel)}</p>` : "") + timeline(d, an) + d.turns.map(t => {
     const cls = ["turn", t.role, mark[t.id] ? "v-" + mark[t.id] : "", act && act.evidence.includes(t.id) ? "hl" : "", act && act.context.includes(t.id) ? "ctx" : ""].join(" ");
     const st = cst[t.id];
-    const chip = st ? `<span class="pill p-${STATE_CLS[st.state] || "crit"}" title="${esc(st.why.join("; "))}">${esc(st.state)} · ${st.engagement}</span>` : "";
+    const db = st && st.byVoice && st.voice && st.voice.dDb !== null && st.voice.dDb !== undefined ? ` · ${st.voice.dDb > 0 ? "+" : ""}${Math.round(st.voice.dDb)} дБ` : "";
+    const chip = st ? `<span class="pill p-${STATE_CLS[st.state] || "crit"}" title="${esc(st.why.join("; "))}">${esc(st.state)} · ${st.engagement}${db}</span>` : "";
     return `<div class="${cls}" id="turn-${t.id}"><div class="who"><span class="tid">${t.id} · ${t.time}</span>${WHO[t.role]}${chip}</div><div>${esc(t.text)}</div></div>`;
   }).join("");
 
@@ -411,10 +415,10 @@ function renderReview(){
 
   const q = (id, ev) => { const t = turnTxt(d, id); return t ? `<div class="q ${ev ? "ev" : ""}" data-turn="${id}"><span>${id} · ${t.time} ${WHO[t.role]}:</span> ${esc(t.text)}</div>` : ""; };
   $("#findings").innerHTML = `<div class="sum"><div class="lbl" style="margin-top:0">Итог мета-агента · ${esc(MODES[an.mode])}${an.llmModel ? " (" + esc(an.llmModel) + ")" : ""} · тема: ${esc(an.topic)}${an.topicUncertain ? " (неуверенно, проверьте)" : ""}</div>${esc(an.summary)}${(an.notes || []).map(n => `<p class="note">${esc(n)}</p>`).join("")}</div>` +
-    clientHtml(an, d) + scriptHtml(an) + compHtml(an) +
-    `<h3 style="margin:16px 0 8px">Обязательные факты C1–C7: решение руководителя</h3>` +
+    hintsHtml(an) + clientHtml(an, d) + scriptHtml(an) + compHtml(an) +
+    `<h3 style="margin:16px 0 8px">Обязательные факты: ответ на каждый вопрос, полная цена, достоверность условий — решение руководителя</h3>` +
     an.findings.map(f => {
-      const c = CRIT[f.criterion], dec = f.decision, ev = effVerdict(f, true);
+      const c = CRIT[f.criterion] || {id: f.criterion, name: f.criterion}, dec = f.decision, ev = effVerdict(f, true);
       let decHtml = "";
       if (dec) decHtml = `<div class="dec"><b>${dec.type === "reject" ? "Снято руководителем" : dec.type === "edit" ? "Уточнено: " + VERD[dec.verdict] : "Подтверждено"}</b>${dec.reason ? ". " + esc(dec.reason) : ""}${dec.comment ? `<br>Для оператора: ${esc(dec.comment)}` : ""}${dec.focus ? `<br>Обсудить реплику ${esc(dec.focus)}` : ""} <button data-undo="${f.id}" style="min-height:32px;padding:2px 10px;margin-left:6px">Отменить</button></div>`;
       const form = S.form && S.form.id === f.id ? formHtml(f) : "";
@@ -472,7 +476,7 @@ function buildReview(){
 
 function reviewText(r){
   const L = [`Разбор разговора ${r.dialogId} · ${r.operator} · ${r.date}`, `Оценка: ${r.rating ? RATE[r.rating][1] + ", " : ""}${r.scoreFinal} из 100`, ""];
-  if (r.items.length) { L.push("Что учесть в следующем разговоре:"); r.items.forEach((it, i) => { L.push(`${i + 1}. ${it.title} (${CRIT[it.criterion].name}, ${VERD[it.verdict].toLowerCase()})`); it.quotes.forEach(q => L.push("   " + q)); if (it.action) L.push("   Что могло помочь: " + it.action); if (it.phrase) L.push("   Пример: " + it.phrase); }); L.push(""); }
+  if (r.items.length) { L.push("Что учесть в следующем разговоре:"); r.items.forEach((it, i) => { L.push(`${i + 1}. ${it.title} (${(CRIT[it.criterion] || {name: it.criterion}).name}, ${VERD[it.verdict].toLowerCase()})`); it.quotes.forEach(q => L.push("   " + q)); if (it.action) L.push("   Что могло помочь: " + it.action); if (it.phrase) L.push("   Пример: " + it.phrase); }); L.push(""); }
   if (r.good.length) { L.push("Что получилось:"); r.good.forEach(g => L.push("• " + g.title)); L.push(""); }
   if (r.removed.length) { L.push("Снято руководителем (не ошибка):"); r.removed.forEach(x => L.push(`• ${x.title}: ${x.reason}`)); L.push(""); }
   if (r.competencies) {
@@ -500,7 +504,7 @@ function renderTopics(){
     <div class="ftop"><span class="pill p-${r.red >= .3 ? "miss" : r.red >= .2 ? "partial" : "ok"}">${Math.round(r.red * 100)}% критичных</span><span class="pill p-crit">${r.calls} звонков${r.mine ? `, из них ${r.mine} ваших` : ""}</span><span class="pill p-crit">средняя оценка ${r.avg}</span><span class="pill p-crit">ошибка повторяется после разбора: ${Math.round(r.repeat * 100)}%</span></div>
     <h3>${i + 1}. ${esc(r.topic)}</h3>
     <div class="bar"><span>Доля критичных</span><div><i style="width:${Math.round(r.red / maxRed * 100)}%;background:var(--red)"></i></div><span>${Math.round(r.red * 100)}%</span></div>
-    <div class="lbl">Где проседает: ${esc(r.weak)} ${esc(CRIT[r.weak].name)}</div><p>${esc(r.pattern)}</p>
+    <div class="lbl">Где проседает: ${esc(({C1: "S3 Уточнение адреса", C2: "K2 Потребности", C6: "K5 Завершение", C7: "K6 Эмпатия"})[r.weak] || (r.weak + " " + ((CRIT[r.weak] || {}).name || "")))}</div><p>${esc(r.pattern)}</p>
     <div class="lbl">Что сработало в лучших разговорах</div><p>${esc(r.fix)}</p>
     <div class="acts"><button data-topic="${esc(r.topic)}">Разговоры по теме</button></div></article>`).join("");
 }
@@ -542,7 +546,7 @@ function renderRules(){
 }
 
 // ---------- клиент, скрипт, компетенции ----------
-const STATE_CLS = {"заинтересован": "ok", "спокоен": "crit", "сомневается": "partial", "соглашается без энтузиазма": "partial", "возражает": "partial", "раздражён": "miss", "отстранён": "check"};
+const STATE_CLS = {"заинтересован": "ok", "спокоен": "crit", "сомневается": "partial", "соглашается без энтузиазма": "partial", "подавлен, неуверен": "check", "возражает": "partial", "раздражён": "miss", "отстранён": "check"};
 const SCRIPT = Object.fromEntries(D.checklist.script.map(x => [x.id, x.name]));
 const STEP = {done: ["✓", "выполнен"], partial: ["½", "частично"], missing: ["✗", "пропущен"], na: ["—", "не требовался"]};
 const links = ids => (ids || []).filter(Boolean).map(id => `<span class="lnk" data-turn="${esc(id)}">${esc(id)}</span>`).join("");
@@ -570,11 +574,12 @@ function clientHtml(an){
   const dyn = c.dynamics;
   const obj = c.objections.map(o => `<div class="stp"><span class="ic ${o.handled >= 3 ? "done" : o.handled ? "partial" : "missing"}">${o.handled}/4</span><div><b>${esc(o.label)}</b>${links([o.turn, o.reply])}<div class="note">${[["agree", "присоединение"], ["ask", "уточнение"], ["argue", "довод"], ["lead", "направляющий вопрос"]].map(([k, l]) => (o.steps[k] ? "✓ " : "✗ ") + l).join(" · ")}</div></div></div>`).join("");
   const plan = c.persuasion.map(p => `<div class="lbl">Как убедить: ${esc(p.label)} ${links([p.turn])}</div><div class="plan"><span>Согласие</span><div>${esc(p.agree)}</div><span>Вопрос</span><div>${esc(p.ask)}</div><span>Аргумент</span><div>${esc(p.argue)}</div><span>Ток</span><div>${esc(p.lead)}</div></div>`).join("");
-  return `<details class="blk" open><summary><h3>Клиент: что хочет и как его удержать</h3><span class="kpis"><span class="kpi">${esc(c.outcome.label)}</span><span class="kpi">вовлечённость ${c.engagement ?? "—"}/100</span><span class="kpi">${c.byVoice ? "по голосу и тексту" : "только по тексту"}</span></span></summary>
+  return `<details class="blk" open><summary><h3>Клиент: что хочет и как его удержать</h3><span class="kpis"><span class="kpi">${esc(c.outcome.label)}</span><span class="kpi">вовлечённость ${c.engagement ?? "—"}/100</span><span class="kpi">${c.byVoice ? "по голосу и тексту" : "только по тексту"}</span><span class="kpi">настрой: ${esc(c.mood)}</span></span></summary>
     ${c.goalLLM ? `<p><b>Суть запроса (LLM):</b> ${esc(c.goalLLM)}</p>` : ""}
     <div class="lbl">Чего хочет клиент</div><div class="tags">${c.needs.length ? c.needs.map(n => `<span class="tag" data-turn="${esc(n.turns[0])}" title="${esc(n.turns.join(", "))}">${esc(n.label)}</span>`).join("") : `<span class="note">Потребности явно не прозвучали</span>`}</div>
     <div class="lbl">Вовлечённость и состояние по репликам клиента ${c.byVoice ? "(голос: громкость, тон, темп, паузы + слова)" : "(по словам)"}</div>${spark(c.states)}
     <p class="note">Клиент говорит ${dyn.clientShare}% времени${dyn.trend ? `, к концу вовлечённость ${dyn.trend > 0 ? "растёт" : "падает"} на ${Math.abs(dyn.trend)}` : ""}${dyn.backchannels ? `, поддакиваний: ${dyn.backchannels}` : ""}.${dyn.monologues.length ? ` Монологи оператора: ${dyn.monologues.map(m => m.turn + " — " + m.sec + " с").join(", ")}.` : ""}</p>
+    ${c.byVoice ? voiceHtml(c) : ""}
     ${obj ? `<div class="lbl">Возражения и как их отработали (СВАТ)</div><div class="steps">${obj}</div>` : `<p class="note">Возражений не было.</p>`}
     ${plan}
     ${c.risks.length ? `<div class="lbl">Риски</div><ul>${c.risks.map(r => `<li>${esc(r)}</li>`).join("")}</ul>` : ""}
@@ -593,8 +598,32 @@ function compHtml(an){
   return `<details class="blk" open><summary><h3>Компетенции оператора по чек-листу</h3><span class="kpis"><span class="kpi">в среднем ${cp.avg ?? "—"} из 7</span><span class="kpi" title="${esc(cp.profit.reason)}">профит ${cp.profit.value}</span></span></summary>
     ${cp.items.map(c => { const v = c.score, lvl = v === null ? "" : v <= 3 ? "lo" : v <= 5 ? "mid" : "";
       return `<div class="comp"><span>${c.id} ${esc(c.name)}<br><small class="note">${esc(c.basis)}${c.source !== "правила" ? " · " + esc(c.source) : ""}</small></span><span class="meter">${[1,2,3,4,5,6,7].map(i => `<i class="${v !== null && i <= v ? "on " + lvl : ""}"></i>`).join("")}</span><b>${v ?? "н/о"}</b>
-      <details><summary>${c.pos.length} положительных, ${c.neg.length} отрицательных индикаторов${c.llmScore ? ` · LLM: ${c.llmScore}` : ""}</summary>${c.pos.length ? `<ul>${li(c.pos.map(x => ({...x, text: "+ " + x.text})))}</ul>` : ""}${c.neg.length ? `<ul>${li(c.neg.map(x => ({...x, text: "− " + x.text})))}</ul>` : ""}${c.llmComment ? `<p>${esc(c.llmComment)}${links(c.llmEvidence)}</p>` : ""}${c.note ? `<p class="note">${esc(c.note)}</p>` : ""}</details></div>`; }).join("")}
+      <details><summary>${c.pos.length} положительных, ${c.neg.length} отрицательных индикаторов${c.llmScore ? ` · LLM: ${c.llmScore}` : ""}</summary>${c.pos.length ? `<ul>${li(c.pos.map(x => ({...x, text: "+ " + x.text})))}</ul>` : ""}${c.neg.length ? `<ul>${li(c.neg.map(x => ({...x, text: "− " + x.text})))}</ul>` : ""}${tipHtml(c)}${c.note ? `<p class="note">${esc(c.note)}</p>` : ""}</details></div>`; }).join("")}
     <p class="note">Балл по таблице чек-листа: только положительные индикаторы — 7 или 6, один отрицательный — 5, отрицательных больше положительных — 3, только отрицательные — 2. «н/о» — по записи не наблюдается, балл ставит руководитель.</p></details>`;
+}
+
+function tipHtml(c){
+  const t = Dashboard.TIP[c.id]; if (!t || c.score === null || c.score >= 6) return "";
+  return `<div class="tip"><b>Как улучшить:</b> ${esc(t[0])}<br><b>Скажите так:</b> ${esc(t[1])}<br><b>Упражнение:</b> ${esc(t[2])}</div>`;
+}
+function hintsHtml(an){
+  if (!an.competencies) return "";
+  const H = [];
+  for (const f of an.findings.filter(f => f.verdict === "miss" || f.verdict === "partial").slice(0, 2))
+    H.push({t: f.title, how: f.suggestion || "", say: f.betterPhrase || "", ev: f.evidence});
+  for (const c of an.competencies.items.filter(c => c.score !== null && c.score <= 4).sort((a, b) => a.score - b.score)) {
+    const t = Dashboard.TIP[c.id]; if (t) H.push({t: `${c.name}: ${c.score} из 7`, how: t[0], say: t[1], ev: c.neg.flatMap(n => n.turns)});
+  }
+  const ov = an.client.operatorVoice;
+  if (ov && ov.observed && !ov.even) H.push({t: "Голос оператора: " + ov.label, how: "Держите громкость и тон ровными, особенно когда клиент повышает голос: спокойный голос гасит раздражение.", say: "", ev: ov.spikeTurns || []});
+  if (!H.length) return `<div class="hints ok"><b>Звонок без серьёзных зон роста.</b> Отметьте оператору, что получилось.</div>`;
+  return `<div class="hints"><h3>Что улучшить в первую очередь</h3><ol>${H.slice(0, 3).map(h => `<li><b>${esc(h.t)}</b>${links([...new Set(h.ev)].slice(0, 3))}${h.how ? `<br>${esc(h.how)}` : ""}${h.say ? `<br><i>Скажите так: ${esc(h.say)}</i>` : ""}</li>`).join("")}</ol></div>`;
+}
+function voiceHtml(c){
+  const th = D.voice, ov = c.operatorVoice || {}, sts = c.states.filter(s => s.voice && s.voice.level);
+  return `<div class="lbl">Голос: отклонение от средней громкости этого же человека в диалоге (порог ±${Math.round(th.db_up)} дБ; ${esc(th.source)})</div>
+    <div class="vrow"><span><b>Клиент:</b> ${sts.length ? sts.map(s => `<span class="lnk" data-turn="${s.turn}">${s.turn}</span> ${esc(s.voice.label)} (${s.voice.dDb > 0 ? "+" : ""}${Math.round(s.voice.dDb)} дБ)`).join("; ") : "говорит ровно, без всплесков и провалов громкости"}</span>
+    <span><b>Оператор:</b> ${ov.observed ? `${esc(ov.label)}, разброс громкости ${ov.std} дБ${(ov.spikeTurns || []).length ? ", скачки: " + links(ov.spikeTurns) : ""}` : "мало данных"}. Оператор должен звучать ровно и спокойно.</span></div>`;
 }
 
 function renderGoals(){

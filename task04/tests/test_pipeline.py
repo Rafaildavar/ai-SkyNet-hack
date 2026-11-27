@@ -47,16 +47,18 @@ class MetaTest(unittest.TestCase):
         self.assertEqual(out[0]["dropped"], 1)
         self.assertEqual(out[1]["verdict"], "check")
 
-    def test_binding_rule_wins_over_llm(self):
-        rule = [{"criterion": "C4", "verdict": "miss", "binding": True, "suggestion": "", "betterPhrase": "", "evidence": ["T7"]}]
-        llm_f = [{"criterion": "C4", "verdict": "ok", "suggestion": "совет", "betterPhrase": "фраза", "evidence": ["T7"]},
-                 {"criterion": "C7", "verdict": "partial", "suggestion": "", "betterPhrase": "", "evidence": ["T7"]}]
-        final, conflicts = meta.arbitrate(rule, llm_f)
-        self.assertEqual(conflicts, 1)
-        c4 = [f for f in final if f["criterion"] == "C4"]
-        self.assertEqual([f["verdict"] for f in c4], ["miss"])
-        self.assertEqual(c4[0]["betterPhrase"], "фраза")
-        self.assertTrue(any(f["criterion"] == "C7" for f in final))
+    def test_llm_only_sets_topic_never_verdicts(self):
+        from unittest import mock
+        from signal_review import llm
+        d = DIALOGS["D-1042"]
+        local = meta.analyze(d, "local")
+        with mock.patch.object(llm, "configured", return_value=True), \
+             mock.patch.object(llm, "topic", return_value={"topic": "Дорогой тариф", "confidence": 0.9, "about": "Клиент спрашивает цену после акции."}):
+            hyb = meta.analyze(d, "hybrid")
+        self.assertEqual(hyb["topic"], "Дорогой тариф")
+        self.assertEqual(hyb["topicModel"], "LLM")
+        self.assertEqual([(f["criterion"], f["verdict"]) for f in hyb["findings"]], [(f["criterion"], f["verdict"]) for f in local["findings"]])
+        self.assertEqual(hyb["competencies"]["avg"], local["competencies"]["avg"])
 
     def test_hybrid_without_llm_falls_back_to_local(self):
         os.environ.pop("LLM_BASE_URL", None)

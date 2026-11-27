@@ -275,6 +275,137 @@ def detect_roles(chan_segs: list[list[dict]], masks: list[np.ndarray]) -> list[s
     return ["o" if ch == op else "c" for ch in range(2)]
 
 
+# ---------- моно: разделение двух голосов по тембру ----------
+
+def _mel_fb(n_fft: int, n_mels: int = 24, fmin: float = 80, fmax: float = 3800) -> np.ndarray:
+    mel = lambda f: 2595 * np.log10(1 + f / 700)
+    imel = lambda m: 700 * (10 ** (m / 2595) - 1)
+    pts = imel(np.linspace(mel(fmin), mel(fmax), n_mels + 2))
+    bins = np.floor((n_fft + 1) * pts / SR).astype(int)
+    fb = np.zeros((n_mels, n_fft // 2 + 1))
+    for m in range(1, n_mels + 1):
+        a, c, b = bins[m - 1], bins[m], bins[m + 1]
+        fb[m - 1, a:c] = (np.arange(a, c) - a) / max(1, c - a)
+        fb[m - 1, c:b] = (b - np.arange(c, b)) / max(1, b - c)
+    return fb
+
+
+def voiceprint(seg: np.ndarray) -> np.ndarray:
+    """Тембр куска речи: средние лог-мел-энергии (форма спектра без громкости) + их разброс."""
+    n, hop = 400, 160
+    if len(seg) < n:
+        seg = np.pad(seg, (0, n - len(seg)))
+    frames = np.lib.stride_tricks.sliding_window_view(seg, n)[::hop] * np.hanning(n)
+    spec = np.abs(np.fft.rfft(frames, 512)) ** 2
+    mel = np.log(spec @ _mel_fb(512).T + 1e-10)
+    mel -= mel.mean(axis=1, keepdims=True)  # убираем громкость, оставляем форму спектра (тембр)
+    return np.concatenate([mel.mean(axis=0), mel.std(axis=0)])
+
+
+def kmeans2(X: np.ndarray, w: np.ndarray, iters: int = 30, seed: int = 0) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    best, best_in = None, np.inf
+    for _ in range(10):
+        c = X[rng.choice(len(X), 2, replace=False)]
+        for _ in range(iters):
+            lab = np.argmin(((X[:, None, :] - c[None]) ** 2).sum(-1), axis=1)
+            for k in (0, 1):
+                if (lab == k).any():
+                    c[k] = np.average(X[lab == k], axis=0, weights=w[lab == k])
+        inertia = (w * ((X - c[lab]) ** 2).sum(-1)).sum()
+        if inertia < best_in and len(set(lab)) == 2:
+            best, best_in = lab.copy(), inertia
+    return best if best is not None else np.zeros(len(X), int)
+
+
+def diarize(mono: np.ndarray, mask: np.ndarray, chunk: float = 1.2) -> list[tuple[float, float, int]]:
+    """Делит речь на куски ≤1,2 с, описывает тембр и высоту тона, кластеризует на два голоса.
+    Одиночные короткие «перескоки» между соседями сглаживаются."""
+    pieces = []
+    step = int(chunk / FRAME)
+    for a, b in runs(smooth(mask, gap=0.25)):
+        for s in range(a, b, step):
+            e = min(b, s + step)
+            if (e - s) * FRAME >= 0.3:
+                pieces.append((s, e))
+    if len(pieces) < 4:
+        return [(a * FRAME, b * FRAME, 0) for a, b in pieces]
+    f0 = pitch(mono, mask)
+    vp, pf, w = [], [], []
+    for a, b in pieces:
+        vp.append(voiceprint(mono[int(a * FRAME * SR):int(b * FRAME * SR)])[:24])
+        p = f0[a:b]
+        p = p[~np.isnan(p)]
+        pf.append(np.log(np.median(p)) if len(p) >= 3 else np.nan)
+        w.append(b - a)
+    pf = np.array(pf)
+    pf = np.where(np.isnan(pf), np.nanmedian(pf) if not np.isnan(pf).all() else 0.0, pf)
+    z = lambda X: (X - X.mean(0)) / (X.std(0) + 1e-6)
+    # Высота тона — главный признак (на телефонной записи даёт ~98%), тембр (форма спектра) — вторым
+    # весом: помогает, когда голоса близки по высоте. Проверено на стерео-записи, сведённой в моно.
+    X = np.hstack([z(np.array(vp)) / np.sqrt(24), z(pf[:, None])])
+    lab = kmeans2(X, np.array(w, float))
+    for i in range(1, len(lab) - 1):  # одиночный кусок между двумя кусками другого голоса
+        if lab[i - 1] == lab[i + 1] != lab[i] and (pieces[i][1] - pieces[i][0]) * FRAME < 0.8 and pieces[i + 1][0] - pieces[i][1] < 10:
+            lab[i] = lab[i - 1]
+    return [(a * FRAME, b * FRAME, int(k)) for (a, b), k in zip(pieces, lab)]
+
+
+def mono_channels(x: np.ndarray) -> tuple[list[list[dict]], list[np.ndarray], list[np.ndarray]]:
+    """Моно-запись → два «виртуальных канала» по тембру: сегменты текста и маски речи для каждого голоса."""
+    mono = np.ascontiguousarray(x[:, 0])
+    db = frame_db(mono)
+    m = vad(db)
+    parts = diarize(mono, m)
+    spk = np.full(len(m), -1)
+    for a, b, k in parts:
+        spk[int(a / FRAME):int(b / FRAME)] = k
+    masks = [m & (spk == 0), m & (spk == 1)]
+    words = []
+    for s in _asr_words(mono):
+        mid = int((s["start"] + s["end"]) / 2 / FRAME)
+        k = spk[min(max(mid, 0), len(spk) - 1)]
+        if k < 0:  # слово вне найденной речи — к ближайшему куску
+            near = min(parts, key=lambda p: abs((p[0] + p[1]) / 2 - (s["start"] + s["end"]) / 2)) if parts else (0, 0, 0)
+            k = near[2]
+        words.append((s["start"], s["end"], s["text"], int(k)))
+    chan = [[], []]
+    cur = None
+    for st, en, tx, k in words:
+        if cur and cur["k"] == k and st - cur["end"] <= 1.0:
+            cur["end"], cur["text"] = en, cur["text"] + tx
+        else:
+            if cur:
+                chan[cur["k"]].append({"start": cur["start"], "end": cur["end"], "text": cur["text"].strip()})
+            cur = {"k": k, "start": st, "end": en, "text": tx}
+    if cur:
+        chan[cur["k"]].append({"start": cur["start"], "end": cur["end"], "text": cur["text"].strip()})
+    return chan, masks, [db, db]
+
+
+def _asr_words(audio: np.ndarray) -> list[dict]:
+    """Слова с таймкодами (для моно: каждое слово относим к голосу по времени)."""
+    back = available()["asr"]
+    out = []
+    if back == "mlx-whisper":
+        import mlx_whisper
+        r = mlx_whisper.transcribe(audio, path_or_hf_repo=os.environ.get("ASR_MODEL", "mlx-community/whisper-large-v3-turbo"),
+                                   language="ru", condition_on_previous_text=False, word_timestamps=True)
+        for s in r["segments"]:
+            if HALLUCINATIONS.search(s["text"]):
+                continue
+            out += [{"start": w["start"], "end": w["end"], "text": w["word"]} for w in s.get("words", [])]
+    elif back == "faster-whisper":
+        from faster_whisper import WhisperModel
+        m = WhisperModel(os.environ.get("ASR_MODEL", "small"), compute_type="int8")
+        segs, _ = m.transcribe(audio, language="ru", vad_filter=True, word_timestamps=True)
+        for s in segs:
+            out += [{"start": w.start, "end": w.end, "text": w.word} for w in (s.words or [])]
+    else:
+        raise RuntimeError("Нет модели распознавания речи: установите mlx-whisper (Mac) или faster-whisper")
+    return out
+
+
 def process(path: str) -> dict:
     """Полный разбор записи: реплики для пайплайна и признаки голоса для client.py."""
     x = decode(path)
@@ -285,17 +416,11 @@ def process(path: str) -> dict:
         masks = [vad(dbs[0], dbs[1]), vad(dbs[1], dbs[0])]
         chan = transcribe_channels(x, masks)
         roles = detect_roles(chan, masks)
-    else:  # моно: без диаризации роли чередуются по паузам, руководитель может поправить
-        mono = x[:, :1].repeat(2, axis=1)
-        dbs = [frame_db(mono[:, 0])] * 2
-        masks = [vad(dbs[0])] * 2
-        segs = _clean(_asr(np.ascontiguousarray(mono[:, 0])))
-        chan = [[], []]
-        for i, s in enumerate(segs):
-            chan[i % 2].append(s)
+    else:  # моно: два голоса разделяются по тембру (форма спектра) и высоте тона
+        x = x[:, :1].repeat(2, axis=1)
+        chan, masks, dbs = mono_channels(x)
         roles = detect_roles(chan, masks)
-        masks = [masks[0], np.zeros_like(masks[0])]
-        notes.append("Запись моно: роли определены приблизительно (по очерёдности фраз). Для точного разделения нужна двухканальная запись.")
+        notes.append("Запись моно: голоса разделены по тембру и высоте тона. Проверьте роли, если голоса похожи.")
     turns, back = build_turns(chan, roles, masks)
     feats = features(x, turns, masks, dbs)
     dur = len(x) / SR

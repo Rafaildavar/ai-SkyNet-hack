@@ -10,6 +10,7 @@ import re
 
 from . import client as client_mod
 from . import nlp
+from . import voice as voice_mod
 from .data import load
 
 FILLERS = re.compile(r"\b(ну|вот|как бы|типа|в общем|в целом|условно|то есть|короче|значит|собственно)\b")
@@ -54,6 +55,9 @@ def run(turns: list[dict], steps: list[dict], client: dict, rule_findings: list[
     ops = [t for t in turns if t["role"] == "o"]
     N = {t["id"]: nlp.norm(t["text"]) for t in turns}
     feats = (audio or {}).get("features") or []
+    vth = voice_mod.thresholds()
+    _dl = voice_mod.deltas(feats) if len(feats) == len(turns) else []
+    dlo = {turns[i]["id"]: d for i, d in enumerate(_dl) if turns[i]["role"] == "o"}
     fo = {turns[i]["id"]: f for i, f in enumerate(feats) if i < len(turns) and turns[i]["role"] == "o"}
     oid = lambda rx: [t["id"] for t in ops if rx.search(N[t["id"]])]
     st = lambda sid: S.get(sid, {}).get("status")
@@ -199,9 +203,7 @@ def run(turns: list[dict], steps: list[dict], client: dict, rule_findings: list[
             pos.append(ind("Пояснил, когда клиент не понял", [s["turn"], nxt["id"]]))
     if [t for t in ops if "?" in t["text"]]:
         pos.append(ind("Задаёт уточняющие вопросы", [t["id"] for t in ops if "?" in t["text"]][:3]))
-    unanswered = [f for f in rule_findings if f["criterion"] == "C3" and f["verdict"] == "miss"]
-    if unanswered:
-        neg.append(ind("Вопрос клиента остался без ответа", [x for f in unanswered for x in f["evidence"]]))
+    # Ответ на вопросы клиента оценивается только в C3 — здесь не дублируем
     interrupts = [turns[i]["id"] for i, f in enumerate(feats) if i < len(turns) and turns[i]["role"] == "o" and f.get("interrupt")]
     if interrupts:
         neg.append(ind("Перебивает клиента", interrupts))
@@ -285,6 +287,15 @@ def run(turns: list[dict], steps: list[dict], client: dict, rule_findings: list[
         if rng:
             m = sorted(rng)[len(rng) // 2]
             (pos if m >= 40 else neg).append(ind(f"{'Интонирует' if m >= 40 else 'Монотонно'}: размах тона около {m:.0f} Гц"))
+        ov = client.get("operatorVoice") or {}
+        if ov.get("observed"):
+            if ov["even"]:
+                pos.append(ind(f"Голос ровный и спокойный: разброс громкости {ov['std']} дБ, без скачков"))
+            else:
+                if ov.get("spikeTurns"):
+                    neg.append(ind(f"Скачки громкости: громче своего среднего на {vth['op_db_spike']:.0f}+ дБ", ov["spikeTurns"]))
+                if ov["std"] > vth["op_db_std"]:
+                    neg.append(ind(f"Громкость неровная: разброс {ov['std']} дБ"))
     put("K10", pos, neg, 4, basis=basis)
 
     # K11 Стрессоустойчивость: только если клиент давил
@@ -297,9 +308,9 @@ def run(turns: list[dict], steps: list[dict], client: dict, rule_findings: list[
             nxt = next((t for t in turns[s["index"] + 1:] if t["role"] == "o"), None)
             if not nxt:
                 continue
-            f = fo.get(nxt["id"])
-            if f and (f.get("z_energy") or 0) > 1.5:
-                neg.append(ind("Повысил тон в ответ на давление", [s["turn"], nxt["id"]]))
+            dd = dlo.get(nxt["id"], {})
+            if (dd.get("dDb") or 0) >= vth["op_db_spike"]:
+                neg.append(ind(f"Повысил голос в ответ на давление ({dd['dDb']:+.0f} дБ к своему среднему)", [s["turn"], nxt["id"]]))
             elif NEG_LEX.search(N[nxt["id"]]) or re.search(r"вы сами|вы же|я же говорил", N[nxt["id"]]):
                 neg.append(ind("Оценочное суждение в ответ клиенту", [s["turn"], nxt["id"]]))
             elif client_mod.JUSTIFY.search(N[nxt["id"]]):

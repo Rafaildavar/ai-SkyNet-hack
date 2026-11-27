@@ -1,4 +1,4 @@
-"""Сравнение режимов (local / llm / hybrid) с эталонной разметкой.
+"""Сравнение режимов с эталонной разметкой: local (тема — ML) и hybrid (тема — LLM; вердикты везде от правил).
 
 Запуск: python -m signal_review.evaluate
 Режимы llm и hybrid считаются, только если настроена LLM (LLM_BASE_URL).
@@ -49,7 +49,7 @@ def run(modes: list[str]) -> str:
 
 
 if __name__ == "__main__":
-    modes = ["local"] + (["llm", "hybrid"] if llm.configured() else [])
+    modes = ["local"] + (["hybrid"] if llm.configured() else [])
     if not llm.configured():
         print("LLM не настроена: считаю только локальный режим. Для сравнения задайте LLM_BASE_URL, LLM_API_KEY, LLM_MODEL.\n", file=sys.stderr)
     print(run(modes))

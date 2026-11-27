@@ -27,7 +27,7 @@ def load_env(path: Path = ROOT / ".env") -> None:
 
 load_env()
 
-from signal_review import abtest, audio, data, llm, meta  # noqa: E402  (после загрузки .env)
+from signal_review import abtest, audio, data, llm, meta, voice  # noqa: E402  (после загрузки .env)
 
 WEB = ROOT / "web"
 REVIEWS = ROOT / "reviews"
@@ -55,7 +55,7 @@ def api_data() -> dict:
         "dialogs": ds,
         "llm": {"configured": llm.configured(), "model": llm.model_name() if llm.configured() else None},
         "checklist": data.checklist(), "business": data.load("business.json"), "audio": audio.available(),
-        "team": data.load("team.json"), "mail": {"configured": mail_configured(), "from": os.environ.get("SMTP_FROM", "")},
+        "team": data.load("team.json"), "voice": voice.thresholds(), "mail": {"configured": mail_configured(), "from": os.environ.get("SMTP_FROM", "")},
     }
 
 

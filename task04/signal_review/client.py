@@ -8,6 +8,7 @@
 import re
 
 from . import nlp
+from . import voice as voice_mod
 from .data import catalog, load
 
 INTEREST = re.compile(r"\bхочу\b|давайте|подойд|интересн|согласн|удобно|отлично|\bхорошо\b|устраивает|оформля|беру")
@@ -39,6 +40,8 @@ def turn_states(turns: list[dict], audio: dict | None) -> list[dict]:
     """Состояние и вовлечённость клиента в каждой его реплике."""
     pb = playbook()
     out = []
+    feats = (audio or {}).get("features") or []
+    dl = voice_mod.deltas(feats) if len(feats) == len(turns) else None
     for i, t in enumerate(turns):
         if t["role"] != "c":
             continue
@@ -60,30 +63,28 @@ def turn_states(turns: list[dict], audio: dict | None) -> list[dict]:
             e -= 12; why.append("сомнение в словах")
         if words <= 3 and not interest and not q:
             e -= 10; why.append("короткий ответ")
-        voice = []
+        voice, vc = [], {"label": "нет данных", "level": 0, "why": [], **(dl[i] if dl else {})}
         if f:
-            ze = f.get("z_energy") or 0.0
-            e += 5 * max(-2.0, min(2.0, ze))
-            arousal = (ze + (f.get("z_f0") or 0) + (f.get("z_rate") or 0)) / 3
-            if ze <= -1.5:
-                voice.append("говорит заметно тише обычного")
-            if arousal >= 0.8:
-                voice.append("голос оживлённее обычного (громче, выше, быстрее)")
+            vc = {**voice_mod.classify(dl[i]), **dl[i]}
+            if vc["level"]:
+                voice.append(vc["label"] + ": " + ", ".join(vc["why"]))
+            e += 8 * vc["level"] if not neg else 0  # восклицание без негатива — живой интерес
             if f.get("latency") is not None and f["latency"] >= 2.5:
                 e -= 10; voice.append(f"пауза перед ответом {f['latency']:.1f} с")
             if f.get("interrupt"):
                 voice.append("перебивает оператора")
-        else:
-            arousal = None
         e = max(0, min(100, round(e)))
-        if obj == "anger" or (neg and (arousal is None or arousal > 0.5 or (f and f.get("interrupt"))) and not obj):
+        loud = bool(f) and vc["level"] == 1
+        if obj == "anger" or (neg and not obj and (not f or loud or f.get("interrupt"))):
             state = "раздражён"
         elif obj:
             state = "возражает"
         elif hes and not interest:
-            state = "сомневается"
-        elif interest and f and (f.get("z_energy") or 0) <= -1.5:
+            state = "сомневается" if vc["level"] != -1 else "подавлен, неуверен"
+        elif interest and vc["level"] == -1:
             state = "соглашается без энтузиазма"
+        elif vc["level"] == -1 and not interest:
+            state = "подавлен, неуверен"
         elif interest or (q and e >= 60):
             state = "заинтересован"
         elif e < 40:
@@ -91,7 +92,7 @@ def turn_states(turns: list[dict], audio: dict | None) -> list[dict]:
         else:
             state = "спокоен"
         out.append({"turn": t["id"], "index": i, "engagement": e, "state": state, "objection": obj,
-                    "why": why + voice, "voice": bool(f)})
+                    "why": why + voice, "byVoice": bool(f), "voice": vc})
     return out
 
 
@@ -223,6 +224,11 @@ def analyze(turns: list[dict], audio: dict | None = None) -> dict:
     if weak:
         risks.append("Возражения отработаны не полностью: " + ", ".join(f"{o['label']} ({o['turn']})" for o in weak) + ".")
     goal = "; ".join(n["label"].lower() for n in found) or "не прозвучало явно"
-    return {"engagement": idx, "states": states, "needs": found, "goal": goal, "objections": objs,
+    feats = (audio or {}).get("features") or []
+    op = voice_mod.operator_evenness(feats, voice_mod.deltas(feats), None) if len(feats) == len(turns) else {"observed": False}
+    if op.get("observed"):
+        op["spikeTurns"] = [turns[i]["id"] for i in op["spikes"]]
+        op["dropTurns"] = [turns[i]["id"] for i in op["drops"]]
+    return {"engagement": idx, "states": states, "mood": voice_mod.dialog_mood(states), "operatorVoice": op, "needs": found, "goal": goal, "objections": objs,
             "persuasion": persuasion(found, objs, turns), "dynamics": dyn, "outcome": out,
             "risks": risks, "actions": actions, "byVoice": bool(audio and audio.get("features"))}
