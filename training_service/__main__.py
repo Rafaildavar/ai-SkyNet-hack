@@ -1,0 +1,90 @@
+"""Запуск: python -m training_service"""
+import argparse
+import json
+import mimetypes
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from .analysis import public_course
+from .courses import COURSES, PEOPLE
+from .store import Store, Conflict
+
+WEB = Path(__file__).parent / "web"
+ASSETS = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css", "/logo.svg": "logo.svg"}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def send_content(self, status, body, mime):
+        self.send_response(status)
+        self.send_header("Content-Type", mime)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def json(self, status, value):
+        self.send_content(status, json.dumps(value, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+
+    def do_GET(self):
+        path = urlsplit(self.path).path
+        if path in ASSETS:
+            target = WEB / ASSETS[path]
+            self.send_content(200, target.read_bytes(), mimetypes.guess_type(target.name)[0] or "text/plain")
+        elif path == "/api/platform":
+            self.json(200, dict(people=PEOPLE, courses=[public_course(c) for c in COURSES.values()],
+                                attempts=self.server.store.list()))
+        elif path.startswith("/api/attempts/"):
+            try:
+                self.json(200, self.server.store.get(path.split("/", 3)[-1]))
+            except KeyError:
+                self.json(404, {"error": "Попытка не найдена."})
+        else:
+            self.json(404, {"error": "Страница не найдена."})
+
+    def do_POST(self):
+        path = urlsplit(self.path).path.strip("/").split("/")
+        if self.headers.get_content_type() != "application/json":
+            self.json(415, {"error": "Ожидается JSON."})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length < 1 or length > 64000:
+                raise ValueError("Недопустимый размер запроса.")
+            data = json.loads(self.rfile.read(length))
+            if not isinstance(data, dict):
+                raise ValueError("Ожидается объект JSON.")
+            if path == ["api", "cases"]:
+                self.json(200, self.server.store.start_quiz(data))
+            elif len(path) == 4 and path[:2] == ["api", "cases"] and path[-1] == "answers":
+                self.json(200, self.server.store.answer_quiz(path[2], data))
+            elif path == ["api", "attempts"]:
+                self.json(201, self.server.store.submit(data))
+            elif len(path) == 4 and path[:2] == ["api", "attempts"] and path[-1] == "review":
+                self.json(200, self.server.store.review(path[2], data))
+            else:
+                self.json(404, {"error": "Маршрут не найден."})
+        except Conflict as exc:
+            self.json(409, {"error": str(exc)})
+        except KeyError:
+            self.json(404, {"error": "Попытка не найдена."})
+        except (ValueError, RecursionError) as exc:
+            self.json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Учебная платформа SkyNet Signal")
+    parser.add_argument("--port", type=int, default=8091)
+    parser.add_argument("--db", type=Path, default=Path(__file__).parent / "state" / "training.sqlite3")
+    args = parser.parse_args()
+    args.db.parent.mkdir(parents=True, exist_ok=True)
+    with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
+        server.store = Store(args.db)
+        print(f"SkyNet Signal · http://127.0.0.1:{server.server_port}", flush=True)
+        server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

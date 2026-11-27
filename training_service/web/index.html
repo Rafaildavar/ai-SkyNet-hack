@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c4843"><title>Моё обучение · Signal Академия</title>
+  <link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="side" id="sidebar">
+      <a class="brand" href="#home"><img width="42" height="42" src="/logo.svg" alt=""><span>Signal<small>Академия SkyNet</small></span></a>
+      <nav aria-label="Основная навигация" id="nav"></nav>
+      <div class="demo"><i></i><span>Демо-режим<small>Учебные данные</small></span></div>
+    </aside>
+    <div class="workspace">
+      <header class="top">
+        <button class="mobile-icon" id="menu" aria-label="Открыть меню" aria-expanded="false">☰</button>
+        <div class="crumb"><span>Академия</span><b>/</b><strong id="crumb">Обзор</strong></div>
+        <label class="profile"><span class="avatar" id="initials"></span><span><small>Учебный профиль</small><select id="person" aria-label="Учебный профиль"></select></span></label>
+      </header>
+      <main id="main" tabindex="-1"><p>Загрузка учебной платформы…</p></main>
+    </div>
+  </div>
+  <dialog id="leave"><form method="dialog"><h2>Выйти из задания?</h2><p>В журнал попадают завершённые попытки. При следующем запуске откроется новая попытка.</p><div class="actions"><button value="stay" class="btn">Продолжить задание</button><button value="leave" class="btn dark">Выйти</button></div></form></dialog>
+  <noscript>Для тренажёра включите JavaScript в браузере.</noscript>
+</body>
+</html>
