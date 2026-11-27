@@ -48,7 +48,7 @@ def _answer_turn(turns, q, kind):
             continue
         x = nlp.norm(t["text"])
         ok = {
-            "price": bool(nlp.amounts(t["text"])),
+            "price": bool(nlp.amounts(t["text"])) or bool(nlp.PRICE_NUM.search(t["text"])),
             "router": bool(nlp.A_ROUTER.search(x)),
             "when": bool(nlp.SPECIFIC_TIME.search(x)) or bool(nlp.VAGUE_TIME.search(x)),
             "why": bool(nlp.A_WHY.search(x)),

@@ -6,7 +6,9 @@
 import re
 
 WORD = re.compile(r"[а-яa-z0-9]+")
-AMOUNT = re.compile(r"(\d[\d ]{0,6}\d|\d)\s*(?:₽|руб)")
+AMOUNT = re.compile(r"(\d[\d \u00a0\u202f]{0,6}\d|\d)\s*(?:₽|руб)")
+# Число-цена без валюты: распознавание (GigaAM) пишет «3 500», «1300» без «руб»
+PRICE_NUM = re.compile(r"\b\d{1,3}(?:[ \u00a0\u202f]\d{3})+\b|\b\d{3,6}\b")
 APP_NUMBER = re.compile(r"(?:заявк\w*|номер заявки)\D{0,12}(\d{3,})")
 SPECIFIC_TIME = re.compile(
     r"\d{1,2}\s*[–-]\s*\d{1,2}|\d{1,2}[:.]\d{2}|\bс \d{1,2} до \d{1,2}\b|"
@@ -42,7 +44,7 @@ def norm(text: str) -> str:
 
 
 def amounts(text: str) -> list[int]:
-    return [int(m.replace(" ", "")) for m in AMOUNT.findall(text)]
+    return [int(re.sub(r"[ \u00a0\u202f]", "", m)) for m in AMOUNT.findall(text)]
 
 
 def stems(text: str) -> set[str]:
