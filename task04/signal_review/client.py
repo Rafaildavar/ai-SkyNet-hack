@@ -75,7 +75,7 @@ def turn_states(turns: list[dict], audio: dict | None) -> list[dict]:
                 voice.append("перебивает оператора")
         e = max(0, min(100, round(e)))
         loud = bool(f) and vc["level"] == 1
-        if obj == "anger" or (neg and not obj and (not f or loud or f.get("interrupt"))):
+        if obj == "anger" or vc.get("angry") or (neg and not obj and (not f or loud or f.get("interrupt"))):
             state = "раздражён"
         elif obj:
             state = "возражает"
@@ -229,6 +229,7 @@ def analyze(turns: list[dict], audio: dict | None = None) -> dict:
     if op.get("observed"):
         op["spikeTurns"] = [turns[i]["id"] for i in op["spikes"]]
         op["dropTurns"] = [turns[i]["id"] for i in op["drops"]]
+        op["angryTurns"] = [turns[i]["id"] for i in op.get("angry", [])]
     return {"engagement": idx, "states": states, "mood": voice_mod.dialog_mood(states), "operatorVoice": op, "needs": found, "goal": goal, "objections": objs,
             "persuasion": persuasion(found, objs, turns), "dynamics": dyn, "outcome": out,
             "risks": risks, "actions": actions, "byVoice": bool(audio and audio.get("features"))}

@@ -72,7 +72,7 @@ def deltas(features: list[dict]) -> list[dict]:
             if model() and all(meds[k] is not None for k in FEAT_KEYS) and f.get("centroid") is not None:
                 vec = [(12 * math.log2(f[fk] / meds[k]) if k == "f0" else f[fk] - meds[k]) if f.get(fk) is not None else 0.0
                        for k, fk in FEAT_KEYS.items()]
-            out[i] = {"speech": f.get("speech"), "p": {c: round(v, 2) for c, v in predict(vec).items()} if vec else None,
+            out[i] = {"speech": f.get("speech"), "emo": f.get("emo"), "p": {c: round(v, 2) for c, v in predict(vec).items()} if vec else None,
                 "dDb": round(f["energy"] - mean_db, 1) if f.get("energy") is not None and mean_db is not None else None,
                 "dSt": round(12 * math.log2(f["f0"] / med_f0), 1) if f.get("f0") and med_f0 else None,
                 "dRate": round(f["rate"] / med_rate - 1, 2) if f.get("rate") and med_rate and (f.get("speech") or 0) >= 1 else None,
@@ -85,6 +85,16 @@ def classify(d: dict, th: dict | None = None) -> dict:
     th = th or thresholds()
     db, st, rate, p = d.get("dDb"), d.get("dSt"), d.get("dRate"), d.get("p") or {}
     why = []
+    emo = d.get("emo") or {}
+    # Нейросеть GigaAM-Emo — главный сигнал злости и грусти (точность 0,93 / 0,81 на размеченных диалогах)
+    if emo.get("angry", 0) >= 0.5:
+        why.append(f"нейросеть: злость {emo['angry']:.0%}")
+        if db is not None:
+            why.append(f"громкость {db:+.0f} дБ к своей норме")
+        return {"label": "раздражение, злость", "level": 1, "angry": True, "why": why}
+    if emo.get("sad", 0) >= 0.5:
+        why.append(f"нейросеть: грусть {emo['sad']:.0%}")
+        return {"label": "пониженный голос: грусть, неуверенность", "level": -1, "why": why}
     if db is None:
         return {"label": "нет данных", "level": 0, "why": why}
     short = (d.get("speech") or 9) < 0.8  # «Алло», «да» — короткие, громкость у них скачет сама по себе
@@ -125,9 +135,10 @@ def operator_evenness(features: list[dict], dl: list[dict], th: dict | None = No
     spikes = [i for i in idx if dl[i]["dDb"] >= th["op_db_spike"]]
     drops = [i for i in idx if dl[i]["dDb"] <= -th["op_db_spike"]]
     pitch_spikes = [i for i in idx if (dl[i].get("dSt") or 0) >= th["st_up"] + 1]
-    even = not spikes and std <= th["op_db_std"]
-    return {"observed": True, "std": round(std, 1), "spikes": spikes, "drops": drops, "pitchSpikes": pitch_spikes, "even": even,
-            "label": "ровный и спокойный" if even else "есть скачки громкости" if spikes else "громкость неровная"}
+    angry = [i for i in idx if ((features[i].get("emo") or {}).get("angry") or 0) >= 0.5]
+    even = not spikes and std <= th["op_db_std"] and not angry
+    label = ("ровный и спокойный" if even else "в голосе раздражение" if angry else "есть скачки громкости" if spikes else "громкость неровная")
+    return {"observed": True, "std": round(std, 1), "spikes": spikes, "drops": drops, "pitchSpikes": pitch_spikes, "angry": angry, "even": even, "label": label}
 
 
 def dialog_mood(states: list[dict]) -> str:

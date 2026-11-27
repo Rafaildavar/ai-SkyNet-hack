@@ -17,6 +17,7 @@ import os
 import re
 import shutil
 import subprocess
+from functools import lru_cache
 
 import numpy as np
 
@@ -50,18 +51,89 @@ def voice_stats(x: np.ndarray, sp: np.ndarray, db: np.ndarray, f0: np.ndarray) -
 
 
 def available() -> dict:
-    """Что доступно для разбора аудио на этой машине."""
+    """Что доступно для разбора аудио. Порядок: GigaAM-v4 (SberDevices, MIT) → mlx-whisper → faster-whisper.
+    ASR_BACKEND=whisper принудительно выбирает whisper."""
     backend = None
-    try:
-        import mlx_whisper  # noqa: F401
-        backend = "mlx-whisper"
-    except Exception:
+    pref = os.environ.get("ASR_BACKEND", "").lower()
+    if pref != "whisper":
         try:
-            import faster_whisper  # noqa: F401
-            backend = "faster-whisper"
+            import gigaam  # noqa: F401
+            backend = "gigaam-" + os.environ.get("GIGAAM_MODEL", "v4_rnnt")
         except Exception:
             pass
+    if not backend:
+        try:
+            import mlx_whisper  # noqa: F401
+            backend = "mlx-whisper"
+        except Exception:
+            try:
+                import faster_whisper  # noqa: F401
+                backend = "faster-whisper"
+            except Exception:
+                pass
     return {"ffmpeg": bool(shutil.which("ffmpeg")), "asr": backend}
+
+
+@lru_cache
+def _gigaam():
+    import gigaam
+    import torch
+    dev = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
+    return gigaam.load_model(os.environ.get("GIGAAM_MODEL", "v4_rnnt"), device=dev, fp16_encoder=dev != "cpu",
+                             download_root=os.environ.get("GIGAAM_CACHE") or None)
+
+
+@lru_cache
+def _gigaam_emo():
+    import gigaam
+    import torch
+    dev = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
+    return gigaam.load_model("emo", device=dev, download_root=os.environ.get("GIGAAM_CACHE") or None)
+
+
+def emo_available() -> bool:
+    if os.environ.get("EMO_BACKEND", "").lower() == "off":
+        return False
+    try:
+        import gigaam  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+def emotion(seg: np.ndarray) -> dict | None:
+    """GigaAM-Emo (обучена на Dusha): вероятности angry / sad / neutral / positive для куска речи.
+    На 287 размеченных фразах диалогов: злость — точность 0,93, полнота 0,51."""
+    if len(seg) < SR * 0.6 or not emo_available():
+        return None
+    import tempfile
+    from scipy.io import wavfile
+    with tempfile.NamedTemporaryFile(suffix=".wav") as f:
+        wavfile.write(f.name, SR, (np.clip(seg[: SR * 15], -1, 1) * 32767).astype(np.int16))
+        p = _gigaam_emo().get_probs(f.name)
+    return {k: round(float(v), 3) for k, v in p.items()}
+
+
+def _gigaam_words(audio: np.ndarray) -> list[tuple[float, float, str]]:
+    """GigaAM-v4: длинная запись режется встроенным VAD, у каждого слова — таймкоды."""
+    import tempfile
+    from scipy.io import wavfile
+    m = _gigaam()
+    with tempfile.NamedTemporaryFile(suffix=".wav") as f:
+        wavfile.write(f.name, SR, (np.clip(audio, -1, 1) * 32767).astype(np.int16))
+        if len(audio) / SR <= 20:
+            r = m.transcribe(f.name, word_timestamps=True)
+            segs = [r["e2e"]]
+        else:
+            segs = m.transcribe_longform(f.name, word_timestamps=True)["e2e"].segments
+    out = []
+    for sg in segs:
+        ws = getattr(sg, "words", None) or []
+        if ws:
+            out += [(float(w.start), float(w.end), " " + w.text.strip()) for w in ws]
+        elif getattr(sg, "text", "").strip():
+            out.append((float(getattr(sg, "start", 0.0)), float(getattr(sg, "end", len(audio) / SR)), " " + sg.text.strip()))
+    return out
 
 
 def decode(path: str) -> np.ndarray:
@@ -143,6 +215,8 @@ def _split_words(words: list[tuple[float, float, str]], gap: float = 1.0) -> lis
 def _asr(audio: np.ndarray) -> list[dict]:
     back = available()["asr"]
     res = []
+    if back and back.startswith("gigaam"):
+        return _split_words(_gigaam_words(audio))
     if back == "mlx-whisper":
         import mlx_whisper
         r = mlx_whisper.transcribe(audio, path_or_hf_repo=os.environ.get("ASR_MODEL", "mlx-community/whisper-large-v3-turbo"),
@@ -162,10 +236,13 @@ def _asr(audio: np.ndarray) -> list[dict]:
     raise RuntimeError("Нет модели распознавания речи: установите mlx-whisper (Mac) или faster-whisper")
 
 
+BACKCHANNEL_EN = re.compile(r"(?i)\b(mm-?hmm|uh-?huh|hmm)\b\.?")
+
+
 def _clean(segs: list[dict], offset: float = 0.0) -> list[dict]:
     out = []
     for s in segs:
-        t = s["text"].strip()
+        t = BACKCHANNEL_EN.sub("Угу.", s["text"]).strip()
         if t and not HALLUCINATIONS.search(t):
             out.append({"start": round(s["start"] + offset, 2), "end": round(s["end"] + offset, 2), "text": t})
     return out
@@ -274,7 +351,8 @@ def features(x: np.ndarray, turns: list[dict], masks: list[np.ndarray], dbs: lis
                     latency = 0.0
         n = int(SR * FRAME)
         vs = voice_stats(np.ascontiguousarray(x[a * n:b * n, ch]), sp, dbs[ch][a:b], f0s[ch][a:b]) or {}
-        out.append({"role": t["role"], "start": t["start"], "end": t["end"], "centroid": vs.get("centroid"), "tilt": vs.get("tilt"),
+        emo = emotion(np.ascontiguousarray(x[a * n:b * n, ch])) if sp.any() else None
+        out.append({"role": t["role"], "start": t["start"], "end": t["end"], "emo": emo, "centroid": vs.get("centroid"), "tilt": vs.get("tilt"),
                     "eStd": vs.get("eStd"), "f0RangeSt": vs.get("f0Range"),
                     "energy": round(float(dbs[ch][a:b][sp].mean()), 1) if sp.any() else None,
                     "f0": round(float(np.median(f0)), 1) if len(f0) > 5 else None,
@@ -432,6 +510,8 @@ def _asr_words(audio: np.ndarray) -> list[dict]:
     """Слова с таймкодами (для моно: каждое слово относим к голосу по времени)."""
     back = available()["asr"]
     out = []
+    if back and back.startswith("gigaam"):
+        return [{"start": a, "end": b, "text": t} for a, b, t in _gigaam_words(audio)]
     if back == "mlx-whisper":
         import mlx_whisper
         r = mlx_whisper.transcribe(audio, path_or_hf_repo=os.environ.get("ASR_MODEL", "mlx-community/whisper-large-v3-turbo"),

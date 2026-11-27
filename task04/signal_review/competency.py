@@ -292,6 +292,8 @@ def run(turns: list[dict], steps: list[dict], client: dict, rule_findings: list[
             if ov["even"]:
                 pos.append(ind(f"Голос ровный и спокойный: разброс громкости {ov['std']} дБ, без скачков"))
             else:
+                if ov.get("angryTurns"):
+                    neg.append(ind("В голосе оператора раздражение (нейросеть GigaAM-Emo)", ov["angryTurns"]))
                 if ov.get("spikeTurns"):
                     neg.append(ind(f"Скачки громкости: громче своего среднего на {vth['op_db_spike']:.0f}+ дБ", ov["spikeTurns"]))
                 if ov["std"] > vth["op_db_std"]:
