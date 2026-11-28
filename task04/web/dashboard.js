@@ -111,7 +111,7 @@
   function agg(cs) {
     const n = cs.length || 1, sales = cs.filter(c => c.fullPriceBeforeAgree !== null), angry = cs.filter(c => c.angry);
     const objs = cs.flatMap(c => c.objections);
-    const comp = {}; for (const k of Object.keys(KN)) { const v = cs.map(c => c.comp[k]).filter(x => x !== undefined); comp[k] = v.length ? avg(v) : null; }
+    const comp = {}; for (const k of Object.keys(KN)) { const v = cs.map(c => c.comp[k]).filter(Number.isFinite); comp[k] = v.length ? avg(v) : null; }
     const steps = {}; for (const s of Object.keys(SN)) { const v = cs.map(c => c.steps[s]).filter(x => x !== null && x !== undefined); steps[s] = v.length ? avg(v) : null; }
     return {n: cs.length, success: cs.filter(c => c.success).length / n, comp: checklistScore(cs), compK: comp, steps,
       closingFull: cs.filter(c => c.closing === "full").length / n, closingPartial: cs.filter(c => c.closing === "partial").length / n,
@@ -119,7 +119,7 @@
       profit: cs.filter(c => c.profit).length / n, angry: angry.length / n, angryN: angry.length, angryKept: angry.length ? angry.filter(c => c.angryReaction === "kept").length / angry.length : null,
       monologue: cs.filter(c => c.monologue).length / n, clientShare: avg(cs.map(c => c.clientShare)), quiet: cs.filter(c => c.quietAgree).length / n,
       lost: cs.reduce((s, c) => s + c.lostRub, 0), objN: objs.length, objOk: objs.length ? objs.filter(o => o.handled >= 3).length / objs.length : null,
-      reviewed: cs.filter(c => c.reviewed).length / n, ropAgree: avg(cs.filter(c => c.reviewed).map(c => c.ropAgree ? 1 : 0))};
+      reviewed: cs.filter(c => c.reviewed).length / n, ropAgree: cs.some(c => c.reviewed) ? avg(cs.filter(c => c.reviewed).map(c => c.ropAgree ? 1 : 0)) : null};
   }
 
   // ---------- SVG-графики ----------
@@ -127,42 +127,77 @@
     const r = 34, L = 2 * Math.PI * r, val = Math.max(0, Math.min(1, v ?? 0));
     return `<figure class="ring"><svg viewBox="0 0 84 84" width="84" height="84" role="img" aria-label="${label}: ${v === null ? "нет данных" : pct(val) + "%"}"><circle cx="42" cy="42" r="${r}" fill="none" stroke="var(--soft)" stroke-width="9"/>${val > 0.005 ? `<circle cx="42" cy="42" r="${r}" fill="none" stroke="${color}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(L * val).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 42 42)"/>` : ""}<text x="42" y="47" text-anchor="middle" font-size="17" font-weight="800" fill="var(--ink)">${v === null ? "—" : pct(val) + "%"}</text></svg><figcaption>${label}${sub ? `<small>${sub}</small>` : ""}</figcaption></figure>`;
   }
-  function donut(parts, center, sub) {
-    const tot = parts.reduce((s, p) => s + p.v, 0) || 1, r = 52, L = 2 * Math.PI * r; let off = 0;
-    const arcs = parts.map(p => { const len = p.v / tot * L, a = `<circle cx="70" cy="70" r="${r}" fill="none" stroke="${p.color}" stroke-width="22" stroke-dasharray="${len.toFixed(1)} ${(L - len).toFixed(1)}" stroke-dashoffset="${(-off).toFixed(1)}" transform="rotate(-90 70 70)"><title>${p.label}: ${p.v} (${pct(p.v / tot)}%)</title></circle>`; off += len; return a; }).join("");
-    return `<div class="donut"><svg viewBox="0 0 140 140" width="140" height="140">${arcs}<text x="70" y="70" text-anchor="middle" font-size="22" font-weight="800" fill="var(--ink)">${center}</text><text x="70" y="88" text-anchor="middle" font-size="11" fill="var(--mute)">${sub || ""}</text></svg><ul class="legend">${parts.map(p => `<li><i style="background:${p.color}"></i>${p.label} <b>${pct(p.v / tot)}%</b></li>`).join("")}</ul></div>`;
+  function donut(parts) {
+    const total = parts.reduce((sum, p) => sum + p.v, 0);
+    if (!total) return "";
+    const totalLabel = count(total, "возражение", "возражения", "возражений");
+    let offset = 0;
+    const arcs = parts.map(p => {
+      const share = p.v / total * 100;
+      const arc = `<circle cx="60" cy="60" r="46" pathLength="100" fill="none" stroke="${p.color}"
+        stroke-width="13" stroke-dasharray="${share} ${100 - share}" stroke-dashoffset="${-offset}"
+        transform="rotate(-90 60 60)"/>`;
+      offset += share;
+      return arc;
+    }).join("");
+    return `<div class="donut"><svg viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="${totalLabel}">
+      ${arcs}<text x="60" y="63" text-anchor="middle" class="donut-total">${total}</text>
+      <text x="60" y="80" text-anchor="middle" class="donut-unit">${totalLabel.split(" ")[1]}</text></svg>
+      <ul class="legend">${parts.map(p => `<li><i style="background:${p.color}"></i><span>${p.label}</span><small>${p.v}</small><b>${pct(p.v / total)}%</b></li>`).join("")}</ul></div>`;
   }
   function hbars(rows, opt = {}) {
-    const max = opt.max ?? Math.max(...rows.map(r => r.v), 1e-9);
-    return `<div class="hb">${rows.map(r => `<div class="hbr"><span title="${r.label}">${r.label}</span><div><i style="width:${Math.max(1, r.v / max * 100).toFixed(1)}%;background:${r.color || C.green}"></i></div><b>${opt.fmt ? opt.fmt(r.v, r) : r.v}</b></div>`).join("")}</div>`;
+    const max = opt.max ?? Math.max(1, ...rows.map(r => r.v));
+    return `<div class="hb">${rows.map(r => {
+      const value = opt.fmt ? opt.fmt(r.v, r) : r.v;
+      const width = Math.max(0, Math.min(100, r.v / max * 100));
+      return `<div class="hbr"><span>${r.label}</span><div aria-hidden="true"><i style="width:${width}%;background:${r.color || C.green}"></i></div><b>${value}</b></div>`;
+    }).join("")}</div>`;
   }
   function stacked(rows, colors, legend) {
-    return `<ul class="legend inline">${legend.map((l, i) => `<li><i style="background:${colors[i]}"></i>${l}</li>`).join("")}</ul><div class="hb">${rows.map(r => { const t = r.parts.reduce((s, v) => s + v, 0) || 1;
+    return `<ul class="legend inline">${legend.map((l, i) => `<li><i style="background:${colors[i]}"></i>${l}</li>`).join("")}</ul><div class="hb">${rows.map(r => { const t = r.parts.reduce((s, v) => s + v, 0);
+      if (!t) return `<div class="hbr"><span>${r.label}</span><div></div><b>Нет данных</b></div>`;
       return `<div class="hbr"><span title="${r.label}">${r.label}</span><div class="stk">${r.parts.map((v, i) => `<i style="width:${(v / t * 100).toFixed(1)}%;background:${colors[i]}" title="${legend[i]}: ${pct(v / t)}%"></i>`).join("")}</div><b>${pct(r.parts[0] / t)}%</b></div>`; }).join("")}</div>`;
   }
-  function lines(series, xl, opt = {}) {
-    const values = series.flatMap(s => s.pts);
-    const lo = Math.min(opt.min ?? Infinity, Math.floor(Math.min(...values) / 10) * 10);
-    const hi = Math.max(opt.max ?? -Infinity, Math.ceil(Math.max(...values) / 10) * 10);
-    const x = i => (i + .5) * 100 / xl.length;
-    const y = v => 94 - (v - lo) * 88 / (hi - lo || 1);
-    const format = opt.fmt ?? f1;
-    const ticks = [hi, (hi + lo) / 2, lo];
-    return `<div class="trend" style="--ticks:${xl.length}">
-      <svg class="trend-scale" aria-hidden="true">${ticks.map(v => `<text x="100%" y="${y(v)}%" dy=".35em" text-anchor="end">${format(v)}</text>`).join("")}</svg>
-      <svg class="chart trend-plot" role="img" aria-label="${series.map(s => s.name).join(", ")}">
-        ${ticks.map(v => `<line x1="0" x2="100%" y1="${y(v)}%" y2="${y(v)}%" stroke="var(--line)"/>`).join("")}
-        ${series.map(s => `<g fill="${s.color}">${s.pts.slice(1).map((v, i) => `<line x1="${x(i)}%" y1="${y(s.pts[i])}%" x2="${x(i + 1)}%" y2="${y(v)}%" stroke="${s.color}" stroke-width="2.5"/>`).join("")}
-        ${s.pts.map((v, i) => `<circle cx="${x(i)}%" cy="${y(v)}%" r="3.5"><title>${s.name} · ${xl[i] || i + 1}: ${format(v)}</title></circle>`).join("")}</g>`).join("")}
-      </svg>
-      <div class="trend-labels">${xl.map(l => `<span>${l}</span>`).join("")}</div>
-    </div><ul class="legend inline">${series.map(s => `<li><i style="background:${s.color}"></i>${s.name}</li>`).join("")}</ul>`;
+  function lines(series, labels, {id, axis, selected, captions}) {
+    const x = i => (i + 0.5) * 100 / labels.length;
+    const y = v => 94 - v * 0.88;
+    const ticks = [100, 75, 50, 25, 0];
+    const patterns = ["", "8 4", "2 4"];
+    const plots = series.map((s, k) => {
+      const marks = s.pts.map((v, i) => {
+        if (!Number.isFinite(v)) return "";
+        const segment = i && Number.isFinite(s.pts[i - 1])
+          ? `<line x1="${x(i - 1)}%" y1="${y(s.pts[i - 1])}%" x2="${x(i)}%" y2="${y(v)}%" stroke-width="2.5" stroke-dasharray="${patterns[k]}"/>` : "";
+        return segment + `<circle cx="${x(i)}%" cy="${y(v)}%" r="3.5" fill="var(--card)" stroke-width="2"/>`;
+      }).join("");
+      return `<g stroke="${s.color}">${marks}</g>`;
+    }).join("");
+    const panels = labels.map((_, i) => `<div class="trend-reading" ${i === selected ? "" : "hidden"}>
+      <p>${captions[i]}</p><dl>${series.map((s, k) => `<div><dt><i class="series-${k}" style="color:${s.color}"></i>${s.name}</dt>
+        <dd>${Number.isFinite(s.pts[i]) ? Math.round(s.pts[i]) + `<small>${s.unit}</small>` : "—"}</dd></div>`).join("")}</dl></div>`).join("");
+    return `<div class="trend-explorer" style="--ticks:${labels.length}">
+      <div aria-live="polite" aria-atomic="true">${panels}</div>
+      <div class="trend"><svg class="trend-scale" aria-hidden="true">${ticks.map(v => `<text x="100%" y="${y(v)}%" dy=".35em" text-anchor="end">${v}</text>`).join("")}</svg>
+        <svg class="trend-plot" role="img" aria-label="${axis}. Шкала от 0 до 100.">
+          ${ticks.map(v => `<line x1="0" x2="100%" y1="${y(v)}%" y2="${y(v)}%" stroke="var(--line)"/>`).join("")}${plots}</svg>
+        <div class="trend-labels" role="radiogroup" aria-label="${axis}">${labels.map((label, i) =>
+          `<label><input type="radio" name="${id}" value="${i}" ${i === selected ? "checked" : ""}><span>${label}</span></label>`).join("")}</div>
+      </div></div>`;
   }
-  function heat(rows, cols, val, fmt) {
-    const col = v => v === null ? "var(--soft)" : v >= 6 ? "#5c9c12" : v >= 5 ? "#9fd45a" : v >= 4 ? "#f7d774" : v >= 3 ? "#f5a35c" : "#eb5656";
-    return `<div class="scroll"><table class="heat"><thead><tr><th></th>${cols.map(c => `<th title="${KN[c] || c}">${c}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr><th>${r}</th>${cols.map(c => { const v = val(r, c); return `<td style="background:${col(v)}" title="${r} · ${KN[c] || c}: ${v === null ? "—" : f1(v)}">${v === null ? "" : fmt(v)}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>`;
+  function heat(profiles, esc) {
+    const cols = Object.keys(KN);
+    const band = v => v >= 6 ? "high" : v >= 5 ? "good" : v >= 4 ? "mid" : "low";
+    return `<div class="scroll heat-scroll" tabindex="0" role="region" aria-label="Таблица компетенций с горизонтальной прокруткой">
+      <table class="heat" aria-label="Средний балл по компетенциям от 1 до 7"><thead><tr><th scope="col">Менеджер</th>
+        ${cols.map(k => `<th scope="col"><abbr title="${KN[k]}">${k}</abbr></th>`).join("")}</tr></thead>
+        <tbody>${profiles.map(({m, a}) => `<tr><th scope="row">${esc(m)}</th>${cols.map(k => {
+          const v = a.compK[k];
+          return v === null ? '<td aria-label="Нет оценки">—</td>' : `<td class="${band(v)}" title="${KN[k]} · ${f1(v)} из 7">${f1(v)}</td>`;
+        }).join("")}</tr>`).join("")}</tbody></table></div>
+      <details class="heat-key"><summary>Обозначения компетенций</summary><dl>${cols.map(k => `<div><dt>${k}</dt><dd>${KN[k]}</dd></div>`).join("")}</dl></details>`;
   }
   function scatter(pts, xr, yr, xl, yl, quad) {
+    if (!pts.length) return '<p class="note">Нет менеджеров с оценкой.</p>';
     const mx = avg(pts.map(p => p.x)), my = avg(pts.map(p => p.y));
     const left = 132, right = 588, top = 31;
     const sides = [pts.filter(p => p.x < mx), pts.filter(p => p.x >= mx)];
@@ -206,9 +241,6 @@
       </table>
       <p class="note">Среднее по менеджерам в выборке — ${f1(mx)} из 7 и ${pct(my)}% успешных звонков.</p>
     </div>`;
-  }
-  function funnel(rows) {
-    return `<div class="funnel">${rows.map((r, i) => `<div style="width:${Math.max(28, r.v * 100)}%;background:color-mix(in srgb, ${r.v >= .75 ? C.green : r.v >= .55 ? C.amber : C.red} ${85 - i * 3}%, transparent)" title="${r.label}: ${pct(r.v)}%"><span>${r.label}</span><b>${pct(r.v)}%</b></div>`).join("")}</div>`;
   }
   function gauge(v, label, good = .8) {
     const a = Math.PI * (1 - Math.max(0, Math.min(1, v ?? 0))), cx = 70, cy = 70, r = 54, ex = cx + r * Math.cos(a), ey = cy - r * Math.sin(a);
@@ -336,53 +368,77 @@
   }
 
   function analytics(team, cs, st, managers, A, openGroups, esc) {
-    const weeks = team.weeks;
+    const weeks = team.weeks.map(esc);
     const wk = i => team.calls.filter(c => c.week === i + 1 && (!st.dept || c.dept === st.dept));
     const W = weeks.map((_, i) => agg(wk(i)));
-    const mA = managers.map(m => ({m, a: agg(cs.filter(c => c.manager === m))}));
+    const mA = managers.map(m => ({m, a: agg(cs.filter(c => c.manager === m))})).filter(x => x.a.n);
     const fail = cs.filter(c => !c.success), failObj = fail.flatMap(c => c.objections.map(o => o.type));
     const fo = Object.entries(failObj.reduce((s, t) => (s[t] = (s[t] || 0) + 1, s), {})).sort((a, b) => b[1] - a[1]);
-    const palette = [C.red, C.amber, C.blue, C.violet, C.teal, C.navy, C.grey, C.green];
+    const objectionColors = {price: C.blue, anger: C.teal, competitor: C.violet, think: C.amber,
+      rent: C.green, quality: C.red, cancel: "var(--control-line)", doubt: C.grey};
     const objTypes = Object.keys(OBJ).map(t => { const os = cs.flatMap(c => c.objections).filter(o => o.type === t); return {t, n: os.length, ok: os.length ? os.filter(o => o.handled >= 3).length / os.length : 0}; }).filter(x => x.n).sort((a, b) => b.n - a.n);
-    const curveS = [0, 1, 2, 3, 4].map(j => avg(cs.filter(c => c.success).map(c => c.engagementCurve[j]))), curveF = [0, 1, 2, 3, 4].map(j => avg(fail.map(c => c.engagementCurve[j])));
+    const successful = cs.filter(c => c.success);
+    const curve = sample => [0, 1, 2, 3, 4].map(i => sample.length ? avg(sample.map(c => c.engagementCurve[i])) : null);
+    const curveLabels = ["Начало", "25%", "Середина", "75%", "Конец"];
+    const weeklySeries = [
+      {name: "Успешные звонки", unit: "%", color: "var(--brand2)", pts: W.map(w => w.n ? w.success * 100 : null)},
+      {name: "Полное резюме", unit: "%", color: "var(--chart-blue)", pts: W.map(w => w.n ? w.closingFull * 100 : null)},
+      {name: "Вовлечённость", unit: " / 100", color: "var(--chart-teal)", pts: W.map(w => w.n ? w.engagement : null)}
+    ];
     const topics = [...new Set(cs.map(c => c.topic))].map(t => { const x = cs.filter(c => c.topic === t); return {t, n: x.length, s: x.filter(c => c.success).length / x.length}; }).sort((a, b) => a.s - b.s);
     const hist = [1, 2, 3, 4, 5, 6, 7].map(v => cs.reduce((s, c) => s + Object.values(c.comp).filter(x => x === v).length, 0));
+    const scoreCount = hist.reduce((a, b) => a + b, 0);
     const worstStep = Object.entries(A.steps).filter(([, v]) => v !== null).sort((a, b) => a[1] - b[1])[0];
-    const heatRows = managers;
-    const heatVal = (m, k) => { const v = cs.filter(c => c.manager === m).map(c => c.comp[k]).filter(x => x !== undefined); return v.length ? avg(v) : null; };
-    const lowCell = heatRows.flatMap(m => Object.keys(KN).slice(0, 10).map(k => ({m, k, v: heatVal(m, k)}))).filter(x => x.v !== null).sort((a, b) => a.v - b.v)[0];
+    const lowCell = mA.flatMap(({m, a}) => Object.entries(a.compK).map(([k, v]) => ({m, k, v})))
+      .filter(x => x.v !== null).sort((a, b) => a.v - b.v)[0];
     const best = mA.filter(x => x.a.comp !== null).sort((a, b) => b.a.comp - a.a.comp), lostTop = [...mA].sort((a, b) => b.a.lost - a.a.lost);
     const card = (n, title, insight, body, wide) => `<article class="ig${wide ? " wide" : ""}" data-chart="${n}"><h3>${title}</h3><p class="insight">${insight}</p>${body}</article>`;
-    const deptAg = team.depts.filter(d => !st.dept || d.id === st.dept).map(d => ({d, a: agg(cs.filter(c => c.dept === d.id))}));
+    const deptAg = team.depts.filter(d => !st.dept || d.id === st.dept).map(d => ({d, a: agg(cs.filter(c => c.dept === d.id))})).filter(x => x.a.n)
+      .sort((a, b) => b.a.success - a.a.success);
     const groups = [
       ["Где команда теряет клиентов и выручку?", [
-          card(1, "Успешные звонки по отделам", `Лучше всего — ${esc([...deptAg].sort((a, b) => b.a.success - a.a.success)[0].d.name)}, ${pct([...deptAg].sort((a, b) => b.a.success - a.a.success)[0].a.success)}%.`, `<div class="rings">${deptAg.map(x => ring(x.a.success, esc(x.d.name), C.green, x.a.n + " звонков")).join("")}</div>`),
-          card(2, "Динамика по неделям", `Успешные звонки: ${pct(W[0].success)}% → ${pct(W.at(-1).success)}%, средний балл ${f1(W[0].comp)} → ${f1(W.at(-1).comp)}.`, lines([{name: "Успешные, %", color: C.green, pts: W.map(w => w.success * 100)}, {name: "Полное резюме, %", color: C.blue, pts: W.map(w => w.closingFull * 100)}, {name: "Вовлечённость", color: C.teal, pts: W.map(w => w.engagement)}], weeks, {min: 0, max: 100, fmt: v => Math.round(v)})),
-          card(9, "Почему звонки не удались", fo.length ? `Главная причина неудач — «${OBJ[fo[0][0]]}».` : "Неудачных звонков нет.", donut(fo.slice(0, 6).map(([t, v], i) => ({label: OBJ[t], v, color: palette[i]})), fail.length, "неудачных")),
-          card(14, "Упущенная выручка", `Всего ${rubShort(A.lost)} за период; больше всего — ${esc(lostTop[0].m)} (${rub(lostTop[0].a.lost)}).`, hbars(lostTop.slice(0, 8).map(x => ({label: esc(x.m), v: x.a.lost, color: C.red})), {fmt: v => rubShort(v)})),
+          card(2, "Динамика по неделям", st.week === "all" ? "Выберите неделю на графике." : "Для сравнения показаны все недели. Выберите неделю на графике.", lines(weeklySeries, weeks, {
+            id: "trend-week", axis: "Неделя для сравнения показателей", selected: st.week === "all" ? weeks.length - 1 : Number(st.week) - 1,
+            captions: W.map((w, i) => `${weeks[i]} · ${callCount(w.n)}${w.comp === null ? "" : " · средний балл " + f1(w.comp) + " из 7"}`)
+          })),
+          card(1, "Успешные звонки по отделам", "Доля успешных и число звонков в выборке", hbars(deptAg.map(({d, a}) => ({
+            label: esc(d.name), v: a.success, n: a.n, color: "var(--brand2)"
+          })), {max: 1, fmt: (v, r) => `<small>${Math.round(v * r.n)} из ${r.n}</small> ${pct(v)}%`})),
+          card(9, "Возражения в неудачных звонках", fo.length ? `Доля от всех возражений. Неудачных звонков за период — ${fail.length}.`
+            : fail.length ? "В неудачных звонках возражений не зафиксировано." : "Неудачных звонков нет.",
+            donut(fo.map(([t, v]) => ({label: OBJ[t] || esc(t), v, color: objectionColors[t] || C.grey})))),
+          card(14, "Упущенная выручка", `Всего ${rubShort(A.lost)} за период. Больше всего — ${esc(lostTop[0].m)} (${rub(lostTop[0].a.lost)}).`, hbars(lostTop.slice(0, 8).map(x => ({label: esc(x.m), v: x.a.lost, color: C.red})), {fmt: v => rubShort(v)})),
           card(18, "Темы обращений: где проседаем", `Хуже всего — «${esc(topics[0].t)}», ${pct(topics[0].s)}% успешных.`, hbars(topics.map(x => ({label: esc(x.t), v: x.s, color: x.s >= .7 ? C.green : x.s >= .55 ? C.amber : C.red, n: x.n})), {max: 1, fmt: (v, r) => `${pct(v)}% · ${r.n}`}))
       ]],
       ["Какие шаги скрипта пропускают?", [
-          card(3, "Воронка скрипта S1 → S9", `Сильнее всего проседает «${SN[worstStep[0]]}» — ${pct(worstStep[1])}%.`, funnel(Object.entries(A.steps).filter(([, v]) => v !== null).map(([s, v]) => ({label: `${s} ${SN[s]}`, v})))),
+          card(3, "Выполнение шагов скрипта", worstStep ? `Ниже всего — «${SN[worstStep[0]]}» (${pct(worstStep[1])}%). Частичное выполнение даёт половину балла.` : "В выборке нет применимых шагов.",
+            hbars(Object.entries(A.steps).filter(([, v]) => v !== null).map(([s, v]) => ({
+              label: `${s} · ${SN[s]}`, v, color: v === worstStep[1] ? C.amber : "var(--brand2)"
+            })), {max: 1, fmt: v => pct(v) + "%"})),
           card(5, "Как менеджеры завершают диалог", `Полное резюме только в ${pct(A.closingFull)}% звонков; без итога — ${pct(1 - A.closingFull - A.closingPartial)}%.`, stacked(mA.sort((a, b) => b.a.closingFull - a.a.closingFull).map(x => ({label: esc(x.m), parts: [x.a.closingFull, x.a.closingPartial, 1 - x.a.closingFull - x.a.closingPartial]})), [C.green, C.amber, C.red], ["полное резюме", "частичное", "без итога"])),
           card(13, "Полная цена до согласия", A.c4 === null ? "В выбранной сводке нет звонков, к которым применим этот критерий." : "Ниже 80% — риск, что клиенты уйдут, увидев счёт после акции.", `<div class="rings">${deptAg.filter(x => x.a.c4 !== null).map(x => gauge(x.a.c4, esc(x.d.name))).join("")}</div>`)
       ]],
       ["Как менеджеры ведут сложные разговоры?", [
           card(8, "Возражения: как часто и как отрабатываем", objTypes.length ? `Чаще всего — «${OBJ[objTypes[0].t]}», по СВАТ отработано ${pct(objTypes[0].ok)}%.` : "Возражений нет.", hbars(objTypes.map(x => ({label: OBJ[x.t], v: x.n, color: x.ok >= .6 ? C.green : x.ok >= .4 ? C.amber : C.red, ok: x.ok})), {fmt: (v, r) => `${v} · ${pct(r.ok)}%`})),
-          card(10, "Нервные клиенты и реакция менеджера", `Нервных клиентов ${pct(A.angry)}%; менеджер сохранил манеру в ${pct(A.angryKept ?? 0)}% случаев.`, stacked(deptAg.map(x => { const a = cs.filter(c => c.dept === x.d.id && c.angry); return {label: esc(x.d.name), parts: ["kept", "dry", "raised"].map(r => a.filter(c => c.angryReaction === r).length)}; }), [C.green, C.amber, C.red], ["сохранил манеру", "сухо, формально", "повысил тон"])),
-          card(11, "Вовлечённость клиента по ходу звонка", `В неудачных звонках клиент «выключается» к середине: ${Math.round(curveF[0])} → ${Math.round(curveF[4])}.`, lines([{name: "успешные", color: C.green, pts: curveS}, {name: "неудачные", color: C.red, pts: curveF}], ["начало", "", "середина", "", "конец"], {min: 30, max: 90, fmt: v => Math.round(v)})),
+          card(10, "Нервные клиенты и реакция менеджера", A.angryN ? `Менеджер сохранил манеру общения в ${pct(A.angryKept)}% случаев.` : "В выборке нет звонков с нервными клиентами.", stacked(deptAg.map(x => { const a = cs.filter(c => c.dept === x.d.id && c.angry); return {label: esc(x.d.name), parts: ["kept", "dry", "raised"].map(r => a.filter(c => c.angryReaction === r).length)}; }), [C.green, C.amber, C.red], ["сохранил манеру", "сухо, формально", "повысил тон"])),
+          card(11, "Вовлечённость клиента по ходу звонка", "Средний балл на пяти этапах разговора", lines([
+            {name: "Успешные", unit: " / 100", color: "var(--brand2)", pts: curve(successful)},
+            {name: "Неудачные", unit: " / 100", color: "var(--status-miss)", pts: curve(fail)}
+          ], curveLabels, {id: "trend-stage", axis: "Этап разговора", selected: 2,
+            captions: curveLabels.map(label => `${label} · ${successful.length} успешных / ${fail.length} неудачных`)
+          })),
           card(12, "Монологи и доля речи клиента", `Монологи дольше 30 с — в ${pct(A.monologue)}% звонков; клиент говорит ${Math.round(A.clientShare)}% времени.`, hbars(mA.sort((a, b) => b.a.monologue - a.a.monologue).map(x => ({label: esc(x.m), v: x.a.monologue, color: x.a.monologue > .35 ? C.red : x.a.monologue > .2 ? C.amber : C.green, cs: x.a.clientShare})), {max: 1, fmt: (v, r) => `${pct(v)}% · ${Math.round(r.cs)}%`})),
-          card(19, "Тихие согласия: риск неявки", `Клиент согласился без энтузиазма в ${pct(A.quiet)}% звонков — таким нужно подтверждение визита накануне.`, hbars(mA.sort((a, b) => b.a.quiet - a.a.quiet).slice(0, 8).map(x => ({label: esc(x.m), v: x.a.quiet, color: C.amber})), {max: .5, fmt: v => pct(v) + "%"}))
+          card(19, "Тихие согласия: риск неявки", `Клиент согласился без энтузиазма в ${pct(A.quiet)}% звонков — таким нужно подтверждение визита накануне.`, hbars(mA.sort((a, b) => b.a.quiet - a.a.quiet).slice(0, 8).map(x => ({label: esc(x.m), v: x.a.quiet, color: C.amber})), {max: 1, fmt: v => pct(v) + "%"}))
       ]],
       ["Кому нужна помощь с навыками?", [
-          card(4, "Тепловая карта: менеджер × компетенция", `Самая слабая клетка: ${esc(lowCell.m)}, ${KN[lowCell.k]} — ${f1(lowCell.v)}.`, heat(heatRows, Object.keys(KN).slice(0, 10), heatVal, f1), true),
+          card(4, "Компетенции менеджеров", lowCell ? `Самый низкий балл у ${esc(lowCell.m)} по навыку «${KN[lowCell.k]}» — ${f1(lowCell.v)} из 7.` : "В выборке нет оценок.", heat([...mA].sort((x, y) => x.m.localeCompare(y.m, "ru")), esc), true),
           card(6, "Рейтинг менеджеров по чек-листу", best.length ? `Лидер — ${esc(best[0].m)} (${f1(best[0].a.comp)}), наименьший балл у ${esc(best.at(-1).m)} (${f1(best.at(-1).a.comp)}).` : "В выборке нет оценок.", hbars(best.map(x => ({label: esc(x.m), v: x.a.comp, color: C[scoreZone(x.a.comp)]})), {max: 7, fmt: f1}) + '<a class="example-link" href="#managers">Сравнить сотрудников по скрипту</a>'),
-          card(7, "Навык × результат", "Если оба показателя выше среднего, стоит перенять опыт менеджера. Если оба ниже — начать с наставничества.", scatter(mA.map(x => ({x: x.a.comp, y: x.a.success, label: esc(x.m), color: {sales: C.green, support: C.blue, retention: C.violet}[team.managers.find(m => m.name === x.m).dept]})), [3.5, 6.5], [0.3, 1], "средний балл компетенций", "успешные звонки", ["хвалить", "наставничество"]), true),
-          card(17, "Распределение баллов 1–7", `Баллов 3 и ниже — ${pct((hist[0] + hist[1] + hist[2]) / hist.reduce((a, b) => a + b, 0))}% всех оценок.`, hbars(hist.map((v, i) => ({label: `${i + 1} ${["не продемонстрировано", "только отрицательные", "отрицательных больше", "есть отрицательные", "в основном положительные", "почти идеально", "в полной мере"][i]}`, v, color: i < 3 ? C.red : i < 4 ? C.amber : C.green}))))
+          card(7, "Навык × результат", "Если оба показателя выше среднего, стоит перенять опыт менеджера. Если оба ниже — начать с наставничества.", scatter(best.map(x => ({x: x.a.comp, y: x.a.success, label: esc(x.m), color: {sales: C.green, support: C.blue, retention: C.violet}[team.managers.find(m => m.name === x.m).dept]})), [3.5, 6.5], [0.3, 1], "средний балл компетенций", "успешные звонки", ["хвалить", "наставничество"]), true),
+          card(17, "Распределение баллов 1–7", scoreCount ? `Баллов 3 и ниже — ${pct((hist[0] + hist[1] + hist[2]) / scoreCount)}% всех оценок.` : "В выборке нет оценок.", hbars(hist.map((v, i) => ({label: `${i + 1} ${["не продемонстрировано", "только отрицательные", "отрицательных больше", "есть отрицательные", "в основном положительные", "почти идеально", "в полной мере"][i]}`, v, color: i < 3 ? C.red : i < 4 ? C.amber : C.green}))))
       ]],
       ["Помогают ли разборы исправлять ошибки?", [
-          card(15, "Повтор ошибки через 2 недели после разбора", "Высокий повтор — обратная связь не доходит: нужна встреча один на один, а не только письмо.", hbars(managers.map(m => ({label: esc(m), v: team.repeatAfterReview[m]})).sort((a, b) => b.v - a.v).map(r => ({...r, color: r.v > .4 ? C.red : r.v > .25 ? C.amber : C.green})), {max: 1, fmt: v => pct(v) + "%"})),
-          card(16, "Охват разборами и доверие к агенту", `Разобрано ${pct(A.reviewed)}% звонков; РОП согласен с выводами агента в ${pct(A.ropAgree)}% случаев.`, `<div class="rings">${gauge(A.reviewed, "звонков разобрано", .6)}${gauge(A.ropAgree, "согласие РОПа с агентом", .8)}</div>`)
+          card(15, "Повтор ошибки через 2 недели после разбора", "Учебный показатель по сотруднику за весь период. Высокая доля повторов помогает выбрать тему для встречи.", hbars(managers.map(m => ({label: esc(m), v: team.repeatAfterReview[m]})).sort((a, b) => b.v - a.v).map(r => ({...r, color: r.v > .4 ? C.red : r.v > .25 ? C.amber : C.green})), {max: 1, fmt: v => pct(v) + "%"})),
+          card(16, "Охват разборами и доверие к агенту", A.ropAgree === null ? "В выборке пока нет разобранных звонков." : `Разобрано ${pct(A.reviewed)}% звонков. Руководитель согласен с выводами агента в ${pct(A.ropAgree)}% разборов.`, `<div class="rings">${gauge(A.reviewed, "звонков разобрано", .6)}${gauge(A.ropAgree, "согласие РОПа с агентом", .8)}</div>`)
       ]]
     ];
     return groups.map(([question, charts], i) =>
@@ -428,8 +484,15 @@
       return;
     }
     if (showCharts) {
-      const openGroups = new Set([...root.querySelectorAll(".chart-group[open]")].map(el => el.dataset.group));
+      const openGroups = root.querySelector(".chart-group")
+        ? new Set([...root.querySelectorAll(".chart-group[open]")].map(el => el.dataset.group)) : new Set(["0"]);
       root.innerHTML = heading + analytics(team, cs, st, managers, A, openGroups, esc);
+      for (const chart of root.querySelectorAll(".trend-explorer")) {
+        chart.addEventListener("change", event => {
+          const index = Number(event.target.value);
+          chart.querySelectorAll(".trend-reading").forEach((panel, i) => { panel.hidden = i !== index; });
+        });
+      }
       return;
     }
     if (showStaff) {
