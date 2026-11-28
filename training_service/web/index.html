@@ -19,8 +19,6 @@
       <header class="top">
         <button class="mobile-icon" id="menu" aria-label="Открыть меню" aria-expanded="false">☰</button>
         <div class="crumb"><span>Академия</span><b>/</b><strong id="crumb">Обзор</strong></div>
-        <button type="button" id="chat-open" hidden aria-controls="academy-chat" aria-expanded="false" aria-haspopup="dialog">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 1-8 8H8l-5 2 1.6-5A8 8 0 1 1 20 11Z"/><path d="M8 9h8m-8 4h5"/></svg>Помощник</button>
         <div class="profile" id="profile" hidden><span class="avatar" id="initials"></span><span><b id="meName"></b><small id="meTitle"></small></span><button type="button" class="btn quiet" id="logout">Выйти</button></div>
       </header>
       <main id="main" tabindex="-1"><p>Загрузка учебной платформы…</p></main>
@@ -38,6 +36,8 @@
     </div>
   </div>
   <dialog id="leave"><form method="dialog"><h2>Выйти из задания?</h2><p>В журнал попадают завершённые попытки. При следующем запуске откроется новая попытка.</p><div class="actions"><button value="stay" class="btn">Продолжить задание</button><button value="leave" class="btn dark">Выйти</button></div></form></dialog>
+  <button type="button" id="chat-open" hidden aria-label="Учебный помощник" title="Учебный помощник" aria-controls="academy-chat" aria-expanded="false" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 1-8 8H8l-5 2 1.6-5A8 8 0 1 1 20 11Z"/><path d="M8 9h8m-8 4h5"/></svg></button>
   <dialog id="academy-chat" aria-labelledby="chat-title" aria-describedby="chat-context">
     <header class="chat-head"><div><h2 id="chat-title">Учебный помощник</h2><span id="chat-context"></span></div>
       <button id="chat-close" type="button" aria-label="Закрыть помощник"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>

@@ -114,5 +114,13 @@ body[data-role=rop] .avatar { background: linear-gradient(145deg,#a9c8ff,#196dff
 .chat-source a, .chat-source summary { color: #bff07a; }
 #chat-question { background: rgba(0,0,0,.28); border-color: var(--line); border-radius: 12px; }
 #chat-send { background: #6fb316; color: #071225; border-radius: 12px; }
-#chat-open { border-color: var(--line); background: rgba(255,255,255,.06); border-radius: 12px; }
-#chat-open:hover { background: rgba(255,255,255,.12); }
+/* кнопка помощника — круглая иконка в правом нижнем углу */
+#chat-open { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 21; width: 58px; height: 58px; padding: 0; justify-content: center;
+  border: 1px solid rgba(191,240,122,.45); border-radius: 50%; color: #071225; background: #6fb316;
+  box-shadow: 0 10px 30px rgba(0,0,0,.4), 0 0 22px rgba(111,179,22,.45); transition: transform .15s; }
+#chat-open[hidden] { display: none; }
+#chat-open svg { width: 26px; height: 26px; stroke-width: 2; }
+#chat-open:hover { transform: scale(1.06); filter: none; }
+#chat-open[aria-expanded="true"] { background: rgba(26,32,54,.9); color: #bff07a; }
+#academy-chat { inset: auto 1.25rem calc(1.25rem + 70px) auto; height: min(640px, calc(100dvh - 8rem)); }
+@media (max-width: 650px) { #academy-chat { inset: auto 0 0; height: min(680px, 94dvh); } #chat-open { right: 1rem; bottom: 1rem; } }
