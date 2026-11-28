@@ -502,6 +502,56 @@ button.lnk:hover,button.tag:hover{text-decoration-thickness:2px}
 @media(max-width:800px){.two{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.turn,.toast{transition:none}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,1fr) 4em}.bar div{grid-column:1/-1;order:3}}
+
+/* ===== Концепт оформления для пилота: стеклянные плитки на зелёном фоне (в стиле skynet.ru) =====
+   Фото фона: положите task04/web/bg.jpg (горизонтальное, от 1920 px) — оно подхватится само; без фото работает градиент. */
+.top{grid-template-columns:1fr auto auto;grid-template-areas:"brand nav mode" "tabs tabs tabs"}
+.top{position:relative;z-index:10}.navmenu{grid-area:nav}
+.navmenu>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:9px 16px;border-radius:999px;font-weight:700;color:#fff;
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.32);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.navmenu>summary::-webkit-details-marker{display:none}
+.navmenu>summary::after{content:"";width:.45em;height:.45em;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px)}
+.navmenu[open]>summary::after{transform:rotate(225deg)}
+.navmenu .panel-nav{position:absolute;right:max(4vw,16px);top:calc(100% - 6px);z-index:20;width:min(880px,calc(100vw - 2*max(4vw,16px)));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;padding:18px;
+  border-radius:20px;color:#050d33;background:rgba(255,255,255,.86);border:1px solid rgba(255,255,255,.7);
+  -webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:0 24px 60px rgba(5,13,51,.28)}
+.panel-nav>.nav-home{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding-bottom:12px;border-bottom:1px solid rgba(5,13,51,.1)}
+.panel-nav>.nav-home h4{margin:0}.panel-nav .nav-hint{color:#5b6480;font-size:13px}.panel-nav>.nav-home a{margin:0;padding:6px 12px;border-radius:999px;background:rgba(111,179,22,.16)}
+.panel-nav h4{margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#4f8a0c}
+.panel-nav a{display:block;padding:8px 10px;margin:0 -10px;border-radius:12px;text-decoration:none;color:inherit}
+.panel-nav a b{display:block;font-size:15px}.panel-nav a span{display:block;font-size:12.5px;line-height:1.35;color:#5b6480}
+.panel-nav a:hover,.panel-nav a:focus-visible{background:rgba(111,179,22,.14)}
+.panel-nav a[aria-current=page]{background:rgba(111,179,22,.22)}
+@media(max-width:900px){.navmenu .panel-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.top{grid-template-columns:1fr;grid-template-areas:"brand" "nav" "mode" "tabs"}.navmenu .panel-nav{left:16px;right:16px;width:auto;grid-template-columns:1fr}}
+/* стартовый экран */
+body[data-view=home]{background:#123508}
+body[data-view=home]::before{content:"";position:fixed;inset:0;z-index:-2;background:var(--home-photo,none) center/cover no-repeat}
+body[data-view=home]::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+  radial-gradient(55% 45% at 12% 8%,rgba(190,240,110,.55),transparent 62%),
+  radial-gradient(45% 40% at 88% 18%,rgba(111,179,22,.55),transparent 62%),
+  radial-gradient(70% 55% at 55% 105%,rgba(5,13,51,.6),transparent 65%),
+  linear-gradient(160deg,rgba(111,179,22,var(--home-tint,1)) 0%,rgba(61,122,12,var(--home-tint,1)) 48%,rgba(20,55,10,var(--home-tint,1)) 100%)}
+body[data-view=home] .top{background:transparent}
+body[data-view=home] .top .sub{color:rgba(255,255,255,.85)}
+body[data-view=home] .brand svg rect{fill:rgba(5,13,51,.85)}body[data-view=home] .brand svg g{stroke:#8fd13a}
+body[data-view=home] .wrap{color:#fff}
+body[data-view=home] .phead h2{color:#fff;font-size:clamp(28px,3vw,40px);letter-spacing:-.01em}
+body[data-view=home] .phead .sub,body[data-view=home] .home-group>h2{color:rgba(255,255,255,.82)}
+body[data-view=home] .tiles{gap:18px}
+body[data-view=home] .tile{position:relative;overflow:hidden;color:#fff;border-radius:24px;border:1px solid rgba(255,255,255,.4);
+  background:linear-gradient(140deg,rgba(255,255,255,.28),rgba(255,255,255,.07));
+  -webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(255,255,255,.12),0 12px 34px rgba(5,13,51,.22);
+  transition:transform .18s ease,background .18s ease,box-shadow .18s ease}
+body[data-view=home] .tile::before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:radial-gradient(120% 70% at 0% 0%,rgba(255,255,255,.35),transparent 45%)}
+body[data-view=home] .tile:hover,body[data-view=home] .tile:focus-visible{transform:translateY(-3px);border-color:rgba(255,255,255,.7);
+  background:linear-gradient(140deg,rgba(255,255,255,.36),rgba(255,255,255,.12));box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 18px 44px rgba(5,13,51,.3)}
+body[data-view=home] .tile:active{transform:translateY(0) scale(.99)}
+body[data-view=home] .tile .note,body[data-view=home] .tile .big small{color:rgba(255,255,255,.85)}
+body[data-view=home] .badge{color:rgba(255,255,255,.9)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){body[data-view=home] .tile{background:rgba(20,60,10,.55)}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -525,6 +575,7 @@ button.lnk:hover,button.tag:hover{text-decoration-thickness:2px}
     </div>
   </nav>
   <div class="crumbs" id="crumbs" hidden><a href="#home">← Все разделы</a><strong id="crumbName"></strong></div>
+  <details class="navmenu" id="navmenu"><summary>Разделы</summary><div class="panel-nav" id="navPanel"></div></details>
   <span class="badge" id="mode"><i></i><span>Офлайн-кэш</span></span>
 </header>
 
@@ -953,6 +1004,11 @@ function render(){
   const contentView = tabView === "managers" ? "dash" : tabView;
   ["home","dash","review","topics","experiments","saved","goals","rules"].forEach(v => $("#v-" + v).hidden = contentView !== v);
   $("#crumbs").hidden = S.view === "home";
+  document.body.dataset.view = S.view;
+  if (!$("#navPanel").childElementCount) renderNav();
+  for (const link of document.querySelectorAll("#navPanel a[data-view]")) {
+    if (link.dataset.view === S.view) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
+  }
   $("#crumbName").textContent = (HOME.flatMap(g => g.tiles).find(t => t.view === S.view) || {}).title || "";
   if (contentView === "home") renderHome(); else if (contentView === "dash") Dashboard.render({team: D.team, dialogs, analyses: S.an, showCharts: S.view === "analytics", showStaff: S.view === "managers", esc, root: $("#dash"), st: S.dash}); else if (S.view === "review") renderReview(); else if (S.view === "topics") renderTopics(); else if (S.view === "experiments") renderExperiments(); else if (S.view === "saved") renderSaved(); else if (S.view === "goals") renderGoals(); else renderRules();
   if (filterField && !filterField.isConnected) document.getElementById(filterField.id)?.focus({preventScroll: true});
@@ -973,6 +1029,18 @@ const HOME = [
     {view: "goals", title: "Цели и метрики", text: "Главная метрика, цели, рычаги и ориентиры пилота"},
     {view: "rules", title: "Чек-лист и тарифы", text: "Критерии оценки, чек-лист организаторов, каталог тарифов с источником"}]},
 ];
+
+function renderNav(){
+  $("#navPanel").innerHTML = `<div class="nav-home"><h4>Начало</h4><a href="#home" data-view="home"><b>Все разделы</b></a><span class="nav-hint">Плитки разделов на стартовом экране</span></div>` +
+    HOME.map(g => `<div><h4>${esc(g.group)}</h4>${g.tiles.map(t => `<a href="#${t.view}" data-view="${t.view}"><b>${esc(t.title)}</b><span>${esc(t.text)}</span></a>`).join("")}</div>`).join("");
+}
+document.addEventListener("click", ev => {
+  const menu = $("#navmenu");
+  if (!menu?.open) return;
+  if (ev.target.closest("#navPanel a") || !ev.target.closest("#navmenu")) menu.open = false;
+});
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && $("#navmenu")?.open) { $("#navmenu").open = false; $("#navmenu summary").focus(); } });
+{ const photo = new Image(); photo.onload = () => { document.documentElement.style.setProperty("--home-photo", "url(bg.jpg)"); document.documentElement.style.setProperty("--home-tint", ".72"); }; photo.src = "bg.jpg"; }
 
 function homeNumber(view){
   const crit = dialogs.filter(d => d.pre && d.pre.findings.some(f => f.verdict === "miss")).length;
