@@ -59,10 +59,17 @@
   function zoneOptions(selected) {
     return Object.entries(zones).map(([key, label]) => `<option value="zone:${key}" data-staff-group="${key}" data-zone="${key}" ${selected === key ? "selected" : ""}>${label}</option>`).join("");
   }
-  function deviations(calls, step) {
-    const applicable = calls.filter(c => [0, 0.5, 1].includes(c.steps?.[step]));
-    const n = applicable.length, missed = applicable.filter(c => c.steps[step] < 1).length;
-    return {n, missed, share: n ? missed / n : null};
+  function stepBreakdown(calls, step) {
+    let full = 0, partial = 0, skipped = 0;
+    for (const call of calls) {
+      switch (call.steps?.[step]) {
+        case 1: full++; break;
+        case 0.5: partial++; break;
+        case 0: skipped++; break;
+      }
+    }
+    const missed = partial + skipped, n = full + missed;
+    return {n, full, partial, skipped, missed, share: n ? missed / n : null};
   }
   function staffComparison(team, cs, st, dialogs, esc) {
     const roster = team.managers.filter(m => !st.dept || m.dept === st.dept);
@@ -75,7 +82,7 @@
       .sort((a, b) => Math.abs(b.score - left.score) - Math.abs(a.score - left.score));
     const right = others.find(p => p.name === st.staffRight) ||
       ranked.find(p => dept(p) === dept(left)) || ranked[0] || others[0];
-    const byStep = profile => Object.fromEntries(Object.keys(SN).map(id => [id, deviations(profile.calls, id)]));
+    const byStep = profile => Object.fromEntries(Object.keys(SN).map(id => [id, stepBreakdown(profile.calls, id)]));
     const leftSteps = byStep(left), rightSteps = right && byStep(right);
     const chooser = (profile, steps, options, id, label) => {
       const d = team.depts.find(d => d.id === dept(profile));
@@ -112,8 +119,13 @@
     const n = cs.length || 1, sales = cs.filter(c => c.fullPriceBeforeAgree !== null), angry = cs.filter(c => c.angry);
     const objs = cs.flatMap(c => c.objections);
     const comp = {}; for (const k of Object.keys(KN)) { const v = cs.map(c => c.comp[k]).filter(Number.isFinite); comp[k] = v.length ? avg(v) : null; }
-    const steps = {}; for (const s of Object.keys(SN)) { const v = cs.map(c => c.steps[s]).filter(x => x !== null && x !== undefined); steps[s] = v.length ? avg(v) : null; }
-    return {n: cs.length, success: cs.filter(c => c.success).length / n, comp: checklistScore(cs), compK: comp, steps,
+    const steps = {}, stepCounts = {};
+    for (const id of Object.keys(SN)) {
+      const counts = stepBreakdown(cs, id);
+      stepCounts[id] = counts;
+      steps[id] = counts.n ? (counts.full + counts.partial / 2) / counts.n : null;
+    }
+    return {n: cs.length, success: cs.filter(c => c.success).length / n, comp: checklistScore(cs), compK: comp, steps, stepCounts,
       closingFull: cs.filter(c => c.closing === "full").length / n, closingPartial: cs.filter(c => c.closing === "partial").length / n,
       c4: sales.length ? sales.filter(c => c.fullPriceBeforeAgree).length / sales.length : null, engagement: avg(cs.map(c => c.engagement)),
       profit: cs.filter(c => c.profit).length / n, angry: angry.length / n, angryN: angry.length, angryKept: angry.length ? angry.filter(c => c.angryReaction === "kept").length / angry.length : null,
@@ -157,6 +169,48 @@
     return `<ul class="legend inline">${legend.map((l, i) => `<li><i style="background:${colors[i]}"></i>${l}</li>`).join("")}</ul><div class="hb">${rows.map(r => { const t = r.parts.reduce((s, v) => s + v, 0);
       if (!t) return `<div class="hbr"><span>${r.label}</span><div></div><b>Нет данных</b></div>`;
       return `<div class="hbr"><span title="${r.label}">${r.label}</span><div class="stk">${r.parts.map((v, i) => `<i style="width:${(v / t * 100).toFixed(1)}%;background:${colors[i]}" title="${legend[i]}: ${pct(v / t)}%"></i>`).join("")}</div><b>${pct(r.parts[0] / t)}%</b></div>`; }).join("")}</div>`;
+  }
+  function breakdownTable({title, category, outcomes, result, rows}) {
+    const heading = (label, color) => `<th scope="col"><i class="outcome-dot ${color}"></i>${label}</th>`;
+    return `<table class="breakdown" role="table" aria-label="${title}"><thead><tr>
+      <th scope="col">${category}</th><th scope="col">Распределение</th>
+      ${outcomes.map(o => heading(o.label, o.color)).join("")}<th scope="col">Учтено</th><th scope="col">${result}</th>
+      </tr></thead><tbody>${rows.map(r => {
+        const n = r.parts.reduce((sum, value) => sum + value, 0);
+        const segments = n ? r.parts.map((v, i) =>
+          `<i class="${outcomes[i].color}" style="width:${100 * v / n}%"></i>`).join("") : "";
+        return `<tr><th scope="row">${r.label}</th>
+          <td class="distribution">${n ? `<div aria-hidden="true">${segments}</div>` : '<span>Нет применимых звонков</span>'}</td>
+          ${r.parts.map((v, i) => `<td class="amount"><span class="mobile-label"><i class="outcome-dot ${outcomes[i].color}"></i>${outcomes[i].label}</span>${v}</td>`).join("")}
+          <td class="amount"><span class="mobile-label">Учтено</span>${n}</td>
+          <td class="result"><span class="mobile-label">${result}</span>${n ? pct(r.rate) + "%" : "—"}</td></tr>`;
+      }).join("")}</tbody></table>`;
+  }
+
+  function objectionRows(calls, esc) {
+    const counts = new Map();
+    for (const call of calls) {
+      for (const {type, handled} of call.objections) {
+        if (!Number.isInteger(handled) || handled < 0 || handled > 4) continue;
+        if (!counts.has(type)) counts.set(type, {review: 0, handled: 0});
+        const bucket = counts.get(type);
+        if (handled < 3) bucket.review++;
+        else bucket.handled++;
+      }
+    }
+    return Array.from(counts, ([type, {review, handled}]) => ({
+      label: esc(OBJ[type] ?? type), parts: [review, handled], rate: review / (review + handled)
+    }));
+  }
+  function objectionTable(rows, order) {
+    if (!rows.length) return "";
+    const byCount = (a, b) => b.parts[0] - a.parts[0] || b.rate - a.rate;
+    const byRate = (a, b) => b.rate - a.rate || b.parts[0] - a.parts[0];
+    return breakdownTable({
+      title: "Возражения по качеству отработки", category: "Возражение", result: "Доля для разбора",
+      outcomes: [{label: "Для разбора", color: "outcome-miss"}, {label: "Отработано", color: "outcome-ok"}],
+      rows: [...rows].sort(order === "share" ? byRate : byCount)
+    });
   }
   function lines(series, labels, {id, axis, selected, captions}) {
     const x = i => (i + 0.5) * 100 / labels.length;
@@ -367,7 +421,7 @@
     </section>`;
   }
 
-  function analytics(team, cs, st, managers, A, openGroups, esc) {
+  function analytics(team, cs, st, managers, A, openGroups, objections, esc) {
     const weeks = team.weeks.map(esc);
     const wk = i => team.calls.filter(c => c.week === i + 1 && (!st.dept || c.dept === st.dept));
     const W = weeks.map((_, i) => agg(wk(i)));
@@ -376,7 +430,7 @@
     const fo = Object.entries(failObj.reduce((s, t) => (s[t] = (s[t] || 0) + 1, s), {})).sort((a, b) => b[1] - a[1]);
     const objectionColors = {price: C.blue, anger: C.teal, competitor: C.violet, think: C.amber,
       rent: C.green, quality: C.red, cancel: "var(--control-line)", doubt: C.grey};
-    const objTypes = Object.keys(OBJ).map(t => { const os = cs.flatMap(c => c.objections).filter(o => o.type === t); return {t, n: os.length, ok: os.length ? os.filter(o => o.handled >= 3).length / os.length : 0}; }).filter(x => x.n).sort((a, b) => b.n - a.n);
+    const objectionOrder = st.objectionOrder || "count";
     const successful = cs.filter(c => c.success);
     const curve = sample => [0, 1, 2, 3, 4].map(i => sample.length ? avg(sample.map(c => c.engagementCurve[i])) : null);
     const curveLabels = ["Начало", "25%", "Середина", "75%", "Конец"];
@@ -392,7 +446,7 @@
     const lowCell = mA.flatMap(({m, a}) => Object.entries(a.compK).map(([k, v]) => ({m, k, v})))
       .filter(x => x.v !== null).sort((a, b) => a.v - b.v)[0];
     const best = mA.filter(x => x.a.comp !== null).sort((a, b) => b.a.comp - a.a.comp), lostTop = [...mA].sort((a, b) => b.a.lost - a.a.lost);
-    const card = (n, title, insight, body, wide) => `<article class="ig${wide ? " wide" : ""}" data-chart="${n}"><h3>${title}</h3><p class="insight">${insight}</p>${body}</article>`;
+    const card = (n, title, insight, body, wide) => `<article class="ig${wide ? " wide" : ""}" data-chart="${n}"><h3><a href="#analytics/${n}">${title}</a></h3><p class="insight">${insight}</p>${body}</article>`;
     const deptAg = team.depts.filter(d => !st.dept || d.id === st.dept).map(d => ({d, a: agg(cs.filter(c => c.dept === d.id))})).filter(x => x.a.n)
       .sort((a, b) => b.a.success - a.a.success);
     const groups = [
@@ -411,15 +465,25 @@
           card(18, "Темы обращений: где проседаем", `Хуже всего — «${esc(topics[0].t)}», ${pct(topics[0].s)}% успешных.`, hbars(topics.map(x => ({label: esc(x.t), v: x.s, color: x.s >= .7 ? C.green : x.s >= .55 ? C.amber : C.red, n: x.n})), {max: 1, fmt: (v, r) => `${pct(v)}% · ${r.n}`}))
       ]],
       ["Какие шаги скрипта пропускают?", [
-          card(3, "Выполнение шагов скрипта", worstStep ? `Ниже всего — «${SN[worstStep[0]]}» (${pct(worstStep[1])}%). Частичное выполнение даёт половину балла.` : "В выборке нет применимых шагов.",
-            hbars(Object.entries(A.steps).filter(([, v]) => v !== null).map(([s, v]) => ({
-              label: `${s} · ${SN[s]}`, v, color: v === worstStep[1] ? C.amber : "var(--brand2)"
-            })), {max: 1, fmt: v => pct(v) + "%"})),
+          card(3, "Выполнение шагов скрипта", worstStep ? `Самый низкий балл у шага «${SN[worstStep[0]]}» — ${pct(worstStep[1])}%. В расчёт входят применимые звонки. Частичное выполнение даёт половину балла.` : "В выборке нет применимых шагов.",
+            worstStep ? breakdownTable({
+              title: "Выполнение шагов по числу применимых звонков", category: "Шаг скрипта", result: "Балл",
+              outcomes: [{label: "Полностью", color: "outcome-ok"}, {label: "Частично", color: "outcome-partial"}, {label: "Пропущено", color: "outcome-miss"}],
+              rows: Object.entries(SN).map(([id, name]) => {
+                const {full, partial, skipped} = A.stepCounts[id];
+                return {label: `<small>${id}</small> ${name}`, parts: [full, partial, skipped], rate: A.steps[id]};
+              })
+            }) : "", true),
           card(5, "Как менеджеры завершают диалог", `Полное резюме только в ${pct(A.closingFull)}% звонков; без итога — ${pct(1 - A.closingFull - A.closingPartial)}%.`, stacked(mA.sort((a, b) => b.a.closingFull - a.a.closingFull).map(x => ({label: esc(x.m), parts: [x.a.closingFull, x.a.closingPartial, 1 - x.a.closingFull - x.a.closingPartial]})), [C.green, C.amber, C.red], ["полное резюме", "частичное", "без итога"])),
           card(13, "Полная цена до согласия", A.c4 === null ? "В выбранной сводке нет звонков, к которым применим этот критерий." : "Ниже 80% — риск, что клиенты уйдут, увидев счёт после акции.", `<div class="rings">${deptAg.filter(x => x.a.c4 !== null).map(x => gauge(x.a.c4, esc(x.d.name))).join("")}</div>`)
       ]],
       ["Как менеджеры ведут сложные разговоры?", [
-          card(8, "Возражения: как часто и как отрабатываем", objTypes.length ? `Чаще всего — «${OBJ[objTypes[0].t]}», по СВАТ отработано ${pct(objTypes[0].ok)}%.` : "Возражений нет.", hbars(objTypes.map(x => ({label: OBJ[x.t], v: x.n, color: x.ok >= .6 ? C.green : x.ok >= .4 ? C.amber : C.red, ok: x.ok})), {fmt: (v, r) => `${v} · ${pct(r.ok)}%`})),
+          card(8, "Какие возражения стоит разобрать", objections.length ? "Для разбора отобраны ответы, получившие меньше 3 из 4 баллов по СВАТ. В одном звонке может быть несколько возражений." : "В выборке нет оценённых возражений.",
+            objections.length ? `<fieldset class="breakdown-order" id="objectionOrder"><legend>Сортировать случаи для разбора</legend>
+              <label><input type="radio" name="objectionOrder" value="count"${objectionOrder === "count" ? " checked" : ""}>По числу случаев</label>
+              <label><input type="radio" name="objectionOrder" value="share"${objectionOrder === "share" ? " checked" : ""}>По доле случаев</label>
+            </fieldset><div id="objectionRows">${objectionTable(objections, objectionOrder)}</div>
+            <details class="heat-key"><summary>Что оценивает СВАТ</summary><p>Четыре действия в ответе оператора дают по одному баллу каждое. Оператор признаёт возражение, задаёт уточняющий вопрос, приводит довод и предлагает следующий шаг вопросом.</p></details>` : "", true),
           card(10, "Нервные клиенты и реакция менеджера", A.angryN ? `Менеджер сохранил манеру общения в ${pct(A.angryKept)}% случаев.` : "В выборке нет звонков с нервными клиентами.", stacked(deptAg.map(x => { const a = cs.filter(c => c.dept === x.d.id && c.angry); return {label: esc(x.d.name), parts: ["kept", "dry", "raised"].map(r => a.filter(c => c.angryReaction === r).length)}; }), [C.green, C.amber, C.red], ["сохранил манеру", "сухо, формально", "повысил тон"])),
           card(11, "Вовлечённость клиента по ходу звонка", "Средний балл на пяти этапах разговора", lines([
             {name: "Успешные", unit: " / 100", color: "var(--brand2)", pts: curve(successful)},
@@ -486,7 +550,12 @@
     if (showCharts) {
       const openGroups = root.querySelector(".chart-group")
         ? new Set([...root.querySelectorAll(".chart-group[open]")].map(el => el.dataset.group)) : new Set(["0"]);
-      root.innerHTML = heading + analytics(team, cs, st, managers, A, openGroups, esc);
+      const objections = objectionRows(cs, esc);
+      root.innerHTML = heading + analytics(team, cs, st, managers, A, openGroups, objections, esc);
+      root.querySelector("#objectionOrder")?.addEventListener("change", event => {
+        st.objectionOrder = event.target.value;
+        root.querySelector("#objectionRows").innerHTML = objectionTable(objections, st.objectionOrder);
+      });
       for (const chart of root.querySelectorAll(".trend-explorer")) {
         chart.addEventListener("change", event => {
           const index = Number(event.target.value);
