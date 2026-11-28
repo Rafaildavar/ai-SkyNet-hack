@@ -106,6 +106,9 @@ textarea{min-height:76px;resize:vertical}
 .sum{background:var(--soft);border-radius:12px;padding:12px 14px;margin-bottom:12px}
 .f{border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:var(--card)}
 .f.on{border-color:var(--control-line)}
+.f h3{font-size:18px;line-height:1.3;overflow-wrap:anywhere}
+.finding-status{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px;margin:4px 0 8px}
+.f .finding-meta{margin-top:12px;font-size:13px;color:var(--mute)}
 .ftop{display:flex;flex-wrap:wrap;gap:3px 14px;align-items:baseline;margin-bottom:8px}
 .pill{font-size:13px;font-weight:700;overflow-wrap:anywhere}
 .p-miss{color:var(--status-miss)}.p-partial{color:var(--status-warn)}
@@ -790,20 +793,12 @@ function renderReview(){
   const p = pending(an);
   const remarks = an.findings.filter(needsDecision);
   const passed = an.findings.filter(f => !needsDecision(f));
-  const criterionCounts = new Map();
-  for (const f of an.findings) criterionCounts.set(f.criterion, (criterionCounts.get(f.criterion) || 0) + 1);
   const progress = p ? `Осталось проверить ${p} ${remarkForms[plural.select(p)]}` : (remarks.length ? "Все замечания проверены" : "Замечаний для проверки нет");
   if ($("#reviewProgress").textContent !== progress) $("#reviewProgress").textContent = progress;
   const findingHtml = f => {
     const c = CRIT[f.criterion] || {id: f.criterion, name: f.criterion}, dec = f.decision, ev = effVerdict(f, true);
-    let linkLabel = c.id + " " + c.name;
-    if (criterionCounts.get(c.id) > 1) {
-      const source = turnTxt(d, f.evidence[0]);
-      const quote = source?.text.trim().replace(/\s+/g, " ") || "";
-      const excerpt = quote.length > 68 ? quote.slice(0, 67).trimEnd() + "…" : quote;
-      linkLabel += source ? ` · ${source.id} «${excerpt}»` : " · вывод " + f.id;
-      if (f.occurrence > 1) linkLabel += " · вывод " + f.occurrence;
-    }
+    const linkLabel = [c.id, f.evidence[0] || "вывод " + f.id, f.occurrence > 1 ? "вывод " + f.occurrence : ""].filter(Boolean).join(" · ");
+    const meta = [f.source && "Источник — " + f.source, f.confidence && "уверенность — " + f.confidence].filter(Boolean).join(" · ");
     let decHtml = "";
     if (dec) decHtml = `<div class="dec" role="group" tabindex="-1" aria-labelledby="decision-${f.id}" aria-describedby="reviewProgress">
       <b id="decision-${f.id}">${dec.type === "reject" ? "Снято руководителем" : dec.type === "edit" ? "Уточнено: " + VERD[dec.verdict] : "Подтверждено"}</b>${dec.reason ? ". " + esc(dec.reason) : ""}${dec.comment ? `<br>Для оператора: ${esc(dec.comment)}` : ""}${dec.focus ? `<br>Обсудить реплику ${esc(dec.focus)}` : ""}
@@ -812,8 +807,9 @@ function renderReview(){
     const form = f.form ? formHtml(f) : "";
     const acts = needsDecision(f) && !dec && !form ? `<div class="acts decision-actions" role="group" aria-label="Решение руководителя">${f.verdict !== "check" ? `<button data-dec="confirm" data-f="${f.id}">Подтвердить</button>` : ""}<button data-dec="edit" data-f="${f.id}">${f.verdict === "check" ? "Это нарушение" : "Уточнить"}</button><button data-dec="reject" data-f="${f.id}">Снять</button></div>` : "";
     return `<article class="f ${S.active === f.id ? "on" : ""}" data-card="${f.id}" tabindex="-1" aria-labelledby="title-${f.id} ref-${f.id}">
-      <div class="ftop"><span class="pill p-${ev || "check"}">${VERD[ev || "check"]}</span><a class="pill p-crit" data-finding-link id="ref-${f.id}" href="${esc(reviewHash(d.id, c.id, f.anchor))}">${esc(linkLabel)}</a><span class="pill p-crit">уверенность: ${esc(f.confidence)}</span><span class="pill p-crit">${esc(f.source || "")}</span></div>
       <h3 id="title-${f.id}">${esc(f.title)}</h3>
+      <div class="finding-status"><span class="pill p-${ev || "check"}">${VERD[ev || "check"]}</span>
+        <a class="pill" data-finding-link id="ref-${f.id}" href="${esc(reviewHash(d.id, c.id, f.anchor))}" title="${esc(c.name)}" aria-label="${esc(linkLabel + ". " + c.name)}">${esc(linkLabel)}</a></div>
       ${f.noBasis ? `<p class="warn">Агент не привёл реплик-оснований. Вывод переведён в «нужна проверка».</p>` : ""}
       ${f.dropped ? `<p class="note">Отброшено ссылок на несуществующие реплики: ${f.dropped}</p>` : ""}
       <p>${esc(f.reasoning)}</p>
@@ -821,6 +817,7 @@ function renderReview(){
       ${f.context.length ? `<div class="lbl">Как продолжился разговор</div>${f.context.map(id => q(id, false)).join("")}` : ""}
       ${f.suggestion ? `<div class="lbl">Что могло помочь клиенту</div><p>${esc(f.suggestion)}</p>` : ""}
       ${f.betterPhrase ? `<div class="lbl">Пример фразы</div><p>${esc(f.betterPhrase)}</p>` : ""}
+      ${meta ? `<p class="finding-meta">${esc(meta)}</p>` : ""}
       ${decHtml}${acts}${form}</article>`;
   };
   $("#findings").innerHTML = remarks.map(findingHtml).join("") +
