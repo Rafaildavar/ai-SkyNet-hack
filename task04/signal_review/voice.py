@@ -127,15 +127,17 @@ def operator_evenness(features: list[dict], dl: list[dict], th: dict | None = No
     ops = [i for i, f in enumerate(features) if f.get("role") == "o"]
     first = ops[0] if ops else None  # приветствие обычно громче — его не считаем скачком
     idx = [i for i in ops if i != first and dl[i].get("dDb") is not None and (features[i].get("speech") or 0) >= 1]
-    if len(idx) < 3:
-        return {"observed": False}
+    angry_any = [i for i in ops if ((features[i].get("emo") or {}).get("angry") or 0) >= 0.5]
+    if len(idx) < 3:  # мало реплик для разброса громкости, но раздражение нейросеть видит и в короткой реплике
+        return {"observed": True, "std": None, "spikes": [], "drops": [], "pitchSpikes": [], "angry": angry_any, "even": False,
+                "label": "в голосе раздражение"} if angry_any else {"observed": False}
     dbs = [dl[i]["dDb"] for i in idx]
     mean = sum(dbs) / len(dbs)
     std = math.sqrt(sum((x - mean) ** 2 for x in dbs) / len(dbs))
     spikes = [i for i in idx if dl[i]["dDb"] >= th["op_db_spike"]]
     drops = [i for i in idx if dl[i]["dDb"] <= -th["op_db_spike"]]
     pitch_spikes = [i for i in idx if (dl[i].get("dSt") or 0) >= th["st_up"] + 1]
-    angry = [i for i in idx if ((features[i].get("emo") or {}).get("angry") or 0) >= 0.5]
+    angry = angry_any
     even = not spikes and std <= th["op_db_std"] and not angry
     label = ("ровный и спокойный" if even else "в голосе раздражение" if angry else "есть скачки громкости" if spikes else "громкость неровная")
     return {"observed": True, "std": round(std, 1), "spikes": spikes, "drops": drops, "pitchSpikes": pitch_spikes, "angry": angry, "even": even, "label": label}

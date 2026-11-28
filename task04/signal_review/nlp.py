@@ -7,8 +7,12 @@ import re
 
 WORD = re.compile(r"[а-яa-z0-9]+")
 AMOUNT = re.compile(r"(\d[\d \u00a0\u202f]{0,6}\d|\d)\s*(?:₽|руб)")
-# Число-цена без валюты: распознавание (GigaAM) пишет «3 500», «1300» без «руб»
+# Число-цена без валюты: распознавание (GigaAM) пишет «3 500», «1300» без «руб».
+# Берём его только в ценовом контексте и не после «заявка», «квартира», «договор», «дом», «этаж», «номер».
 PRICE_NUM = re.compile(r"\b\d{1,3}(?:[ \u00a0\u202f]\d{3})+\b|\b\d{3,6}\b")
+PRICE_CTX = re.compile(r"стои|стоимост|цен[аеуы]|плат|составля|руб|₽|акци|абонемент|годов|обойд|по \d")
+NOT_PRICE_BEFORE = re.compile(r"(заявк\w*|квартир\w*|кв\.?|договор\w*|дом\w*|этаж\w*|номер\w*|№|код\w*|телефон\w*|скайн[эе]т|тариф\w*)\s*(?:номер\s*)?$")
+NOT_PRICE_AFTER = re.compile(r"^\s*(мбит|мегабит|гигабит|гб|устройств|месяц|мес|лет|год|час|минут|секунд|кв|м\b|%)")
 APP_NUMBER = re.compile(r"(?:заявк\w*|номер заявки)\D{0,12}(\d{3,})")
 SPECIFIC_TIME = re.compile(
     r"\d{1,2}\s*[–-]\s*\d{1,2}|\d{1,2}[:.]\d{2}|\bс \d{1,2} до \d{1,2}\b|"
@@ -44,7 +48,24 @@ def norm(text: str) -> str:
 
 
 def amounts(text: str) -> list[int]:
-    return [int(re.sub(r"[ \u00a0\u202f]", "", m)) for m in AMOUNT.findall(text)]
+    """Суммы в рублях: с «₽/руб» или, в ценовом контексте, без валюты (так пишет распознавание речи)."""
+    out = [int(re.sub(r"[ \u00a0\u202f]", "", m)) for m in AMOUNT.findall(text)]
+    return out + [v for v in price_numbers(text) if v not in out]
+
+
+def price_numbers(text: str, asked: bool = False) -> list[int]:
+    """asked=True — реплика отвечает на вопрос о цене: ценовой контекст уже задан вопросом."""
+    x = norm(text)
+    if not asked and not PRICE_CTX.search(x):
+        return []
+    out = []
+    for m in PRICE_NUM.finditer(x):
+        if NOT_PRICE_BEFORE.search(x[max(0, m.start() - 16):m.start()]) or NOT_PRICE_AFTER.search(x[m.end():m.end() + 12]):
+            continue
+        v = int(re.sub(r"[ \u00a0\u202f]", "", m.group()))
+        if v >= 100:
+            out.append(v)
+    return out
 
 
 def stems(text: str) -> set[str]:

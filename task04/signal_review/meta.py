@@ -46,18 +46,22 @@ def ground(raw: list[dict], turns: list[dict], source: str) -> tuple[list[dict],
     return out, off
 
 
-def analyze(dialog: dict, mode: str = "local") -> dict:
-    turns = dialog["turns"]
+# ---------- узлы разбора: их вызывает и analyze() по порядку, и граф LangGraph (signal_review/graph.py) ----------
+
+def node_facts(turns: list[dict]) -> dict:
+    """Факты C3–C5: NLP-правила, проверка опоры на реплики."""
+    raw, _facts = rules.run(turns)
+    findings, _ = ground(raw, turns, "правило")
+    return {"findings": findings}
+
+
+def node_topic(turns: list[dict], mode: str) -> dict:
+    """Тема: ML-классификатор; в режиме hybrid — LLM (запасной вариант — ML). Вердиктов LLM не ставит."""
     topic_list = topics_week()["topics"]
     notes = []
     tp = topics.predict(turns)
-    topic, topic_conf, topic_src = tp["topic"], tp["confidence"], tp["model"]
-
-    # Вердикты и баллы — только NLP-правила и ML. LLM (если подключена) определяет тему и суть диалога:
-    # это задача понимания текста, где модель сильнее словарей, а вердикты остаются воспроизводимыми.
-    raw, _facts = rules.run(turns)
-    findings, _ = ground(raw, turns, "правило")
-    summary, about, mode_used = "", None, "local"
+    topic, conf, src = tp["topic"], tp["confidence"], tp["model"]
+    about, mode_used = None, "local"
     if mode in ("llm", "hybrid"):
         if not llm.configured():
             notes.append("LLM не настроена: тема определена ML-классификатором.")
@@ -65,35 +69,63 @@ def analyze(dialog: dict, mode: str = "local") -> dict:
             try:
                 res = llm.topic(turns, topic_list)
                 if res.get("topic") in topic_list:
-                    ml = (topic, topic_conf)
-                    topic, topic_conf, topic_src = res["topic"], res.get("confidence"), "LLM"
+                    ml = (topic, conf)
+                    topic, conf, src = res["topic"], res.get("confidence"), "LLM"
                     if ml[0] != topic:
                         notes.append(f"ML-классификатор предлагал «{ml[0]}» ({ml[1]}), LLM — «{topic}».")
                 about = str(res.get("about") or "") or None
                 mode_used = "hybrid"
             except Exception as e:  # сеть, лимиты, не-JSON
                 notes.append(f"LLM недоступна ({e}): тема определена ML-классификатором.")
+    if conf is not None and conf < TOPIC_MIN_CONFIDENCE:
+        notes.append(f"Тема определена неуверенно ({conf}): проверьте её.")
+    return {"topic": {"topic": topic, "confidence": conf, "model": src, "about": about, "mode": mode_used}, "notes": notes}
 
-    if topic_conf is not None and topic_conf < TOPIC_MIN_CONFIDENCE:
-        notes.append(f"Тема определена неуверенно ({topic_conf}): проверьте её.")
-    if not summary:
-        bad = [f for f in findings if f["verdict"] in ("miss", "partial")]
-        summary = (f"Найдено замечаний: {len(bad)}. " + "; ".join(sorted({f['title'] for f in bad}))[:400]) if bad else "Замечаний не найдено."
+
+def sure_topic(t: dict) -> str | None:
+    return t["topic"] if (t["confidence"] is None or t["confidence"] >= TOPIC_MIN_CONFIDENCE) else None
+
+
+def node_client(turns: list[dict], audio: dict | None) -> dict:
+    """Клиент: что хочет, состояние и вовлечённость (голос + слова), возражения, как убедить, риски."""
+    return {"client": client.analyze(turns, audio)}
+
+
+def node_script(turns: list[dict], cl: dict, t: dict) -> dict:
+    """Скрипт S1–S9 с репликами-основаниями."""
+    return {"steps": script.run(turns, nlp.extract(turns), cl["objections"], sure_topic(t), cl["needs"])}
+
+
+def node_competency(turns: list[dict], steps: list[dict], cl: dict, findings: list[dict], audio: dict | None, t: dict) -> dict:
+    """Компетенции K1–K12 по чек-листу жюри (1–7) и профит."""
+    return {"comp": competency.run(turns, steps, cl, findings, audio, sure_topic(t))}
+
+
+def node_assemble(mode: str, t: dict, notes: list[str], findings: list[dict], cl: dict, steps: list[dict], comp: dict, audio: dict | None) -> dict:
+    """Итоговый разбор: сводка, номера выводов, заметки, единый формат ответа API."""
+    notes = list(notes)
+    bad = [f for f in findings if f["verdict"] in ("miss", "partial")]
+    summary = (f"Найдено замечаний: {len(bad)}. " + "; ".join(sorted({f['title'] for f in bad}))[:400]) if bad else "Замечаний не найдено."
     for i, f in enumerate(findings, 1):
         f["id"] = f"F{i}"
-
-    # Клиент (голос + текст), скрипт организаторов и компетенции 1–7
-    audio = dialog.get("audio")
-    cl = client.analyze(turns, audio)
-    sure_topic = topic if (topic_conf is None or topic_conf >= TOPIC_MIN_CONFIDENCE) else None
-    steps = script.run(turns, nlp.extract(turns), cl["objections"], sure_topic, cl["needs"])
-    comp = competency.run(turns, steps, cl, findings, audio, sure_topic)
-    if about:
-        cl["goalLLM"] = about
+    if t.get("about"):
+        cl["goalLLM"] = t["about"]
     if not cl["byVoice"]:
         notes.append("Состояние клиента оценено только по тексту: для оценки по голосу загрузите запись.")
-    return {"mode": mode_used, "requestedMode": mode, "topic": topic, "topicConfidence": topic_conf, "topicModel": topic_src,
-            "topicUncertain": topic_conf is not None and topic_conf < TOPIC_MIN_CONFIDENCE,
-            "summary": summary, "findings": findings, "notes": notes, "llmModel": llm.model_name() if mode_used == "hybrid" else None,
+    conf = t["confidence"]
+    return {"mode": t["mode"], "requestedMode": mode, "topic": t["topic"], "topicConfidence": conf, "topicModel": t["model"],
+            "topicUncertain": conf is not None and conf < TOPIC_MIN_CONFIDENCE,
+            "summary": summary, "findings": findings, "notes": notes, "llmModel": llm.model_name() if t["mode"] == "hybrid" else None,
             "client": cl, "script": {"steps": steps, **script.completion(steps)}, "competencies": comp,
             "audio": {k: audio[k] for k in ("duration", "stereo", "asr", "talk", "notes") if k in audio} if audio else None}
+
+
+def analyze(dialog: dict, mode: str = "local") -> dict:
+    """Разбор звонка: узлы по порядку (тот же путь, что граф LangGraph, без зависимостей)."""
+    turns, audio = dialog["turns"], dialog.get("audio")
+    t = node_topic(turns, mode)
+    facts = node_facts(turns)
+    cl = node_client(turns, audio)["client"]
+    steps = node_script(turns, cl, t["topic"])["steps"]
+    comp = node_competency(turns, steps, cl, facts["findings"], audio, t["topic"])["comp"]
+    return node_assemble(mode, t["topic"], t["notes"], facts["findings"], cl, steps, comp, audio)

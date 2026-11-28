@@ -23,7 +23,7 @@ TECH = re.compile(r"мастер|техник|провед[её]т|кабел|н
 REASON = re.compile(r"потому|поэтому|так как|выгодн|прослужит|не нужно|удобн")
 THANKS = re.compile(r"спасибо|благодар")
 GOODBYE = re.compile(r"хорошего дня|всего доброго|до свидания|хорошего вечера|рад[аы]? помочь")
-SPEEDS = re.compile(r"скайн[эе]т\s*(100|400|1000)|(?<!порты на )\b(100|400|1000)\s*(?:мбит|мегабит)")
+SPEEDS = re.compile(r"скайн[эе]т\s*(1000|400|100)\b|(?<!порты на )\b(1000|400|100)\s*(?:мбит|мегабит)")
 GIGA = re.compile(r"гигабит")
 
 
@@ -296,7 +296,7 @@ def run(turns: list[dict], steps: list[dict], client: dict, rule_findings: list[
                     neg.append(ind("В голосе оператора раздражение (нейросеть GigaAM-Emo)", ov["angryTurns"]))
                 if ov.get("spikeTurns"):
                     neg.append(ind(f"Скачки громкости: громче своего среднего на {vth['op_db_spike']:.0f}+ дБ", ov["spikeTurns"]))
-                if ov["std"] > vth["op_db_std"]:
+                if ov["std"] is not None and ov["std"] > vth["op_db_std"]:
                     neg.append(ind(f"Громкость неровная: разброс {ov['std']} дБ"))
     put("K10", pos, neg, 4, basis=basis)
 

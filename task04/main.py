@@ -27,7 +27,7 @@ def load_env(path: Path = ROOT / ".env") -> None:
 
 load_env()
 
-from signal_review import abtest, audio, data, llm, meta, voice  # noqa: E402  (после загрузки .env)
+from signal_review import abtest, audio, data, graph, llm, meta, voice  # noqa: E402  (после загрузки .env)
 from signal_review.evaluate import verdicts
 
 WEB = ROOT / "web"
@@ -115,15 +115,36 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def length(self) -> int:
+        try:
+            return max(0, int(self.headers.get("Content-Length", 0)))
+        except ValueError:
+            return -1
+
     def read_json(self) -> dict:
-        n = int(self.headers.get("Content-Length", 0))
+        n = self.length()
+        if n < 0:
+            raise ValueError("некорректный Content-Length")
         return json.loads(self.rfile.read(n) or b"{}")
+
+    def mail_allowed(self) -> bool:
+        """Письма от имени РОПа: только с этого компьютера или с общим токеном MAIL_TOKEN (заголовок X-Mail-Token)."""
+        token = os.environ.get("MAIL_TOKEN")
+        if token and self.headers.get("X-Mail-Token") == token:
+            return True
+        return self.client_address[0] in ("127.0.0.1", "::1")
 
     def do_GET(self):
         if self.path == "/api/data":
             return self.send_json(200, api_data())
         if self.path == "/api/reviews":
-            return self.send_json(200, [json.loads(p.read_text("utf-8")) for p in sorted(REVIEWS.glob("*.json"))])
+            out = []
+            for p in sorted(REVIEWS.glob("*.json")):
+                try:
+                    out.append(json.loads(p.read_text("utf-8")))
+                except (OSError, ValueError):
+                    print(f"Пропущен повреждённый разбор: {p.name}")
+            return self.send_json(200, out)
         return super().do_GET()
 
     def do_POST(self):
@@ -147,8 +168,10 @@ class Handler(SimpleHTTPRequestHandler):
                     au = body.get("audio")
                     if isinstance(au, dict) and len(au.get("features", [])) == len(turns):
                         d["audio"] = au
-                return self.send_json(200, meta.analyze(d, mode))
+                return self.send_json(200, graph.run(d, mode))  # граф LangGraph (+Langfuse); без него — meta.analyze
             if self.path == "/api/send-mail":
+                if not self.mail_allowed():
+                    return self.send_json(403, {"error": "Отправка писем разрешена только с компьютера, где запущен сервер"})
                 if not mail_configured():
                     return self.send_json(400, {"error": "Почта не настроена: заполните SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM в .env"})
                 to, subj, text = str(body.get("to", "")).strip(), str(body.get("subject", "")).strip(), str(body.get("body", ""))
@@ -159,7 +182,9 @@ class Handler(SimpleHTTPRequestHandler):
             if self.path == "/api/reviews":
                 if not SAFE_ID.match(str(body.get("id", ""))):
                     return self.send_json(400, {"error": "bad id"})
-                (REVIEWS / f"{body['id']}.json").write_text(json.dumps(body, ensure_ascii=False, indent=2), "utf-8")
+                tmp = REVIEWS / f".{body['id']}.tmp"
+                tmp.write_text(json.dumps(body, ensure_ascii=False, indent=2), "utf-8")
+                tmp.replace(REVIEWS / f"{body['id']}.json")  # атомарно: недописанный файл не появится
                 return self.send_json(200, {"ok": True})
             return self.send_json(404, {"error": "not found"})
         except Exception as e:
@@ -171,7 +196,7 @@ class Handler(SimpleHTTPRequestHandler):
         av = audio.available()
         if not av["ffmpeg"] or not av["asr"]:
             return self.send_json(400, {"error": "Для записей нужны ffmpeg и mlx-whisper или faster-whisper (см. README)"})
-        n = int(self.headers.get("Content-Length", 0))
+        n = self.length()
         if not 0 < n <= MAX_AUDIO:
             return self.send_json(400, {"error": "Файл пустой или больше 50 МБ"})
         suffix = Path(self.headers.get("X-Filename", "call.mp3")).suffix.lower()
@@ -192,4 +217,6 @@ if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8000))
     mode = f"гибрид с {llm.model_name()}" if llm.configured() else "локальный (NLP + ML, без LLM)"
     print(f"SkyNet Signal: http://localhost:{port}  режим: {mode}")
-    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
+    host = os.environ.get("HOST", "127.0.0.1")  # по умолчанию только этот компьютер; HOST=0.0.0.0 — показать в сети
+    print(f"Слушаю {host}:{port}" + ("  (доступ из сети: отправка писем только с этого компьютера или с MAIL_TOKEN)" if host != "127.0.0.1" else ""))
+    ThreadingHTTPServer((host, port), Handler).serve_forever()

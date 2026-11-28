@@ -736,7 +736,7 @@ function voiceHtml(c){
   const th = D.voice, ov = c.operatorVoice || {}, sts = c.states.filter(s => s.voice && s.voice.level);
   return `<div class="lbl">Голос: отклонение от средней громкости этого же человека в диалоге (порог ±${Math.round(th.db_up)} дБ; ${esc(th.source)})</div>
     <div class="vrow"><span><b>Клиент:</b> ${sts.length ? sts.map(s => `${links([s.turn])} ${esc(s.voice.label)} (${s.voice.dDb > 0 ? "+" : ""}${Math.round(s.voice.dDb)} дБ)`).join("; ") : "говорит ровно, без всплесков и провалов громкости"}</span>
-    <span><b>Оператор:</b> ${ov.observed ? `${esc(ov.label)}, разброс громкости ${ov.std} дБ${(ov.spikeTurns || []).length ? ", скачки: " + links(ov.spikeTurns) : ""}` : "мало данных"}. Оператор должен звучать ровно и спокойно.</span></div>`;
+    <span><b>Оператор:</b> ${ov.observed ? `${esc(ov.label)}${ov.std !== null && ov.std !== undefined ? `, разброс громкости ${ov.std} дБ` : ""}${(ov.angryTurns || []).length ? ", раздражение: " + links(ov.angryTurns) : ""}${(ov.spikeTurns || []).length ? ", скачки: " + links(ov.spikeTurns) : ""}` : "мало данных"}. Оператор должен звучать ровно и спокойно.</span></div>`;
 }
 
 function renderGoals(){

@@ -51,7 +51,7 @@ def _answer_turn(turns, q, kind):
             continue
         x = nlp.norm(t["text"])
         ok = {
-            "price": bool(nlp.amounts(t["text"])) or bool(nlp.PRICE_NUM.search(t["text"])),
+            "price": bool(nlp.amounts(t["text"])) or bool(nlp.price_numbers(t["text"], asked=True)),
             "router": bool(nlp.A_ROUTER.search(x)),
             "when": bool(nlp.SPECIFIC_TIME.search(x)) or bool(nlp.VAGUE_TIME.search(x)),
             "why": bool(nlp.A_WHY.search(x)),
@@ -59,6 +59,8 @@ def _answer_turn(turns, q, kind):
         }[kind]
         if ok:
             return j, skipped
+        if "?" in t["text"] and nlp.IDENT.search(x) or nlp.ASK.search(x) and nlp.IDENT.search(x):
+            continue  # сначала идентифицировать клиента — нормальная практика, не задержка ответа
         skipped.append(j)
         if kind == "generic":
             return None, skipped  # для общего вопроса смотрим только ближайший ответ
@@ -118,12 +120,16 @@ def check_c4(turns, f):
 
 
 TARIFF_NAME = re.compile(r"скайн[эе]т\s*(1000|400|100)\b|\b(1000|400|100)\s*(?:мбит|мегабит)|(гигабит)")
-PRICE_KIND = [("afterPromo", re.compile(r"после акци|после окончания|акционного периода|потом")),
+PRICE_KIND = [("afterPromo", re.compile(r"после акци|после окончания|акционного периода|потом|затем|дальше|далее")),
               ("activation", re.compile(r"активаци|на сч[её]т")), ("promo", re.compile(r"по акции|акционн|первые"))]
 
 
+EQUIP_WORD = re.compile(r"роутер|коммутатор|адаптер|deco|mesh|оборудован|cudy|tp-?link|tenda")
+
+
 def tariff_mismatch(text: str, vals: list[int]) -> str | None:
-    """Названа цена тарифа X с явным видом цены (после акции, по акции, активация) — она должна быть ценой X."""
+    """Названа цена тарифа X — она должна быть ценой X. Каждая сумма сверяется с видом цены, названным
+    прямо перед ней («после акции 1000» — цена после акции); без вида — с любой ценой этого тарифа."""
     names = {int(a or b or 1000) for a, b, c in TARIFF_NAME.findall(text)}
     if len(names) != 1:
         return None  # тариф не назван или их несколько — сверять не с чем
@@ -131,16 +137,23 @@ def tariff_mismatch(text: str, vals: list[int]) -> str | None:
     t = next((x for x in catalog()["tariffs"] if x["speed"].startswith(str(speed) + " ")), None)
     if not t:
         return None
-    equip = {e["price"] for e in catalog()["equipment"]}
+    equip = {e["price"] for e in catalog()["equipment"]} if EQUIP_WORD.search(text) else set()
     own = {t["promo"], t["afterPromo"], t.get("afterPromoAnnual"), t["activation"]} - {None}
-    kinds = [k for k, rx in PRICE_KIND if rx.search(text)]
-    # один вид цены в фразе — точное совпадение; несколько (итоговое резюме) — сумма должна быть у этого тарифа
-    allowed = ({t[kinds[0]]} | ({t.get("afterPromoAnnual")} if kinds[0] == "afterPromo" else set())) if len(kinds) == 1 else own
-    bad = [v for v in vals if v not in allowed and v not in equip]
-    if not kinds or not bad:
-        return None
-    what = {"afterPromo": "цена после акции", "activation": "сумма активации", "promo": "цена по акции"}[kinds[0]] if len(kinds) == 1 else "цены"
-    return f"Для «{t['name']}» {what} — {', '.join(str(a) for a in sorted(allowed - {None}))} ₽, а названо {bad[0]} ₽."
+    names_ru = {"afterPromo": "цена после акции", "activation": "сумма активации", "promo": "цена по акции"}
+    for m in nlp.PRICE_NUM.finditer(text):
+        v = int(re.sub(r"[ \u00a0\u202f]", "", m.group()))
+        if v not in vals or v in equip:
+            continue
+        after = re.split(r"[,;.]", text[m.end():m.end() + 25])[0]  # «540 ₽ по акции» — вид цены сразу после суммы
+        kind = next((k for k, rx in PRICE_KIND if rx.search(after)), None)
+        if not kind:
+            before = text[max(0, m.start() - 45):m.start()]
+            kind = max(((k, mm.end()) for k, rx in PRICE_KIND for mm in rx.finditer(before)), key=lambda x: x[1], default=(None, 0))[0]
+        allowed = ({t[kind]} | ({t.get("afterPromoAnnual")} if kind == "afterPromo" else set())) - {None} if kind else own
+        if v not in allowed:
+            what = names_ru[kind] if kind else "цены"
+            return f"Для «{t['name']}» {what} — {', '.join(str(x) for x in sorted(allowed))} ₽, а названо {v} ₽."
+    return None
 
 
 def check_c5(turns, f):

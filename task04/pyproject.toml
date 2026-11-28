@@ -1,12 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "ai-skynet-hack"
 version = "0.1.0"
 description = "SkyNet Signal, задача 04: разбор разговора и обратная связь оператору"
 requires-python = ">=3.12"
-dependencies = ["scikit-learn>=1.4", "numpy>=1.26"]
+dependencies = ["scikit-learn>=1.4", "numpy>=1.26", "scipy>=1.11"]
 
 [project.optional-dependencies]
 # Записи звонков: ffmpeg в системе + одна из моделей распознавания речи
 audio-mac = ["mlx-whisper>=0.4"]
 audio = ["faster-whisper>=1.0"]
+calibrate = ["pyarrow>=15"]
+agents = ["langgraph==1.1.6", "langchain-core==1.2.29", "langfuse>=3"]
 # основной вариант: пакет gigaam из github.com/salute-developers/GigaAM (pip install -e "./GigaAM[torch]")
+
+[tool.setuptools]
+packages = ["signal_review"]
