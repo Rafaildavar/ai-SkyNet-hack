@@ -5,6 +5,8 @@
   <meta name="theme-color" content="#0c4843"><title>Моё обучение · Signal Академия</title>
   <link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
+  <link rel="stylesheet" href="/dialog/chat.css">
+  <script src="/dialog/chat.js" defer></script>
 </head>
 <body>
   <div class="shell">
@@ -17,12 +19,26 @@
       <header class="top">
         <button class="mobile-icon" id="menu" aria-label="Открыть меню" aria-expanded="false">☰</button>
         <div class="crumb"><span>Академия</span><b>/</b><strong id="crumb">Обзор</strong></div>
+        <button type="button" id="chat-open" aria-controls="academy-chat" aria-expanded="false" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 1-8 8H8l-5 2 1.6-5A8 8 0 1 1 20 11Z"/><path d="M8 9h8m-8 4h5"/></svg>Помощник</button>
         <label class="profile"><span class="avatar" id="initials"></span><span><small>Учебный профиль</small><select id="person" aria-label="Учебный профиль"></select></span></label>
       </header>
       <main id="main" tabindex="-1"><p>Загрузка учебной платформы…</p></main>
     </div>
   </div>
   <dialog id="leave"><form method="dialog"><h2>Выйти из задания?</h2><p>В журнал попадают завершённые попытки. При следующем запуске откроется новая попытка.</p><div class="actions"><button value="stay" class="btn">Продолжить задание</button><button value="leave" class="btn dark">Выйти</button></div></form></dialog>
+  <dialog id="academy-chat" aria-labelledby="chat-title" aria-describedby="chat-context">
+    <header class="chat-head"><div><h2 id="chat-title">Учебный помощник</h2><span id="chat-context"></span></div>
+      <button id="chat-close" type="button" aria-label="Закрыть помощник"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </header>
+    <div id="chat-start"><p>Спросите о задании или откройте результат, чтобы разобрать свой ответ.</p><div id="chat-choices"></div></div>
+    <div id="chat-feed" role="log" aria-label="Переписка" aria-live="polite" tabindex="0"></div>
+    <p id="chat-status" role="status"></p>
+    <form id="chat-form"><label for="chat-question">Ваш вопрос</label><div class="chat-compose">
+      <textarea id="chat-question" rows="2" maxlength="1800" required></textarea>
+      <button id="chat-send" type="submit" aria-label="Отправить вопрос"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button>
+    </div><small>В режиме LLM вопрос обрабатывает NeuralDeep. Используйте учебные данные.</small></form>
+  </dialog>
   <noscript>Для тренажёра включите JavaScript в браузере.</noscript>
 </body>
 </html>

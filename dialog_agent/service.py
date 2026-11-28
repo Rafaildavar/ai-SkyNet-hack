@@ -4,9 +4,11 @@ import re
 from contextlib import closing
 from uuid import UUID
 
+from training_service.analysis import public_course
 from training_service.courses import COURSES, PEOPLE
 from training_service.store import Conflict
 
+from .tools import Source
 from .graph import run
 from .provider import NeuralDeep
 
@@ -27,6 +29,34 @@ def uuid_field(data, name):
         raise ValueError("Некорректный идентификатор сообщения или диалога.") from None
 
 
+def exercise_source(store, person, course, data):
+    item = COURSES[course]
+    route = "run/" + course
+    if item["kind"] == "trainer":
+        choices = data.get("choices", [])
+        steps = public_course(item)["steps"]
+        if (not isinstance(choices, list) or len(choices) >= len(steps) or
+                any(type(v) is not int or v not in range(3) for v in choices)):
+            raise ValueError("Проверьте текущий шаг тренажёра.")
+        i = len(choices)
+        prompt = steps[i - 1]["followups"][choices[-1]] if i else steps[0]["prompt"]
+        text = f'Шаг {i+1} из {len(steps)}. Клиент спрашивает: «{prompt}». Выберите свою следующую реплику.'
+        return Source("exercise", item["title"], text, route), False
+    with closing(store.connect()) as db:
+        row = db.execute("SELECT plan,answers FROM quiz_sessions WHERE id=? AND person=? AND course=?",
+                         (uuid_field(data, "run"), person, course)).fetchone()
+    if row is None:
+        raise KeyError("quiz")
+    view = store.session_view(data["run"], json.loads(row["plan"]), json.loads(row["answers"]))
+    if "question" not in view:
+        return None, False
+    q = view["question"]
+    labels = ", ".join(f["label"] for f in q["fields"])
+    text = f'{view["title"]}. Вопрос {view["index"]+1} из {view["total"]}. {q["prompt"]} Поля ответа: {labels}.'
+    text += " Условия задания: " + " ".join(view["facts"])
+    return Source("exercise", item["title"], text, route), "callSource" in view
+
+
 def scope_for(store, data):
     person = data.get("person")
     if not isinstance(person, str) or person not in (store.people() if hasattr(store, "people") else PEOPLE):
@@ -34,7 +64,8 @@ def scope_for(store, data):
     page, target = data.get("page", "home"), data.get("target", "")
     if not isinstance(page, str) or page not in PAGES or not isinstance(target, str) or len(target) > 100:
         raise ValueError("Неизвестная страница обучения.")
-    attempt = skill = None
+    attempt = skill = exercise = None
+    private = False
     scope = "general"
     route = page
     if page in ("result", "review"):
@@ -50,12 +81,20 @@ def scope_for(store, data):
         scope = route = "skill-result/" + target
     elif page == "run" and target in COURSES:
         route += "/" + target
+        if data.get("run"):
+            scope = "run/" + uuid_field(data, "run")
+            exercise, private = exercise_source(store, person, target, data)
     elif page == "skill" and re.fullmatch("C[1-7]", target):
         route += "/" + target
+        if hasattr(store, "skills"):
+            chosen = next(s for s in store.skills(person, store.list()) if s["code"] == target)
+            q = chosen["question"]
+            exercise = Source("exercise", chosen["title"], q["context"] + " " + q["prompt"], route)
+            scope = route
     elif page == "material" and target in ("script", "checklist"):
         route += "/" + target
     return dict(person=person, page=route, attempt=attempt, skill=skill, route=route,
-                private=bool(attempt and "callSource" in attempt["analysis"])), (person, scope, uuid_field(data, "thread"))
+                exercise=exercise, private=private or bool(attempt and "callSource" in attempt["analysis"])), (person, scope, uuid_field(data, "thread"))
 
 
 def recent(db, key):

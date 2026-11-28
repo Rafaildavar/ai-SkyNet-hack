@@ -51,8 +51,11 @@ def guide(query):
 
 
 def courses(query):
-    cards = [Source("course." + k, c["title"], f'{c["title"]} · {c["minutes"]} мин. {c["description"]}',
-                    c["kind"]) for k, c in COURSES.items()]
+    trainer = re.search(r"тренаж[её]р|тренировочн.{0,5} диалог", query, re.I)
+    quiz = re.search(r"тест|зач[её]тн.{0,5} кейс", query, re.I)
+    kind = "trainer" if trainer and not quiz else "quiz" if quiz and not trainer else None
+    cards = [Source("course." + k, c["title"], f'{("Тренажёр" if c["kind"] == "trainer" else "Тест")} «{c["title"]}» · {c["minutes"]} мин. {c["description"]}',
+                    c["kind"]) for k, c in COURSES.items() if not kind or c["kind"] == kind]
     return rank(cards, query)
 
 
@@ -95,7 +98,7 @@ def finding_sources(analysis, review, route):
         refs = tuple(dict.fromkeys(t for t in [*f["evidence"], decision.get("turn")] if t in turns))
         if not refs:
             continue
-        focus = decision.get("turn") or refs[-1]
+        focus = decision.get("turn") if decision.get("turn") in refs else refs[-1]
         quote = turns[focus]
         status = decision.get("verdict", f["verdict"])
         action = ACTIONS.get(decision.get("action"))

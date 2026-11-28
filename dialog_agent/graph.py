@@ -6,7 +6,7 @@ from typing import TypedDict
 from . import prompts, tools
 from .provider import ModelError
 
-TOOLS = {"guide", "courses", "criteria", "progress", "result", "handoff", "outside", "clarify"}
+TOOLS = {"guide", "courses", "criteria", "progress", "exercise", "result", "handoff", "outside", "clarify"}
 FIXED = {
     "clarify": "Что именно разобрать: задание, критерий или вашу попытку? Для разбора ошибки откройте результат в «Моих попытках».",
     "outside": "Я помогаю с обучением в SkyNet Signal. Какой раздел платформы или учебную ситуацию вы хотите разобрать?",
@@ -36,6 +36,7 @@ class State(TypedDict, total=False):
     attempt: dict
     skill: dict
     route: str
+    exercise: object
     private: bool
     tool: str
     query: str
@@ -52,6 +53,8 @@ def local_plan(s):
             re.search("балл|оценк|замечани|вердикт|удачн|получил|фраз|пример", question)):
         if not re.search("измени|сними|передай", question):
             return "result", question
+    if s.get("exercise") and re.search("задани|вопрос|ответ|услови|шаг|сделать|заполн|выбр|здесь", question):
+        return "exercise", question
     for tool, pattern in RULES:
         if re.search(pattern, question):
             return tool, question
@@ -65,7 +68,7 @@ def local_plan(s):
 
 def conversation(s):
     return dict(question=s["question"], page=s["page"], hasResult=bool(s["attempt"] or s["skill"]),
-                history=s["history"])
+                activeExercise=bool(s.get("exercise")), history=s["history"])
 
 
 def plan(s):
@@ -84,7 +87,9 @@ def plan(s):
 
 def retrieve(s):
     tool, query = s["tool"], (s["question"] + " " + s["query"])
-    if tool == "progress":
+    if tool == "exercise":
+        sources = [s["exercise"]] if s.get("exercise") else []
+    elif tool == "progress":
         sources = tools.progress(s["store"], s["person"], query)
     elif tool == "result":
         sources = tools.result_sources(s["attempt"], s["skill"], s["route"])
@@ -98,7 +103,7 @@ def retrieve(s):
             if code:
                 sources = [src for src in sources if code[0].upper().replace("С", "C") in src.title]
     elif tool in {"guide", "courses", "criteria"}:
-        sources = getattr(tools, tool)(query)
+        sources = getattr(tools, tool)(s["question"] if tool == "courses" and re.search("тренаж[ёе]р|тест", s["question"], re.I) else query)
     else:
         sources = []
     return {"sources": sources}
@@ -162,6 +167,9 @@ def verify(s):
         if c.note:
             text += "\n\nКомментарий руководителя: " + c.note
     citations = [dict(id=c.id, title=c.title, route=c.route, turns=list(c.turns)) for c in selected]
+    if tool in {"guide", "criteria", "courses", "exercise"}:
+        for citation, source in zip(citations, selected):
+            citation["excerpt"] = source.text
     return {"result": dict(answer=text, sources=citations, tool=tool, mode=mode, reason=reason)}
 
 
