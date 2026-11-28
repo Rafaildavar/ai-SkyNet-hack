@@ -1,10 +1,10 @@
 """Проверки результата сохранения через публичные методы учебного сервиса."""
 from copy import deepcopy
+from inspect import signature
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock
 
-from training_service.agents import NeuralDeep, run_agents
 from training_service.analysis import mock_analysis
 from training_service.courses import COURSES
 from training_service.store import Conflict, Store
@@ -17,7 +17,20 @@ REVISE = [
 ]
 
 
+def isolated_store(path, analytics_root=None):
+    options = {}
+    parameters = signature(Store).parameters
+    if "provider" in parameters:
+        from training_service.agents import NeuralDeep
+        options["provider"] = NeuralDeep()  # Принудительный офлайн даже при наличии ключа в .env.
+    if "analytics_root" in parameters:
+        options["analytics_root"] = analytics_root or path.parent
+    return Store(path, **options)
+
+
 def mentor_trace():
+    from training_service.agents import run_agents
+
     analysis = mock_analysis(COURSES["support"], [1, 2, 0])
     before = deepcopy(analysis)
     note = {"id": "F2", "turn": "T4", "source": "s4", "observation": "Совет повторяет уже сделанный шаг."}
@@ -75,6 +88,13 @@ def review_case(name, store):
                 f = findings[i]
                 practice.append({"course": "support", "criterion": f["criterion"], "title": f["title"]})
         saved = (target.get("review") or {}).get("saved")
+        # Новые версии хранят также якорь и время назначения. Сверяем их с решением.
+        active_decisions = [d for d in resolved if d["verdict"] != "ok"]
+        for expected_task, actual_task, d in zip(practice, target.get("practice", []), active_decisions):
+            if "turn" in actual_task:
+                expected_task["turn"] = d["turn"]
+            if "saved" in actual_task:
+                expected_task["saved"] = saved
         expected[ATTEMPT] = initial | {
             "status": "reviewed", "score": expected_score, "errorCount": len(practice), "practice": practice,
             "review": {"decisions": resolved, "score": expected_score, "saved": saved},
@@ -99,7 +119,7 @@ def review_benchmark():
     for name in ("confirm", "revise", "incomplete", "unknown-turn", "missing-reason", "second-review"):
         with TemporaryDirectory() as folder:
             try:
-                rows.append(review_case(name, Store(Path(folder) / "study.sqlite3", NeuralDeep())))
+                rows.append(review_case(name, isolated_store(Path(folder) / "study.sqlite3")))
             except Exception as exc:
                 rows.append({"id": name, "pass": False, "error": f"{type(exc).__name__}: {exc}"})
     return rows

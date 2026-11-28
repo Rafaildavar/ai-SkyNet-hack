@@ -4,6 +4,9 @@ from math import comb
 from statistics import mean
 
 
+ABSENT = "нет вывода"
+
+
 def fraction(right, total):
     return {"right": right, "total": total, "rate": right / total if total else None}
 

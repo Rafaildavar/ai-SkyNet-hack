@@ -1,0 +1,20 @@
+{
+  "min_reviews_per_arm": 20,
+  "min_audited_positives_per_arm": 5,
+  "min_audited_negatives_per_arm": 5,
+  "min_time_saving": 0.25,
+  "min_calls_per_arm": 20,
+  "min_followups_per_arm": 5,
+  "min_followup_coverage": 0.8,
+  "min_training_assignments": 20,
+  "min_paired_attempts": 10,
+  "min_completion": 0.8,
+  "min_mean_gain_points": 10,
+  "min_requests_per_platform": 100,
+  "max_error_rate": 0.02,
+  "max_p95_ms": 2000,
+  "min_topic_labels_per_class": 3,
+  "min_topic_macro_f1": 0.8,
+  "min_agent_audits_per_platform": 20,
+  "min_grounded_share": 0.95
+}
