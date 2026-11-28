@@ -59,6 +59,9 @@ def local_plan(s):
             return "result", question
     if s.get("exercise") and re.search("задани|вопрос|ответ|услови|шаг|сделать|заполн|выбр|здесь", question):
         return "exercise", question
+    if (s["page"] == "program" and re.search("программ|срок|назнач|следующ|мой|меня", question)) or re.search(
+            "у меня.{0,24}(программ|назнач)|какой.{0,10}срок.{0,15}(назнач|обуч)", question):
+        return "progress", question
     if re.search("сколько.{0,40}попыт|количеств.{0,24}попыт", question):
         return "progress", question
     if re.search("рассчит|рассчиты|считает|считают|начисл", question) and re.search("оценк|балл", question):

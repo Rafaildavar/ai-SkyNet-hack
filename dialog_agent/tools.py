@@ -43,13 +43,23 @@ def guide(query):
                       "Код берёт худший вердикт по каждому затронутому критерию, учитывает его вес и переводит результат в баллы из 100. "
                       "Полное выполнение даёт весь вес, частичное — половину, пропуск — ноль. После решения руководителя итог пересчитывается.", "history")]
     for key, path, route in files:
+        if key != "guide":
+            sections = re.split(r"(?m)^#{1,3} (.+)$", path.read_text(encoding="utf-8"))
+            for i, (heading, body) in enumerate(zip(sections[1::2], sections[2::2])):
+                body = body.strip().replace("**", "")
+                if body and not body.startswith("ФИО"):
+                    sources.append(Source(f"{key}.{i}", heading.strip(), body[:2500], route))
+            continue
         title = ""
         for i, paragraph in enumerate(re.split(r"\n\s*\n", path.read_text(encoding="utf-8"))):
             if paragraph.startswith("#"):
                 title = paragraph.strip("# ")
             elif title and not paragraph.startswith("```"):
                 sources.append(Source(f"{key}.{i}", title, paragraph.strip()[:2500], route))
-    return rank(sources, query)[:5]
+    # В открытой методике точное название компетенции важнее общих слов вопроса.
+    matching_sections = [s for s in sources if not s.id.startswith("guide.") and s.id != "grading"
+                         and words(s.title) and words(s.title) <= words(query)]
+    return (rank(matching_sections, query) + [s for s in rank(sources, query) if s not in matching_sections])[:5]
 
 
 def courses(query):
