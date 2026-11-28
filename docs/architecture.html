@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Архитектура SkyNet Signal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: инженерная схема для защиты — спокойно, точно, каждая цифра с источником
+   IDEA: одна тонкая линия, по которой едет звонок: станции-агенты, внизу — где результат используют люди
+   PICTURE: монохромная SVG-схема, единственный залитый элемент — решение руководителя
+   COLOUR and TYPE: только чернила и серый на белом (ночью наоборот), без цветового кодирования; Figtree
+   LAYOUT: заголовок и итог сверху, схема во всю ширину, ниже спокойные карточки блоков и сводная таблица */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#0b0d12,#eef1f6);--mute:light-dark(#6a7180,#8f98a8);
+  --line:light-dark(#e6e8ec,#232935);--stroke:light-dark(#c6cbd3,#3a4252);--card:light-dark(#fafafb,#13171f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+.band{padding:clamp(32px,5vw,72px) max(5vw,16px)}.wrap{max-width:1200px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,50px);line-height:1.06;font-weight:800;letter-spacing:-.02em;margin:0 0 16px;text-wrap:balance;max-width:20ch}
+h2{font-size:clamp(22px,2.6vw,28px);line-height:1.15;font-weight:800;letter-spacing:-.01em;margin:0 0 8px;text-wrap:balance}
+h3{font-size:17px;line-height:1.25;margin:0;font-weight:800}
+p{margin:0 0 10px;max-width:68ch}.lead{font-size:17px;color:var(--mute)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:18px 32px;margin:32px 0 0;padding:20px 0;border-block:1px solid var(--line)}
+.kpis b{display:block;font-size:clamp(24px,2.8vw,30px);font-weight:800;line-height:1.1;letter-spacing:-.01em;white-space:nowrap}.kpis span{color:var(--mute);font-size:14px}
+.fig{margin:40px 0 0}.fig svg{display:block;width:100%;height:auto;color:var(--ink)}figcaption{color:var(--mute);font-size:14px;margin-top:14px;max-width:90ch}
+.scroll{position:sticky;top:0;z-index:2;background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.scroll .wrap{display:flex;gap:4px;overflow-x:auto}
+.scroll a{flex:none;color:var(--mute);text-decoration:none;font-weight:600;font-size:14px;padding:10px 14px;border-radius:999px;min-height:44px;display:flex;align-items:center}
+.scroll a:hover,.scroll a:focus-visible{color:var(--ink);background:var(--card);outline:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px;margin-top:24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px}
+.card .who{display:block;font-size:13px;color:var(--mute);margin:6px 0 14px}
+.card dl{margin:0;display:grid;gap:12px}.card dt{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}.card dd{margin:3px 0 0;font-size:15px}
+.card dd.imp{font-weight:600}
+section.band+section.band,#sections>section{border-top:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;margin-top:18px;font-size:15px}th,td{text-align:left;padding:12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);font-weight:600}td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.loop{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:24px}
+.loop div{padding:18px 16px 0 0;border-top:1px solid var(--stroke);position:relative}
+.loop div::before{content:"";position:absolute;top:-5px;left:0;width:9px;height:9px;border-radius:50%;background:var(--bg);border:1.5px solid var(--ink)}
+.loop b{display:block}.loop span{font-size:14px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(min-width:900px){html{scroll-padding-top:72px}}
+@media(max-width:899px){.scroll{position:static}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>SkyNet Signal: каждый звонок разобран, каждый вывод — с репликой</h1>
+  <p class="lead">Запись или расшифровка звонка проходит граф из шести агентов. Руководитель подтверждает выводы, оператор получает реплику и фразу для следующего раза, а повторная ошибка уходит в тренажёр Академии. Всё работает локально, LLM подключается по желанию.</p>
+  <div class="kpis">
+    <div><b>1% → 100%</b><span>разговоров под контролем вместо ручной выборки</span></div>
+    <div><b>13,4 млн ₽</b><span>годовой эффект, базовый сценарий финмодели</span></div>
+    <div><b>4-й месяц</b><span>окупаемость с учётом пилота</span></div>
+    <div><b>0,62 ₽</b><span>минута анализа на своём сервере (у вендоров 1,25–7 ₽)</span></div>
+  </div>
+  <figure class="fig">
+    <svg viewBox="0 0 1200 560" role="img" aria-label="Схема: запись, расшифровка или звонок ИИ-менеджера проходят распознавание голоса и граф агентов — тема, факты, клиент, скрипт, компетенции, мета-агент. Руководитель подтверждает выводы, результат уходит в рабочее место, Академию и финансового агента. LLM по желанию, качество проверяет отдельный стенд">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 9 5 1 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+      <g font-family="Figtree,system-ui,sans-serif" fill="currentColor">
+        <!-- подписи уровней -->
+        <g font-size="11" font-weight="600" letter-spacing="1.2" fill="var(--mute)">
+          <text x="40" y="30">ВХОД</text><text x="290" y="30">РАЗБОР ЗВОНКА</text><text x="40" y="250">РЕШЕНИЕ</text><text x="40" y="372">ГДЕ ИСПОЛЬЗУЮТ</text>
+        </g>
+        <!-- входы: три источника сходятся в одну линию -->
+        <g font-size="14">
+          <text x="40" y="78">Запись звонка</text><text x="40" y="128">Расшифровка с ролями</text><text x="40" y="178">Звонок ИИ-менеджера</text>
+        </g>
+        <g fill="none" stroke="var(--stroke)" stroke-width="1.2">
+          <path d="M190 73C240 73 240 150 290 150"/><path d="M212 123C250 123 250 150 290 150"/><path d="M206 173C250 173 250 150 290 150"/>
+        </g>
+        <!-- главная линия -->
+        <path d="M290 150H1110" stroke="currentColor" stroke-width="1.6"/>
+        <!-- граф агентов: скобка и LLM -->
+        <path d="M420 100V92H960V100" fill="none" stroke="var(--stroke)" stroke-width="1"/>
+        <text x="690" y="82" font-size="12" text-anchor="middle" fill="var(--mute)">граф агентов LangGraph · каждый вывод со ссылкой на реплику</text>
+        <g transform="translate(980 52)"><rect width="190" height="30" rx="15" fill="none" stroke="var(--stroke)" stroke-dasharray="4 4"/><text x="95" y="20" font-size="12" text-anchor="middle" fill="var(--mute)">LLM по желанию, можно локальную</text></g>
+        <!-- станции -->
+        <g text-anchor="middle">
+          <g font-size="14" font-weight="800">
+            <text x="320" y="128">Голос</text><text x="440" y="128">Тема</text><text x="560" y="128">Факты</text><text x="680" y="128">Клиент</text><text x="800" y="128">Скрипт</text><text x="920" y="128">Компетенции</text><text x="1060" y="128">Мета-агент</text>
+          </g>
+          <g font-size="12" fill="var(--mute)">
+            <text x="320" y="180">GigaAM · роли</text><text x="440" y="180">7 тем</text><text x="560" y="180">C1–C7</text><text x="680" y="180">тон · СВАТ</text><text x="800" y="180">S1–S9</text><text x="920" y="180">K1–K12</text><text x="1060" y="180">оценку считает код</text>
+          </g>
+          <g fill="var(--bg)" stroke="currentColor" stroke-width="1.6">
+            <circle cx="320" cy="150" r="7"/><circle cx="440" cy="150" r="7"/><circle cx="560" cy="150" r="7"/><circle cx="680" cy="150" r="7"/><circle cx="800" cy="150" r="7"/><circle cx="920" cy="150" r="7"/>
+            <rect x="1036" y="141" width="48" height="18" rx="9"/>
+          </g>
+        </g>
+        <!-- решение руководителя: единственный залитый элемент -->
+        <path d="M1060 190V232" stroke="currentColor" stroke-width="1.6" marker-end="url(#ar)"/>
+        <rect x="930" y="238" width="230" height="58" rx="12" fill="currentColor"/>
+        <text x="1045" y="263" font-size="14" font-weight="800" text-anchor="middle" fill="var(--bg)">Решение руководителя</text>
+        <text x="1045" y="282" font-size="12" text-anchor="middle" fill="var(--bg)" opacity=".75">подтвердить · уточнить · снять</text>
+        <text x="40" y="272" font-size="14" fill="var(--mute)" style="max-width:600px">ИИ предлагает — человек решает. Вывод без ссылки на существующую реплику не принимается.</text>
+        <!-- шина к потребителям -->
+        <path d="M1045 296V330H230V392M640 330V392M990 330V392" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+        <g fill="none" stroke="var(--stroke)" stroke-width="1.2">
+          <rect x="40" y="398" width="380" height="96" rx="12"/><rect x="460" y="398" width="360" height="96" rx="12"/><rect x="860" y="398" width="300" height="96" rx="12"/>
+        </g>
+        <g font-size="15" font-weight="800">
+          <text x="62" y="430">Рабочее место руководителя</text><text x="482" y="430">Академия и учебный помощник</text><text x="882" y="430">FinAgent v2</text>
+        </g>
+        <g font-size="12.5" fill="var(--mute)">
+          <text x="62" y="454">разбор звонка · аналитика · A/B-тесты</text><text x="62" y="474">обучение команды · экономика · порт 8101</text>
+          <text x="482" y="454">тренажёр · тесты · работа над ошибками</text><text x="482" y="474">вход по личному коду · порт 8091</text>
+          <text x="882" y="454">эффект, ROI, окупаемость</text><text x="882" y="474">ответы на «а что если…»</text>
+        </g>
+        <path d="M420 446H452" stroke="var(--mute)" stroke-width="1.2" marker-end="url(#ar)" color="var(--mute)"/>
+        <text x="436" y="512" font-size="12" text-anchor="middle" fill="var(--mute)">ошибка → тренировка</text>
+        <!-- стенд качества -->
+        <path d="M40 532H1160" stroke="var(--stroke)" stroke-width="1" stroke-dasharray="3 5"/>
+        <text x="40" y="554" font-size="12.5" fill="var(--mute)">Стенд качества: отложенные наборы, эталоны и тесты всех сервисов проверяют каждую станцию</text>
+      </g>
+    </svg>
+    <figcaption>Звонок проходит одну линию: распознавание голоса, затем граф агентов. Мета-агент принимает вывод, только если у него есть ссылка на существующую реплику; итоговую оценку считает код, не модель. Решение по каждому замечанию остаётся за руководителем.</figcaption>
+  </figure>
+</div></header>
+
+<nav class="scroll" aria-label="Разделы"><div class="wrap" style="padding:8px max(5vw,16px)">
+  <a href="#analysis">Разбор звонка</a>
+  <a href="#voice">Голос</a>
+  <a href="#workplace">Рабочее место</a>
+  <a href="#academy">Академия</a>
+  <a href="#finance">Экономика</a>
+  <a href="#quality">Качество и данные</a>
+  <a href="#summary">Сводка</a>
+</div></nav>
+
+<main>
+  <section class="band" id="loop"><div class="wrap">
+    <h2>Замкнутый цикл: от звонка до нового стандарта</h2>
+    <p class="lead">Ценность не в отдельном разборе, а в том, что ошибка перестаёт повторяться и это видно в цифрах.</p>
+    <div class="loop" id="loopSteps"></div>
+  </div></section>
+  <div id="sections"></div>
+  <section class="band" id="summary"><div class="wrap">
+    <h2>Сводка: блок, пользователь, рычаг эффекта</h2>
+    <p class="lead">Суммы — базовый сценарий финмодели команды (docs/finance, версия 3 от 28.11.2026), годовой эффект при полной нагрузке.</p>
+    <table class="stack"><thead><tr><th>Рычаг эффекта</th><th>Какие блоки дают</th><th>Механика</th><th>₽ в год</th></tr></thead><tbody id="levers"></tbody></table>
+    <p class="note" style="margin-top:12px">Затраты — 2,64 млн ₽ в год и 1,0 млн ₽ на внедрение. Безубыточность — одно дополнительное подключение в месяц на менеджера из ~75. Все звонки, сотрудники и попытки в демо учебные; качество моделей измерено на учебных наборах, для пилота нужна разметка реальных разговоров SkyNet.</p>
+  </div></section>
+</main>
+
+<script>
+{
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LOOP = [
+  ["Звонок", "запись, расшифровка или ИИ-менеджер"],
+  ["Разбор агентами", "выводы с номерами реплик"],
+  ["Решение руководителя", "подтвердил, уточнил или снял"],
+  ["Обратная связь", "реплика и фраза для следующего раза"],
+  ["Тренировка", "Академия даёт сценарий по ошибке"],
+  ["Проверка повтора", "повторилась ли ошибка через две недели"],
+  ["Стандарт", "фраза-победитель A/B-теста"]
+];
+document.getElementById("loopSteps").innerHTML = LOOP.map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
+
+const SECTIONS = [
+ {id: "analysis", c: "var(--blue)", title: "Разбор звонка: граф из шести агентов", lead: "Ядро продукта. Каждый узел читает реплики и пишет выводы со ссылками T1, T2…; следующий узел получает выводы предыдущих.", blocks: [
+  {t: "Тема обращения", who: "РОП, аналитика тем, A/B-тесты", what: "Относит звонок к одной из 7 тем: пропал интернет, низкая скорость, роутер, дорогой тариф, расторжение, подключение и смена тарифа, другое.", how: "Первые две реплики клиента по делу (приветствия «Алло», «Да, здравствуйте» пропускаются). TF-IDF по символам и словам + логистическая регрессия; без scikit-learn — наивный Байес. Уверенность ниже 0,3 помечается для проверки. С LLM — тема и суть запроса.", imp: "Показывает, в какой теме команда теряет клиентов, и направляет звонок в нужный A/B-тест. Отложенный набор: 36/42 обращений, Macro-F1 0,86 (прежняя модель — 27/42)."},
+  {t: "Факты и правила C1–C7", who: "Супервайзер, оператор", what: "Проверяет обязательное: представился и идентифицировал клиента, выяснил задачу, ответил на каждый вопрос, назвал полную цену до согласия, условия совпадают с каталогом, есть резюме и срок, тон.", how: "Детерминированные правила по фактам из текста: суммы, вопросы и их тип, согласие, акции, номер заявки. Каталог тарифов с источником и датой. Вердикт ok / partial / miss / check; критичные C3–C5 — обязательные, LLM их не переписывает.", imp: "Ловит самую дорогую ошибку — клиент согласился, а цену после акции не услышал. На учебных отложенных звонках нарушения C3–C5: полнота 5/5, точность 5/5."},
+  {t: "Клиент: чего хочет и в каком он состоянии", who: "Оператор, супервайзер, РОП", what: "Потребности, состояние и вовлечённость 0–100 по каждой реплике, тональность по словам (негатив / нейтрально / позитив), возражения и как их отработали по СВАТ, риски и следующее действие.", how: "Словари и плейбук возражений, голосовые признаки, если есть запись. Тональность — классификатор на размеченных репликах: траектория начало → конец и самый негативный момент со ссылкой на реплику.", imp: "Объясняет, почему клиент не купил или ушёл, и даёт готовые фразы «как убедить». Тональность на отложенных репликах — 42/45, Macro-F1 0,93."},
+  {t: "Скрипт S1–S9", who: "Супервайзер, оператор", what: "Отмечает шаги скрипта продаж: выполнен, частично, пропущен — с репликой-основанием.", how: "Правила по индикаторам каждого шага с учётом темы и возражений клиента.", imp: "Видно, какие шаги команда пропускает чаще всего; это входные индикаторы для компетенций."},
+  {t: "Компетенции K1–K12 и профит", who: "Супервайзер, РОП, оператор", what: "Баллы 1–7 по чек-листу организаторов и итоговый «профит».", how: "Таблица индикаторов чек-листа плюс голос оператора (ровность, повышение голоса). LLM может сдвинуть балл не больше чем на ±2.", imp: "Прозрачная оценка навыков вместо субъективной: основа карточек сотрудников и плана развития."},
+  {t: "Мета-агент и арбитраж", who: "Все: гарантия доверия к выводу", what: "Собирает итоговый разбор, нумерует выводы, считает оценку из 100 и категорию звонка.", how: "Отбрасывает ссылки на несуществующие реплики и неизвестные критерии; вывод без основания получает check. Обязательный вердикт правила сохраняется при споре с LLM. Режимы local / hybrid / llm, при сбое LLM — local с пометкой.", imp: "Ни одного вывода «из воздуха»: руководитель за один клик видит, на чём он основан. Оценку вычисляет код."}
+ ]},
+ {id: "voice", c: "var(--red)", title: "Голос: запись → текст, роли и эмоции", lead: "Работает на своём компьютере или сервере, запись удаляется после разбора.", blocks: [
+  {t: "Распознавание и роли", who: "Супервайзер, ИИ-менеджер", what: "Переводит запись звонка в расшифровку с ролями «Оператор» и «Клиент» и таймкодами.", how: "GigaAM-v4 (SberDevices, MIT) со встроенным VAD; стерео из телефонии даёт точные роли, моно разделяется по высоте тона и тембру. 4 минуты разговора — около 10 с на MacBook.", imp: "Разбирать можно все звонки, а не только расшифрованные вручную. WER 1,85–1,99% на 29 диалогах; роли в моно верны для 79% времени речи."},
+  {t: "Признаки голоса и эмоции", who: "Супервайзер", what: "Громкость, тон, темп, паузы, перебивания каждой реплики относительно обычной манеры того же человека.", how: "Порог ±6,5 дБ откалиброван на открытом корпусе RESD в телефонном качестве; GigaAM-Emo вместе с правилом громкости. Нейросеть Aniemore проверена и не принята: на независимых диалогах угадывает на уровне случайного.", imp: "Раздражение клиента: точность 0,88, F1 0,73. Ровность голоса оператора влияет на K10–K11."}
+ ]},
+ {id: "workplace", c: "var(--blue)", title: "Рабочее место руководителя", lead: "Веб-интерфейс в стиле Liquid Glass. Вход по логину, права из учётки: супервайзер видит свой отдел, РОП — всех.", blocks: [
+  {t: "Главное сейчас и разбор звонка", who: "Супервайзер, РОП", what: "Три приоритетные проблемы недели со ссылками на звонки; очередь разборов, карточки замечаний, решение по каждому и сохранение разбора для оператора.", how: "Сводка по выборке звонков, фильтры по периоду и отделу, прямые ссылки вида #review/D-1042/C4. Сохранение доступно, когда решены все замечания.", imp: "Время супервайзеров (E1): разбор из прослушивания превращается в проверку готовых выводов."},
+  {t: "Аналитика команды и сотрудники", who: "РОП", what: "19 графиков по пяти вопросам: потери клиентов и выручки, шаги скрипта, сложные разговоры, навыки, результат обратной связи. Сравнение двух сотрудников.", how: "Данные разбора каждого звонка; в демо — учебная выборка из 729 звонков, 3 отделов, 12 менеджеров за 4 недели.", imp: "Видно, у кого и в какой теме проседает конверсия — коучинг адресный."},
+  {t: "A/B-тесты подходов", who: "Супервайзер, РОП", what: "Проверка одной фразы для одного типа клиента; система сама находит удачные фразы менеджеров.", how: "Проверка дизайна до запуска (сумма из каталога, гипотеза, объём, пересечения), деление блоками по 2–3 дня, оценка Мантеля — Хензеля, для ИИ-менеджера — сэмплирование Томпсона.", imp: "Победившая фраза становится стандартом: главный рычаг подключений (E2)."},
+  {t: "Письмо менеджеру и обучение команды", who: "РОП, менеджер", what: "Письмо от имени РОПа: что получается, две точки роста с фразой и упражнением. Вкладка обучения: прохождение, средний балл, попытки на решение.", how: "Отправка через SMTP организации после подтверждения; данные Академии по API.", imp: "Обратная связь доходит до каждого, а не до одного из ста."},
+  {t: "Экономика пилота", who: "РОП, руководство SkyNet", what: "Сценарии финмодели: эффект, затраты, ROI, окупаемость, разбивка E1–E5, упущенная выручка по звонкам; вопросы финансовому агенту.", how: "Снимок FinAgent v2 по данным финмодели; ответ агента со ссылками на вводные.", imp: "Решение о пилоте принимается по цифрам, которые можно пересчитать."}
+ ]},
+ {id: "academy", c: "var(--green)", title: "Академия и учебный помощник", lead: "Отдельный сервис для сотрудников: вход по личному коду, своё хранилище SQLite.", blocks: [
+  {t: "Тренажёр, тесты и работа над ошибками", who: "Менеджер, оператор; супервайзер проверяет", what: "Учебные диалоги и кейсы (например, рассчитать первый платёж). Подтверждённое руководителем замечание превращается в тренировку.", how: "Оценка по тем же критериям, что и звонки; журнал команды с решениями руководителя; успешная отработка закрывает рекомендацию.", imp: "Ошибка отрабатывается до следующего живого звонка — рычаги подключений (E2) и удержания (E4)."},
+  {t: "Учебный помощник (чат)", who: "Менеджер, оператор", what: "Объясняет задание, разбирает конкретную реплику своей попытки, предлагает формулировку и открывает исходный диалог.", how: "Граф LangGraph: выбор инструмента из закрытого списка (методика и методичка продаж, курсы, критерии, задание, прогресс, результат) → чтение источника → ответ → проверка ссылок и чисел. Только чтение; без LLM — локальный маршрут.", imp: "Сотрудник учится сам, без отвлечения супервайзера. Отвечает по методичке продаж, скрипту и чек-листу. Эталон из 31 сценария, включая живые формулировки сотрудников: 32/32 хода без модели."}
+ ]},
+ {id: "finance", c: "var(--amber)", title: "FinAgent v2: экономика по вопросу", lead: "Модуль finance_agent: тот же снимок для сайта, что и скрипт v1, плюс ответы на вопросы руководителя.", blocks: [
+  {t: "Финансовый агент", who: "РОП, финансовый директор, жюри", what: "Отвечает на вопросы вида «что будет с затратами, если GPU станет 120 000 ₽» и «какая статья даёт самый большой эффект».", how: "Модель выбирает инструменты (метрики, вводные, сравнение с пилотом, симуляция одного допущения), Python считает суммы; не больше шести обращений к модели, иначе локальный расчёт.", imp: "Гипотезу проверяют за секунды и по тем же формулам, что в Excel-модели: 4/4 контрольных вопроса совпали с расчётом v1."}
+ ]},
+ {id: "quality", c: "var(--red)", title: "Качество, данные и безопасность", lead: "Сквозные блоки, без которых выводам нельзя доверять.", blocks: [
+  {t: "Стенд оценки", who: "Команда разработки, жюри", what: "Эталоны вердиктов, отложенные звонки, темы и тональность, оценивание обучения, помощник, A/B-формулы.", how: "python -m evals, evals text, evals dialog; лидерборд по версиям и прогон без scikit-learn и без LLM.", imp: "Каждое улучшение измеряется, а не заявляется; видно и ограничения — например, сценарий closed-address."},
+  {t: "Данные и приватность", who: "Служба безопасности SkyNet", what: "Звонки, адреса и номера обрабатываются локально; облачная LLM — только с маскированием.", how: "Сервер слушает 127.0.0.1, пароли — PBKDF2, роли из учётки, запись удаляется после разбора, ключи только на сервере.", imp: "Можно запускать на реальных звонках без передачи записей вендору."}
+ ]}
+];
+document.getElementById("sections").innerHTML = SECTIONS.map(s => `<section class="band" id="${s.id}"><div class="wrap">
+  <h2>${esc(s.title)}</h2><p class="lead">${esc(s.lead)}</p>
+  <div class="grid">${s.blocks.map(b => `<article class="card"><h3>${esc(b.t)}</h3><span class="who">Для кого: ${esc(b.who)}</span>
+    <dl><div><dt>Что делает</dt><dd>${esc(b.what)}</dd></div><div><dt>Как работает</dt><dd>${esc(b.how)}</dd></div><div><dt>Импакт</dt><dd class="imp">${esc(b.imp)}</dd></div></dl></article>`).join("")}</div>
+</div></section>`).join("");
+
+const LEVERS = [
+  ["E2. Подключения через менеджеров", "Факты C4, компетенции, A/B-тесты, Академия", "+4% подключений: 3 в месяц на менеджера × 7 800 ₽ × маржа 55%", "7,68 млн"],
+  ["E4. Удержание при отключении", "Клиент (возражения, риски), A/B для «хочет уйти», Академия", "+2 п.п. удержанных из звонков об отключении", "2,93 млн"],
+  ["E3. Полная цена до согласия", "Факты C4–C5, каталог тарифов", "меньше отказов после окончания акции", "1,74 млн"],
+  ["E1. Время супервайзеров", "Граф разбора, рабочее место", "проверка готовых выводов вместо прослушивания; зачтено 50%", "0,79 млн"],
+  ["E5. Повторные обращения", "Факты C2, C6, темы обращений", "задача клиента выяснена, есть срок и номер заявки", "0,30 млн"],
+  ["Итого", "", "базовый сценарий, при полной нагрузке", "13,44 млн"]
+];
+document.getElementById("levers").innerHTML = LEVERS.map(r => `<tr${r[0] === "Итого" ? ' style="font-weight:800"' : ""}><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td class="n">${esc(r[3])}</td></tr>`).join("");
+}
+</script>
+</body>
+</html>
