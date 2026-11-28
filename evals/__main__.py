@@ -113,6 +113,9 @@ def checks(report):
 
 
 def run():
+    if sys.argv[1:2] == ["dialog"]:
+        from .dialog_agent import main
+        return main(sys.argv[2:])
     if sys.argv[1:2] == ["probe"]:
         from .probe import main
         return main(sys.argv[2:])
@@ -122,7 +125,7 @@ def run():
     if sys.argv[1:2] == ["system"]:
         from .system import main
         return main(sys.argv[2:])
-    parser = argparse.ArgumentParser(description="Бенчмарки SkyNet Signal. Дополнительные команды: system, probe, pilot (у каждой есть --help).")
+    parser = argparse.ArgumentParser(description="Бенчмарки SkyNet Signal. Дополнительные команды: system, probe, pilot, dialog (у каждой есть --help).")
     parser.add_argument("command", choices=("run", "board"), nargs="?", default="run")
     parser.add_argument("--version", default="local", help="Метка строки лидерборда и имя JSON.")
     parser.add_argument("--out", type=Path, default=RESULTS, help="Каталог отчётов.")
