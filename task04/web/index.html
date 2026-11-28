@@ -64,18 +64,42 @@ textarea{min-height:76px;resize:vertical}
   #sectionItems button[aria-current=true]{color:#fff;background:#26325a}
 }
 .wrap{padding:16px max(4vw,16px) 48px;max-width:1440px;margin:0 auto}
-.queue{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}
+#queue{margin-block:14px 20px}
+.queue-head,.manager-line{display:grid;grid-template-columns:minmax(10em,2fr) repeat(3,minmax(5em,1fr));gap:8px 16px;align-items:baseline}
+.queue-head{padding:4px 16px;color:var(--mute);font-size:13px}
+.manager-group{border-top:1px solid var(--line)}
+.manager-group:last-child{border-bottom:1px solid var(--line)}
+.manager-group>summary{cursor:pointer;padding:12px 16px;background:var(--card)}
+.manager-group>summary:hover,.queue-call:hover,.queue-call:has([aria-current=page]){background:var(--soft)}
+.manager-line,.queue-head{font-variant-numeric:tabular-nums}
+.manager-line strong{font-size:16px}.manager-line small{font-size:13px;color:var(--mute);margin-left:8px;font-weight:400}
+.manager-line span{font-weight:650}.manager-line .mobile-label{display:none}
+.manager-line strong::before{content:"";display:inline-block;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 10px 2px 0}
+.manager-group[open] .manager-line strong::before{transform:rotate(45deg)}
+.manager-group>summary::-webkit-details-marker{display:none}
+.manager-content{margin:0 16px 12px 33px}
+.queue-call{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 16px;padding:9px 0;border-bottom:1px solid var(--line)}
+.queue-call a,.review-link{color:var(--link-ink);text-underline-offset:.2em}
+.queue-call a{flex:1 1 16em}
+.queue-call small{color:var(--mute)}
+.review-fold{padding-block:3px;border-bottom:1px solid var(--line)}
+.review-fold>summary{cursor:pointer;padding:8px 0;font-weight:650}
+.review-fold>summary small{color:var(--mute);font-weight:500}
+.call-result{margin-left:8px}
+@media(max-width:640px){
+  .queue-head{display:none}
+  .manager-line{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 6px}
+  .manager-line strong{grid-column:1/-1}
+  .manager-line span{font-size:13px}.manager-line .mobile-label{display:inline;font-weight:400}
+  .manager-content{margin-inline:12px}
+}
 .filters{display:flex;flex-wrap:wrap;gap:8px 12px;margin-bottom:12px;align-items:end}
 .filters label{display:grid;gap:2px;max-width:100%;color:var(--mute);font-size:13px;font-weight:600}
 #modeSel,.filters select{width:auto;max-width:100%;min-height:36px;padding:4px 8px;border:1px solid var(--control-line);border-radius:5px;background:var(--card);color:var(--ink);font-size:14px;font-weight:500;cursor:pointer}
+#filters select{min-height:44px}
 .filters select:hover,#modeSel:hover{border-color:var(--ink)}
 .filters select{max-width:min(100%,18rem)}
-@media(max-width:560px){#filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#filters label:last-child{grid-column:1/-1}#filters select{width:100%;max-width:100%}.filters select,#modeSel{font-size:16px}}
-.qi .pill{display:inline-block;margin:6px 6px 0 0}
-.qi{flex:none;width:250px;text-align:left;border:1px solid var(--line);border-radius:14px;padding:11px 13px;scroll-snap-align:start;font-weight:500;background:var(--card)}
-.qi[aria-current=true]{border-color:light-dark(#687d9e,#8399bb);background:light-dark(#eef3fb,#1c2844)}
-.qi:focus-visible{outline-offset:-4px}
-.qi b{display:block;font-size:15px;line-height:1.25}.qi small{color:var(--mute);display:block;font-size:13px}
+@media(max-width:560px){#filters{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}#filters select{width:100%;max-width:100%}.filters select,#modeSel{font-size:16px}}
 .st{display:inline-block;font-size:13px;color:var(--mute);margin-top:6px}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;margin-top:16px;align-items:start}
 #reviewDetails[hidden]{display:none}
@@ -151,6 +175,21 @@ a.pill{color:var(--link-ink);text-decoration:underline}
 .bar{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:14px}
 .bar div{height:12px;background:var(--soft);border-radius:6px;overflow:hidden}.bar div i{display:block;height:100%;background:var(--brand2)}
 .bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.experiment{padding:20px 0 24px;border-top:2px solid var(--line)}
+.experiment h3{font-size:20px;max-width:70ch}.experiment p{margin:6px 0 12px;max-width:80ch}
+.exp-variants{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 32px;margin:14px 0;padding:14px 16px;background:var(--card)}
+.exp-track{display:block;height:6px;background:var(--line);border-radius:3px;margin:6px 0 12px}.exp-track i{display:block;height:100%;border-radius:inherit;background:var(--brand2)}
+.exp-variants blockquote{margin:6px 0;color:var(--ink);font-size:14px}
+.exp-variants .review-link{font-size:14px}
+.experiment-counts{width:auto;font-variant-numeric:tabular-nums}.experiment-counts :is(th,td){padding-inline:10px}
+.goal-metric summary{cursor:pointer;margin-top:8px}.goal-metric p{max-width:75ch}
+.goal-entry{border-bottom:1px solid var(--line);background:var(--card)}
+.goal-entry>summary{cursor:pointer;padding:12px 16px}
+.goal-entry>summary span{display:block;margin:3px 0 0 16px;color:var(--mute);font-size:14px}
+.goal-body{padding:0 16px 16px}.goal-body p,.goal-body ul{margin:0 0 8px}
+.goal-ref dt{font-weight:650}.goal-ref dt small{color:var(--mute)}
+.goal-ref dd{margin:0 0 9px;max-width:75ch}
+@media(max-width:640px){.exp-variants{grid-template-columns:1fr}.experiment-counts :is(th,td){padding-inline:4px;overflow-wrap:anywhere}}
 .topics-head{margin:8px 0 20px}.topics-head h2{font-size:clamp(24px,3vw,34px)}.topics-head p{margin:6px 0 0}
 .topic-list{background:var(--card);border:1px solid var(--line);border-radius:12px}
 .topic-columns,.topic-row{display:grid;grid-template-columns:minmax(12em,1.4fr) minmax(4em,.35fr) minmax(8em,1fr) minmax(7em,.55fr) 1em;align-items:center;gap:16px;padding:0 20px}
@@ -209,6 +248,7 @@ button.lnk:hover,button.tag:hover{text-decoration-thickness:2px}
 .comp ul{margin:4px 0;padding-left:18px}
 .plan{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:4px 10px;font-size:14px;margin:6px 0}
 .plan span{color:var(--mute);font-weight:700}
+.transcript-timing{margin-left:-34px;margin-bottom:10px}.transcript-timing .timeline{width:100%;margin-left:0!important}
 .timeline{width:calc(100% + 34px);margin-left:-34px !important;height:auto;display:block;margin:4px 0 10px;background:var(--card);border:1.5px solid var(--line);border-radius:10px}
 .timeline [data-turn]{cursor:pointer}
 .spark{width:100%;height:auto;display:block}
@@ -326,8 +366,6 @@ button.lnk:hover,button.tag:hover{text-decoration-thickness:2px}
   .script-compare{padding:14px 10px}
   .script-compare :is(th,td){padding:7px 4px}
   .script-compare td small{display:block;margin:0}
-  #filters label:has(#opSel){grid-column:1/-1;grid-row:1}
-  #filters label:last-child{grid-column:auto}
 }
 .rings{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-start}
 .ring,.gauge{margin:0;display:flex;flex-direction:column;align-items:center;width:110px;text-align:center}.ring figcaption,.gauge figcaption{font-size:12px;font-weight:600;line-height:1.25}.ring small{display:block;color:var(--mute);font-weight:400}
@@ -391,7 +429,7 @@ button.lnk:hover,button.tag:hover{text-decoration-thickness:2px}
   <section id="v-review" hidden>
     <div class="phead"><h2>Очередь разговоров</h2><button id="addDlg">+ Свой диалог</button></div>
     <div class="filters" id="filters"></div>
-    <div class="queue" id="queue"></div>
+    <div id="queue"></div>
     <div id="reviewDetails" hidden>
       <header class="call-head">
         <div><h2 id="dTitle" tabindex="-1"></h2><p class="sub" id="dMeta"></p></div>
@@ -419,7 +457,6 @@ button.lnk:hover,button.tag:hover{text-decoration-thickness:2px}
 
   <section id="v-experiments" hidden>
     <div class="phead"><h2>A/B-тесты подходов</h2><span class="sub">Учебные данные</span></div>
-    <p class="note">Проседающая тема даёт гипотезу, тест проверяет её на операторах и на ИИ-менеджерах. Операторов делим по сменам, ИИ-менеджеру вариант выбирается в каждом звонке, и бандит постепенно отдаёт больше трафика лучшему варианту. Тестируем только честные варианты: скрывать цену или условия ради конверсии нельзя.</p>
     <div id="expList"></div>
   </section>
 
@@ -484,14 +521,14 @@ const VERD = {miss:"Нарушение",partial:"Частично",check:"Нуж
 const VAL = {ok:1,partial:.5,miss:0};
 const CRIT = Object.fromEntries(D.criteria.map(c => [c.id, c]));
 const WHO = {o:"Оператор", c:"Клиент"};
-const MODES = {local: "Тема: ML-классификатор", hybrid: "Тема: LLM"};
+const MODES = {local: "Локальный разбор", hybrid: "Разбор с LLM"};
 
 // Таймкоды для своих диалогов (учебные): ~14 символов в секунду. Для учебных диалогов их считает сервер.
 const withTime = turns => { let sec = 0; return turns.map(t => { const o = {...t, time: fmtT(sec)}; sec += Math.max(2, Math.round(t.text.length / 14)) + 1; return o; }); };
 function fmtT(sec){ return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0"); }
 // Диалоги приходят с сервера уже с номерами реплик, таймкодами и предварительным локальным разбором (pre).
 const dialogs = D.dialogs;
-const S = {filter: "all", op: "", staffZone: "", topic: "", sel: dialogs[0]?.id ?? null, an: {}, active: null, requestedFinding: null, busy: new Set(), reviews: [], view: "dash", dash: {week: "all", dept: "", staffLeft: "", staffRight: ""},
+const S = {filter: "all", op: "", staffZone: "", sel: null, an: {}, active: null, requestedFinding: null, busy: new Set(), reviews: [], view: "dash", dash: {week: "all", dept: "", staffLeft: "", staffRight: ""},
   mode: "local", api: true};
 
 function setBadge(){
@@ -565,8 +602,12 @@ function rate(an, withDecisions){
 }
 const RATE = {1: ["miss", "1 · критично"], 2: ["partial", "2 · есть замечания"], 3: ["ok", "3 · хорошо"]};
 const topicOf = d => (S.an[d.id] && S.an[d.id].topic) || (d.pre && d.pre.topic) || "Другое";
+function savedForStats(d){
+  if (draftRevision.has(S.an[d.id])) return null;
+  return S.reviews.filter(r => r.dialogId === d.id).sort((a, b) => (b.savedAt || "").localeCompare(a.savedAt || ""))[0];
+}
 function dialogRate(d){
-  const saved = S.reviews.filter(r => r.dialogId === d.id).sort((a, b) => b.savedAt.localeCompare(a.savedAt))[0];
+  const saved = savedForStats(d);
   if (saved && saved.rating) return saved.rating;
   if (S.an[d.id]) return rate(S.an[d.id], true);
   if (d.pre) return rate(d.pre, false);
@@ -682,14 +723,14 @@ function status(d){
   return ["", "Не разобран"];
 }
 function reviewStaff(){
-  const names = [...new Set(dialogs.map(d => d.operator))];
+  const names = [...new Set([...D.team.managers.map(m => m.name), ...dialogs.map(d => d.operator)])];
   const calls = D.team.calls.filter(c => S.dash.week === "all" || c.week === +S.dash.week);
   return Dashboard.staffProfiles(names, calls);
 }
 function reviewQueue(){
   const zoneNames = S.staffZone && new Set(reviewStaff().filter(p => p.zone === S.staffZone).map(p => p.name));
   return dialogs.map(x => ({x, r: dialogRate(x), st: status(x)}))
-    .filter(({x, r, st}) => (!zoneNames || zoneNames.has(x.operator)) && (!S.op || x.operator === S.op) && (!S.topic || topicOf(x) === S.topic) && (S.filter === "all" || (S.filter === "new" ? st[0] !== "done" : String(r) === S.filter)))
+    .filter(({x, r, st}) => (!zoneNames || zoneNames.has(x.operator)) && (!S.op || x.operator === S.op) && (S.filter === "all" || (S.filter === "new" ? st[0] !== "done" : String(r) === S.filter)))
     .sort((a, b) => (a.r || 9) - (b.r || 9));
 }
 function selectDialog(id){
@@ -699,7 +740,20 @@ function selectDialog(id){
   S.requestedFinding = null;
 }
 function resetFilters(){
-  S.filter = "all"; S.op = ""; S.staffZone = ""; S.topic = "";
+  S.filter = "all"; S.op = ""; S.staffZone = "";
+}
+function queueHash(){
+  const query = new URLSearchParams();
+  if (S.op) query.set("manager", S.op);
+  if (S.staffZone) query.set("zone", S.staffZone);
+  if (S.filter !== "all") query.set("rating", S.filter);
+  return "#review" + (query.size ? "?" + query : "");
+}
+function openQueue(){
+  selectDialog(null);
+  if (location.hash !== queueHash()) history.pushState(null, "", queueHash());
+  S.view = "review";
+  render();
 }
 function reviewHash(id, criterion, anchor){
   return ["#review", ...[id, criterion, anchor].filter(Boolean).map(encodeURIComponent)].join("/");
@@ -711,7 +765,7 @@ function syncReviewHash(push = false){
     if (active && location.hash === reviewHash(S.sel, active.criterion)) return;
     if (!active && cur()?.turns.some(t => location.hash === reviewHash(S.sel, t.id))) return;
   }
-  const hash = reviewHash(S.sel, target?.criterion, target?.anchor);
+  const hash = S.sel ? reviewHash(S.sel, target?.criterion, target?.anchor) : queueHash();
   if (location.hash !== hash) {
     if (push) history.pushState(null, "", hash);
     else history.replaceState(null, "", hash);
@@ -719,7 +773,8 @@ function syncReviewHash(push = false){
 }
 function openRoute(){
   closeSectionMenu();
-  const [section, id, criterion, ...suffix] = location.hash.slice(1).split("/");
+  const [path, search] = location.hash.slice(1).split("?");
+  const [section, id, criterion, ...suffix] = path.split("/");
   const anchor = suffix.join("/");
   if (section === "analytics") {
     S.view = "analytics"; render(); $("#analytics").focus(); return;
@@ -734,9 +789,16 @@ function openRoute(){
   const d = dialogs.find(x => x.id === id);
   if (d) {
     if (!reviewQueue().some(({x}) => x.id === id)) resetFilters();
+    S.staffZone = ""; S.op = d.operator;
     selectDialog(id);
-  } else if (id) {
-    toast("Звонок по ссылке не найден. Открыта очередь.");
+  } else {
+    selectDialog(null);
+    resetFilters();
+    const query = new URLSearchParams(search);
+    if (reviewStaff().some(p => p.name === query.get("manager"))) S.op = query.get("manager");
+    else if (["red", "amber", "green", "grey"].includes(query.get("zone"))) S.staffZone = query.get("zone");
+    if (["1", "2", "3", "new"].includes(query.get("rating"))) S.filter = query.get("rating");
+    if (id) toast("Звонок по ссылке не найден. Открыта очередь.");
   }
   S.active = null;
   if (d && !anchor && turnTxt(d, criterion)) {
@@ -776,10 +838,54 @@ function render(){
   if (filterField && !filterField.isConnected) document.getElementById(filterField.id)?.focus({preventScroll: true});
 }
 
+function groupBy(items, keyOf){
+  const groups = new Map();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  return groups;
+}
+
+function managerRemarks(calls){
+  const remarks = [];
+  for (const {x} of calls) {
+    const saved = savedForStats(x);
+    const items = saved?.items || (S.an[x.id] || x.pre)?.findings || [];
+    for (const f of items) {
+      if ((effVerdict(f, true) || "check") === "ok") continue;
+      remarks.push({dialog: x.id, criterion: f.criterion, turn: f.focus || f.evidence?.[0], title: f.title});
+    }
+  }
+  if (!remarks.length) return "";
+  const groups = groupBy(remarks, f => f.criterion);
+  return [...groups].sort((a, b) => b[1].length - a[1].length).map(([key, rows]) =>
+    `<details class="review-fold"><summary>${esc(CRIT[key]?.name || key)} <small>· ${rows.length} ${remarkForms[plural.select(rows.length)]}</small></summary>
+      <ul>${rows.map(f => `<li><a class="review-link" href="${esc(reviewHash(f.dialog, f.turn || f.criterion))}">${esc([f.dialog, f.turn].filter(Boolean).join(" · "))}</a> · ${esc(f.title)}</li>`).join("")}</ul></details>`).join("");
+}
+
+function managerQueue(list){
+  if (!list.length) return `<div class="empty" role="status">${S.op ? esc(S.op) + " · " : ""}Нет звонков под этот фильтр. <button id="resetFilters">Сбросить фильтры</button></div>`;
+  const groups = groupBy(list, row => row.x.operator);
+  const headings = ["Критично", "Есть замечания", "Хорошо"];
+  return `<div class="queue-head" aria-hidden="true"><span>Менеджер</span>${headings.map(t => `<span>${t}</span>`).join("")}</div>` +
+    [...groups].map(([name, calls]) => {
+      const counts = [1, 2, 3].map(r => calls.filter(c => c.r === r).length);
+      const unrated = calls.filter(c => !c.r).length;
+      const noun = {one: "звонок", few: "звонка", many: "звонков"}[plural.select(calls.length)];
+      const rows = calls.map(({x, r, st}) => `<div class="queue-call"><a href="${esc(reviewHash(x.id))}" data-dlg="${esc(x.id)}" ${x.id === S.sel ? 'aria-current="page"' : ""}>${esc(x.title)}</a><span class="pill p-${RATE[r]?.[0] || "check"}">${RATE[r]?.[1] || "Без оценки"}</span><small>${esc(x.id)} · ${esc(st[1])}</small></div>`).join("");
+      const remarks = managerRemarks(calls);
+      return `<details class="manager-group" ${S.op === name ? "open" : ""}><summary class="manager-line"><strong>${esc(name)}<small>${calls.length} ${noun}${unrated ? " · без оценки " + unrated : ""}</small></strong>
+        ${counts.map((n, i) => `<span class="${n ? "p-" + RATE[i + 1][0] : "sub"}" aria-label="${headings[i]} · ${n}"><span class="mobile-label">${i === 1 ? "Замечания" : headings[i]} </span>${n}</span>`).join("")}</summary>
+        <div class="manager-content">${rows}${remarks ? `<details class="review-fold"><summary>Замечания по критериям · ${esc(name)}</summary>${remarks}</details>` : ""}</div></details>`;
+    }).join("");
+}
+
 function renderReview(){
   const list = reviewQueue();
-  const changedCall = !list.some(({x}) => x.id === S.sel);
-  if (changedCall) selectDialog(list[0]?.x.id ?? null);
+  const changedCall = !!S.sel && !list.some(({x}) => x.id === S.sel);
+  if (changedCall) selectDialog(null);
   const d = cur(), an = S.an[S.sel];
   $("#findings").inert = $("#final").inert = S.busy.has(S.sel);
   const requested = S.requestedFinding;
@@ -793,29 +899,29 @@ function renderReview(){
   const zone = S.staffZone || staff.find(p => p.name === S.op)?.zone || "";
   const scorePeriod = S.dash.week === "all" ? "весь период" : D.team.weeks[+S.dash.week - 1];
   const filters = [["all","Все звонки"],["1","Критично"],["2","Замечания"],["3","Хорошо"],["new","Не проверены"]];
-  $("#filters").innerHTML = `<label>Показать<select id="ratingSel">${filters.map(([k, l]) =>
-    `<option value="${k}" ${S.filter === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-    <label>Сотрудник · оценка за ${esc(scorePeriod)}<select id="opSel" class="staff-select" data-zone="${zone}">
-      <option value="">Вся очередь</option>
-      <optgroup label="По среднему баллу">${Dashboard.zoneOptions(S.staffZone)}</optgroup>
-      <optgroup label="По сотруднику">${Dashboard.staffOptions(staff, S.op, esc)}</optgroup></select></label>
-    <label>Тема<select id="topSel"><option value="">Все темы</option>${D.topics.map(o => `<option ${S.topic === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`;
-  $("#queue").innerHTML = list.length ? list.map(({x, r, st: [c, t]}) => `<button class="qi" data-dlg="${esc(x.id)}" aria-current="${x.id === S.sel}"><b>${esc(x.title)}</b><small>${esc(x.id)} · ${esc(x.operator)} · ${esc(topicOf(x))}${!S.an[x.id] && x.pre && x.pre.topicUncertain ? " (?)" : ""}</small>${x.recorded ? `<span class="pill recpill">запись · голос</span> ` : ""}${r ? `<span class="pill p-${RATE[r][0]}">${RATE[r][1]}</span> ` : ""}<span class="st ${c}">${t}</span></button>`).join("")
-    : `<div class="empty" role="status">Нет разговоров под этот фильтр. <button id="resetFilters">Сбросить фильтры</button></div>`;
+  $("#filters").innerHTML = `<label>Менеджер<select id="opSel" class="staff-select" data-zone="${zone}">
+      <option value="">Все менеджеры</option>
+      <optgroup label="По среднему баллу за ${esc(scorePeriod)}">${Dashboard.zoneOptions(S.staffZone)}</optgroup>
+      <optgroup label="По имени">${Dashboard.staffOptions(staff, S.op, esc)}</optgroup></select></label>
+    <label>Критичность<select id="ratingSel">${filters.map(([k, l]) =>
+      `<option value="${k}" ${S.filter === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>`;
+  $("#queue").innerHTML = managerQueue(list);
   $("#reviewDetails").hidden = !d;
   if (!d) {
     for (const id of ["dTitle", "dMeta", "transcript", "runBox", "reviewProgress", "findings", "final", "reviewAnalysis"]) document.getElementById(id).replaceChildren();
     return;
   }
-  $("#dTitle").textContent = d.title;
-  $("#dMeta").textContent = `${d.id} · ${d.operator} · ${d.date} · тема: ${topicOf(d)} · ${d.recorded ? "запись звонка" : d.custom ? "свой диалог" : "учебный диалог"}`;
+  const rating = dialogRate(d);
+  $("#dTitle").innerHTML = esc(d.title) + ` <span class="pill call-result p-${RATE[rating]?.[0] || "check"}">${RATE[rating]?.[1] || "Без оценки"}</span>`;
+  $("#dMeta").textContent = `${d.id} · ${d.operator} · ${d.date} · ${d.recorded ? "запись звонка" : d.custom ? "свой диалог" : "учебный диалог"}`;
 
   const act = an && an.findings.find(f => f.id === S.active);
   const mark = {};
   if (an) for (const f of an.findings) { const v = effVerdict(f, true) || "check"; for (const id of f.evidence) { const prev = mark[id]; if (!prev || VAL[v] < (VAL[prev] ?? 2)) mark[id] = v === null ? "check" : v; } }
   const focusedTurn = document.activeElement.closest("#transcript .turn")?.id;
   const cst = an && an.client ? Object.fromEntries(an.client.states.map(x => [x.turn, x])) : {};
-  $("#transcript").innerHTML = (d.channel && d.recorded ? `<p class="note" style="margin:0 0 6px -34px">${esc(d.channel)}</p>` : "") + timeline(d, an) + d.turns.map(t => {
+  const timing = timeline(d, an);
+  $("#transcript").innerHTML = (d.channel && d.recorded ? `<p class="note" style="margin:0 0 6px -34px">${esc(d.channel)}</p>` : "") + (timing ? `<details class="review-fold transcript-timing"><summary>Кто и когда говорит · ${esc(d.operator)}</summary>${timing}</details>` : "") + d.turns.map(t => {
     const cls = ["turn", t.role, mark[t.id] ? "v-" + mark[t.id] : ""].join(" ");
     const st = cst[t.id];
     const db = st && st.byVoice && st.voice && st.voice.dDb !== null && st.voice.dDb !== undefined ? ` · ${st.voice.dDb > 0 ? "+" : ""}${Math.round(st.voice.dDb)} дБ` : "";
@@ -853,7 +959,7 @@ function renderReview(){
   const p = pending(an);
   const remarks = an.findings.filter(needsDecision);
   const passed = an.findings.filter(f => !needsDecision(f));
-  const progress = p ? `Осталось проверить ${p} ${remarkForms[plural.select(p)]}` : (remarks.length ? "Все замечания проверены" : "Замечаний для проверки нет");
+  const progress = d.operator + " · " + (p ? `Осталось проверить ${p} ${remarkForms[plural.select(p)]}` : (remarks.length ? "Все замечания проверены" : "Замечаний для проверки нет"));
   if ($("#reviewProgress").textContent !== progress) $("#reviewProgress").textContent = progress;
   const findingHtml = f => {
     const c = CRIT[f.criterion] || {id: f.criterion, name: f.criterion}, dec = f.decision, ev = effVerdict(f, true);
@@ -882,15 +988,19 @@ function renderReview(){
       ${meta ? `<p class="finding-meta">${esc(meta)}</p>` : ""}
       ${decHtml}${acts}${form}</article>`;
   };
-  $("#findings").innerHTML = remarks.map(findingHtml).join("") +
+  $("#findings").innerHTML = [...groupBy(remarks, f => f.criterion)].map(([key, rows]) => {
+    const left = rows.filter(awaitsDecision).length;
+    return `<details class="review-fold" ${rows.includes(act) ? "open" : ""}><summary>${esc(CRIT[key]?.name || key)} <small>· ${left ? "к проверке " + left + " из " + rows.length : "проверено " + rows.length}</small></summary>${rows.map(findingHtml).join("")}</details>`;
+  }).join("") +
     (passed.length ? `<details class="passed-findings" ${act && !needsDecision(act) ? "open" : ""}><summary>Выполненные критерии · ${passed.length}</summary>${passed.map(findingHtml).join("")}</details>` : "");
-  $("#reviewAnalysis").innerHTML = `<div class="sum"><div class="lbl" style="margin-top:0">Итог мета-агента · ${esc(MODES[an.mode])}${an.llmModel ? " (" + esc(an.llmModel) + ")" : ""} · тема: ${esc(an.topic)}${an.topicUncertain ? " (неуверенно, проверьте)" : ""}</div>${esc(an.summary)}${(an.notes || []).map(n => `<p class="note">${esc(n)}</p>`).join("")}</div>` +
-    hintsHtml(an) + clientHtml(an) + scriptHtml(an) + compHtml(an);
+  $("#reviewAnalysis").innerHTML = `<details class="review-fold"><summary>Показатели и рекомендации · ${esc(d.operator)}</summary>
+    <p>${esc(an.summary)}</p>${(an.notes || []).map(n => `<p class="note">${esc(n)}</p>`).join("")}
+    ${hintsHtml(an)}${clientHtml(an)}${scriptHtml(an)}${compHtml(an)}</details>`;
 
   const sA = score(an, false), sF = score(an, true);
   const rej = an.findings.filter(f => f.decision && f.decision.type === "reject").length;
-  $("#final").innerHTML = `<section class="final"><h2>Итоговый разбор для оператора</h2>
-    <div class="scores"><div class="score"><b>${sA}</b><small>оценка агента, из 100</small></div><div class="score"><b>${p ? "—" : sF}</b><small>после решения руководителя</small></div><div class="score"><b>${rej}</b><small>замечаний снято</small></div><div class="score"><b>${p ? "—" : rate(an, true)}</b><small>оценка звонка от 1 до 3</small></div>${an.competencies ? `<div class="score"><b>${an.competencies.avg ?? "—"}</b><small>компетенции, из 7</small></div><div class="score"><b>${an.script.done}/${an.script.total}</b><small>шагов скрипта</small></div><div class="score"><b>${an.competencies.profit.value}</b><small>профит</small></div><div class="score"><b>${an.client.engagement ?? "—"}</b><small>вовлечённость клиента</small></div>` : ""}</div>
+  $("#final").innerHTML = `<section class="final"><h2>Итог разбора · ${esc(d.operator)}</h2>
+    <div class="scores"><div class="score"><b>${sA}</b><small>оценка агента, из 100</small></div><div class="score"><b>${p ? "—" : sF}</b><small>после решения руководителя</small></div><div class="score"><b>${rej}</b><small>замечаний снято</small></div><div class="score"><b>${p ? "—" : rate(an, true)}</b><small>оценка звонка от 1 до 3</small></div></div>
     ${p ? `<p class="warn">Осталось решить по выводам: ${p}</p>` : `<p class="note">Снятые замечания не попадут оператору как ошибки и не снижают оценку.</p>`}
     <label class="lbl" for="svNote">Комментарий руководителя</label><textarea id="svNote" placeholder="Что обсудить на встрече один на один">${esc(an.note || "")}</textarea>
     <div class="acts"><button id="saveBtn" ${p || savingCalls.has(d.id) ? "disabled" : 'class="pri"'}>Сохранить разбор</button><button id="callLetter" ${p ? "disabled" : ""}>Письмо менеджеру</button></div></section>`;
@@ -908,6 +1018,7 @@ function highlightFinding(finding){
   for (const card of document.querySelectorAll("#findings [data-card]")) {
     const selected = card.dataset.card === S.active;
     card.classList.toggle("on", selected);
+    if (selected) card.closest("details").open = true;
     card.querySelector("[data-finding-link]").setAttribute("aria-current", selected ? "location" : "false");
   }
   for (const turn of document.querySelectorAll("#transcript .turn")) {
@@ -1006,7 +1117,7 @@ function renderTopics(){
   if (!rows.length) { list.innerHTML = '<p class="empty">За неделю нет данных по темам.</p>'; return; }
   list.innerHTML = `<div class="topic-list"><div class="topic-columns" aria-hidden="true"><span>Тема</span><span>Звонки</span><span>Доля критичных · 0–100%</span><span>Повтор ошибки</span></div>` + rows.map(r => {
     const percent = r.red === null ? null : Math.round(r.red * 100);
-    const examples = dialogs.filter(d => d.turns.length && topicOf(d) === r.topic).length;
+    const examples = dialogs.filter(d => d.turns.length && topicOf(d) === r.topic);
     const skill = {C1: "S3 · Уточнение адреса", C2: "K2 · Потребности", C6: "K5 · Завершение", C7: "K6 · Эмпатия"}[r.weak];
     const criterion = skill || [r.weak, CRIT[r.weak]?.name].filter(Boolean).join(" · ");
     return `<details class="topic-entry" name="topic-breakdown" data-name="${esc(r.topic)}" ${r.topic === opened ? "open" : ""}>
@@ -1017,19 +1128,48 @@ function renderTopics(){
       <div class="topic-detail"><div><strong>${esc(criterion)}</strong><p>${esc(r.pattern)}</p></div>
         <div><strong>Что обсудить с оператором</strong><p>${esc(r.fix)}</p></div>
         <footer><span class="note">Средняя оценка · ${Number.isFinite(r.avg) ? Math.round(r.avg) + " из 100" : "нет данных"}</span>
-        ${examples ? `<button data-topic="${esc(r.topic)}">Открыть расшифровки (${examples})</button>` : '<span class="note">В подборке нет расшифровок по этой теме.</span>'}</footer></div></details>`;
+        ${examples.length ? `<details class="review-fold"><summary>Расшифровки · ${examples.length}</summary><ul>${examples.map(d => `<li><a class="review-link" href="${esc(reviewHash(d.id))}">${esc(d.operator)} · ${esc(d.title)}</a></li>`).join("")}</ul></details>` : '<span class="note">В подборке нет расшифровок по этой теме.</span>'}</footer></div></details>`;
   }).join("") + '</div><p class="note">Повтор ошибки показывает, в какой доле случаев ошибка повторилась после разбора в учебной выборке.</p>';
 }
 
+const percent = new Intl.NumberFormat("ru-RU", {style: "percent", maximumFractionDigits: 1});
+const points = new Intl.NumberFormat("ru-RU", {maximumFractionDigits: 1, signDisplay: "exceptZero"});
+const difference = fraction => points.format(fraction * 100) + " п.п.";
+
+function experimentExample(variant){
+  const ref = variant.example;
+  const d = dialogs.find(d => d.id === ref?.dialog);
+  const turn = d && turnTxt(d, ref.turn);
+  if (!turn) return "";
+  return `<blockquote>${esc(turn.text)}</blockquote><a class="review-link" href="${esc(reviewHash(d.id, turn.id))}">${esc(d.operator)} · ${esc(d.id)} · ${esc(turn.id)}</a>`;
+}
+
+function experimentManagers(variants){
+  const [a, b] = variants;
+  if (!a.byManager && !b.byManager) return '<p class="note">Обе инструкции проверяются на одном ИИ-менеджере.</p>';
+  const names = new Set([...Object.keys(a.byManager || {}), ...Object.keys(b.byManager || {})]);
+  const cell = row => row?.n ? `${percent.format(row.success / row.n)} · ${row.success} из ${row.n}` : "Нет наблюдений";
+  const rows = [...names].map(name => {
+    const x = a.byManager?.[name], y = b.byManager?.[name];
+    return `<tr><th scope="row">${esc(name)}</th><td>${cell(x)}</td><td>${cell(y)}</td><td>${x?.n && y?.n ? difference(y.success / y.n - x.success / x.n) : "—"}</td></tr>`;
+  }).join("");
+  return `<details class="review-fold"><summary>Результаты по менеджерам</summary><div class="scroll"><table class="experiment-counts"><thead><tr><th>Менеджер</th><th>Вариант A</th><th>Вариант B</th><th>B − A</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note">Сравнение внутри каждого менеджера учитывает различия в их исходной конверсии. Для оценки влияния интонации и вовлечённости нужны измерения этих признаков в каждом звонке.</p></details>`;
+}
+
 function renderExperiments(){
-  const pct = x => (Math.round(x * 1000) / 10) + "%";
   $("#expList").innerHTML = D.experiments.map(e => {
-    const t = e.test, cls = e.status.startsWith("есть") ? "ok" : e.status === "мало данных" ? "partial" : "check";
-    return `<article class="card"><div class="ftop"><span class="pill p-${cls}">${esc(e.status)}</span><span class="pill p-crit">${esc(e.audience)}</span><span class="pill p-crit">тема: ${esc(e.topic)}</span></div>
-      <h3>${esc(e.hypothesis)}</h3>
-      <p class="note">Деление: ${esc(e.unit)}. Метрика: ${esc(e.metric)}. Защитная метрика: ${esc(e.guardrail)}.</p>
-      <div class="bars">${e.variants.map((v, i) => `<div class="bar"><span>${esc(v.name)}</span><div><i style="width:${Math.round(v.success / v.n * 100)}%"></i></div><span>${pct(v.success / v.n)}</span></div><p class="note" style="margin:0">${v.success} из ${v.n}${e.banditShares ? ` · бандит отдаёт ${Math.round(e.banditShares[i] * 100)}% трафика` : ""}</p>`).join("")}</div>
-      <p>Разница ${t.diff > 0 ? "+" : ""}${(t.diff * 100).toFixed(1)} п.п., p = ${t.p.toFixed(3)}. Чтобы заметить разницу в ${Math.round(e.minDetectable * 100)} п.п., нужно около ${e.needPerArm} наблюдений на вариант.</p></article>`;
+    const t = e.test, cls = e.status.startsWith("есть") ? "ok" : "partial";
+    return `<article class="experiment"><div class="ftop"><span class="pill p-${cls}">${esc(e.status)}</span><span class="sub">${esc(e.audience)} · ${esc(e.topic)}</span></div>
+      <h3>${esc(e.hypothesis)}</h3><p>${esc(e.metric)}</p>
+      <div class="exp-variants">${e.variants.map(v => `<div><strong>${esc(v.name)}</strong><p><b>${percent.format(v.success / v.n)}</b> · ${v.success} из ${v.n}</p>
+        <span class="exp-track" aria-hidden="true"><i style="width:${v.success / v.n * 100}%"></i></span>
+        ${experimentExample(v)}</div>`).join("")}</div>
+      <p><b>Разница B − A · ${difference(t.diff)}</b></p>
+      ${experimentManagers(e.variants)}
+      <details class="review-fold"><summary>Как получен результат</summary><p>${esc(e.unit)}. ${e.variants.some(v => v.byManager) ? "Общие доли рассчитаны из сумм успешных исходов и звонков всех менеджеров." : "Доли рассчитаны по учебным счётчикам каждой версии инструкции."} Ссылки ведут к учебным примерам подходов.</p>
+      <p>Двусторонний z-тест долей, p = ${t.p.toLocaleString("ru-RU", {maximumFractionDigits: 4})}. Для разницы в ${Math.round(e.minDetectable * 100)} п.п. требуется по ${e.needPerArm} звонков на вариант. Порог значимости 0,05.</p>
+      <p>Защитная метрика — ${esc(e.guardrail.toLowerCase())}.${e.banditShares ? " Расчётное распределение следующего звонка между A и B — " + e.banditShares.map(x => percent.format(x)).join(" / ") + "." : ""}</p></details></article>`;
   }).join("");
 }
 
@@ -1138,6 +1278,14 @@ function voiceHtml(c){
     <span><b>Оператор:</b> ${ov.observed ? `${esc(ov.label)}${ov.std !== null && ov.std !== undefined ? `, разброс громкости ${ov.std} дБ` : ""}${(ov.angryTurns || []).length ? ", раздражение: " + links(ov.angryTurns) : ""}${(ov.spikeTurns || []).length ? ", скачки: " + links(ov.spikeTurns) : ""}` : "мало данных"}. Оператор должен звучать ровно и спокойно.</span></div>`;
 }
 
+function goalReference(key){
+  const ref = D.business.references[key];
+  const entries = ref.ids.map(id => {
+    const item = D.checklist.script.find(x => x.id === id) || CRIT[id] || D.checklist.competencies.find(x => x.id === id);
+    return `<dt>${esc(item.name)} <small>${esc(id)}</small></dt><dd>${esc(item.rule || item.positive.join(". "))}</dd>`;
+  });
+  return `<details class="review-fold"><summary>${esc(ref.label)}</summary><dl class="goal-ref">${entries.join("")}</dl></details>`;
+}
 function renderGoals(){
   const B = D.business, rs = S.reviews.filter(r => r.competencies);
   const avg = (arr) => arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length * 10) / 10 : "—";
@@ -1145,11 +1293,13 @@ function renderGoals(){
   const live = [["Разборов с новой оценкой", rs.length], ["Скрипт, % выполнения", avg(rs.map(r => r.script.pct))], ["Компетенции, из 7", avg(rs.map(r => r.competencies.avg).filter(x => x !== null))],
     ["Профит = 1, доля", rs.length ? Math.round(rs.filter(r => r.competencies.profit.value).length / rs.length * 100) + "%" : "—"], ["Вовлечённость клиента", avg(rs.map(r => r.client.engagement).filter(x => x !== null))]];
   const preRows = pre.map(d => `<tr><td>${esc(d.id)}</td><td>${esc(d.title)}</td><td class="n">${d.pre.script}%</td><td class="n">${d.pre.comp ?? "—"}</td><td class="n">${d.pre.engagement ?? "—"}</td><td>${esc(d.pre.outcome)}</td></tr>`).join("");
-  $("#goals").innerHTML = `<div class="hero"><div class="sub" style="color:#aeb4d0">Зачем всё это</div><h2 style="margin:4px 0 8px">${esc(B.mission)}</h2><p style="margin:0"><b>Главная метрика:</b> ${esc(B.northStar.name)}. ${esc(B.northStar.why)}</p><p class="sub" style="margin:6px 0 0;color:#aeb4d0">Формула: ${esc(B.northStar.formula)}</p></div>
+  $("#goals").innerHTML = `<div class="hero goal-metric"><h2>${esc(B.northStar.name)}</h2>
+    <details><summary>Как считается главная метрика</summary><p>${esc(B.northStar.formula)}</p><p>${esc(B.northStar.why)}</p><p>${esc(B.mission)}</p></details></div>
     <div class="phead"><h2>Цели и как система к ним ведёт</h2></div>
-    <div class="grid" style="margin-top:0">${B.goals.map(g => `<article class="card"><div class="ftop"><span class="pill p-crit">${g.id}</span><span class="pill recpill">${esc(g.signal)}</span></div><h3>${esc(g.name)}</h3><p class="note">Метрика: ${esc(g.metric)}</p><ul>${g.levers.map(l => `<li>${esc(l)}</li>`).join("")}</ul></article>`).join("")}</div>
-    <div class="phead" style="margin-top:8px"><h2>Цикл: от звонка до стандарта</h2></div><div class="loop">${B.loop.map(l => `<div><b>${esc(l.step)}</b><div class="note">${esc(l.what)}</div></div>`).join("")}</div>
-    <div class="grid"><div class="panel"><div class="phead"><h2>Ориентиры пилота</h2></div><div class="scroll"><table class="stack"><thead><tr><th>Метрика</th><th>База</th><th>Цель</th></tr></thead><tbody>${B.targets.map(t => `<tr><td>${esc(t.metric)}</td><td>${esc(t.base)}</td><td>${esc(t.goal)}</td></tr>`).join("")}</tbody></table></div><p class="note">${esc(B.caveat)}</p></div>
+    <div class="goal-list">${B.goals.map(g => `<details class="goal-entry"><summary><strong>${esc(g.name)}</strong><span>${esc(g.metric)}</span></summary>
+      <div class="goal-body"><p>${esc(g.signal)}</p><ul>${g.levers.map(l => `<li>${esc(l)}</li>`).join("")}</ul>${(g.refs || []).map(goalReference).join("")}</div></details>`).join("")}</div>
+    <div class="phead" style="margin-top:8px"><h2>От звонка до стандарта</h2></div><div class="loop">${B.loop.map(l => `<div><b>${esc(l.step)}</b><div class="note">${esc(l.what)}</div></div>`).join("")}</div>
+    <div class="grid"><div class="panel"><div class="phead"><h2>Ориентиры пилота</h2></div><div class="scroll"><table class="stack"><thead><tr><th>Метрика</th><th>База</th><th>Цель</th></tr></thead><tbody>${B.targets.map(t => `<tr><td>${esc(t.metric)}${t.ref ? goalReference(t.ref) : ""}</td><td>${esc(t.base)}</td><td>${esc(t.goal)}</td></tr>`).join("")}</tbody></table></div><p class="note">${esc(B.caveat)}</p></div>
     <div class="panel"><div class="phead"><h2>Сейчас по сохранённым разборам</h2></div><div class="scores">${live.map(([l, v]) => `<div class="score"><b>${v}</b><small>${esc(l)}</small></div>`).join("")}</div>
     <div class="lbl">Предварительная оценка ленты (локальный режим)</div><div class="scroll"><table class="stack"><thead><tr><th>ID</th><th>Звонок</th><th>Скрипт</th><th>Компетенции</th><th>Вовлечённость</th><th>Итог</th></tr></thead><tbody>${preRows}</tbody></table></div></div></div>`;
 }
@@ -1215,13 +1365,13 @@ document.addEventListener("click", async e => {
   }
   if (b.dataset.staffCalls) {
     resetFilters(); S.op = b.dataset.staffCalls;
-    selectDialog(reviewQueue()[0]?.x.id ?? null);
-    history.pushState(null, "", reviewHash(S.sel)); openRoute();
+    openQueue();
     focusReviewElement($("#opSel"), "start"); return;
   }
   const an = S.an[S.sel];
   if (b.dataset.view) {
     closeSectionMenu(true);
+    if (b.dataset.view === "review") { openQueue(); return; }
     if (S.view !== b.dataset.view) history.pushState(null, "", "#" + b.dataset.view);
     S.view = b.dataset.view; render(); return;
   }
@@ -1231,18 +1381,8 @@ document.addEventListener("click", async e => {
   if (b.id === "mCopy") { try { await navigator.clipboard.writeText($("#mBody").value); toast("Текст скопирован: вставьте в корпоративный мессенджер"); } catch (err) { toast("Не удалось скопировать: выделите текст вручную"); } return; }
   if (b.id === "mOpen") { saveRop(); location.href = "mailto:" + encodeURIComponent($("#mTo").value) + "?subject=" + encodeURIComponent($("#mSubj").value) + "&body=" + encodeURIComponent(withSign($("#mBody").value)); return; }
   if (b.id === "mSend") { return sendLetter(); }
-  if (b.dataset.topic) {
-    resetFilters(); S.topic = b.dataset.topic;
-    history.pushState(null, "", "#review"); S.view = "review"; render();
-    focusReviewElement($("#topSel"), "center"); return;
-  }
-  if (b.id === "resetFilters") { resetFilters(); render(); $("#ratingSel").focus(); return; }
-  if (b.dataset.dlg) {
-    const hash = reviewHash(b.dataset.dlg);
-    if (location.hash !== hash) history.pushState(null, "", hash);
-    openRoute(); return;
-  }
-  if (b.hasAttribute("data-finding-link") && b.hash === location.hash && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+  if (b.id === "resetFilters") { resetFilters(); openQueue(); $("#opSel").focus(); return; }
+  if ((b.hasAttribute("data-finding-link") || b.hasAttribute("data-dlg")) && b.hash === location.hash && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
     e.preventDefault(); openRoute(); return;
   }
   if (b.id === "runBtn") {
@@ -1322,7 +1462,7 @@ document.addEventListener("click", async e => {
     toast("Разбор сохранён " + where);
     if (S.view === "review" && S.sel === rv.dialogId) {
       render();
-      const target = S.sel === rv.dialogId ? $("#saveBtn") : (S.sel ? $("#dTitle") : $("#resetFilters"));
+      const target = S.sel === rv.dialogId ? $("#saveBtn") : (S.sel ? $("#dTitle") : $("#opSel"));
       focusReviewElement(target);
     }
     return;
@@ -1352,12 +1492,11 @@ document.addEventListener("change", e => {
     case "dDept": S.dash.dept = value; break;
     case "staffLeft": S.dash.staffLeft = value; break;
     case "staffRight": S.dash.staffRight = value; break;
-    case "ratingSel": S.filter = value; break;
+    case "ratingSel": S.filter = value; openQueue(); return;
     case "opSel":
       S.staffZone = e.target.selectedOptions[0].dataset.staffGroup || "";
       S.op = S.staffZone ? "" : value;
-      break;
-    case "topSel": S.topic = value; break;
+      openQueue(); return;
     case "modeSel": S.mode = value; return;
     default: return;
   }
@@ -1374,7 +1513,7 @@ function renderDecision(id, nextControl){
   keepDraft();
   render();
   if (S.sel !== dialogId) {
-    focusReviewElement(S.sel ? $("#dTitle") : $("#resetFilters"), "start");
+    focusReviewElement(S.sel ? $("#dTitle") : $("#opSel"), "start");
     return;
   }
   focusReviewElement($("#findings .f.on").querySelector(nextControl));
@@ -1391,7 +1530,7 @@ async function addDialog(){
       dialogs.push({custom: true, recorded: true, id, title: $("#addTitle").value.trim() || file.name, operator: $("#addOp").value.trim() || "Оператор", date: new Date().toLocaleDateString("ru-RU"),
         channel: `Загружена запись ${file.name}: ${j.audio.stereo ? "стерео, роли по каналам" : "моно, роли приблизительно"}; распознавание ${j.audio.asr}. ${(j.audio.notes || []).join(" ")}`,
         turns: j.turns.map((t, i) => ({id: "T" + (i + 1), role: t.role, text: t.text, start: t.start, end: t.end, time: fmtT(Math.floor(t.start))})), audio: j.audio});
-      if (!reviewQueue().some(({x}) => x.id === id)) resetFilters();
+      resetFilters(); S.op = dialogs.at(-1).operator;
       selectDialog(id); $("#dlgAdd").close(); $("#addFile").value = ""; $("#asrNote").textContent = ""; runAgent();
     } catch (e) { $("#addErr").textContent = "Не удалось разобрать запись: " + e.message; $("#asrNote").textContent = ""; }
     $("#addOk").disabled = false; return;
@@ -1406,7 +1545,7 @@ async function addDialog(){
   const id = "D-U" + newId();
   dialogs.push({custom: true, id, title: $("#addTitle").value.trim() || "Свой разговор", operator: $("#addOp").value.trim() || "Оператор", date: new Date().toLocaleDateString("ru-RU"), channel: "Загружен вручную",
     turns: withTime(turns.map((t, i) => ({id: "T" + (i + 1), role: t.role, text: t.text})))});
-  if (!reviewQueue().some(({x}) => x.id === id)) resetFilters();
+  resetFilters(); S.op = dialogs.at(-1).operator;
   selectDialog(id); $("#dlgAdd").close(); render();
 }
 

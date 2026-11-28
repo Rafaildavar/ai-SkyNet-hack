@@ -90,7 +90,7 @@ def problem_turns(analysis: dict, turns: list[dict]) -> dict:
 def api_data() -> dict:
     cat, tw = data.catalog(), data.topics_week()
     ds = []
-    for d in data.dialogs():
+    for d in data.dialogs(include_experiments=True):
         pre = meta.analyze(d, "local")  # предварительный локальный разбор для ленты «по исключениям»
         ds.append({k: d[k] for k in ("id", "title", "operator", "date", "channel", "turns")} |
                   {"recorded": bool(d.get("audio")),
@@ -194,7 +194,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if mode not in MODES:
                     return self.send_json(400, {"error": "неизвестный режим"})
                 if body.get("dialogId"):
-                    d = next((x for x in data.dialogs() if x["id"] == body["dialogId"]), None)
+                    d = next((x for x in data.dialogs(include_experiments=True) if x["id"] == body["dialogId"]), None)
                     if not d:
                         return self.send_json(404, {"error": "диалог не найден"})
                 else:

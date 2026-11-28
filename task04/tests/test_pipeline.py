@@ -71,6 +71,23 @@ class ABTest(unittest.TestCase):
     def test_sample_size(self):
         self.assertAlmostEqual(abtest.sample_size(0.3, 0.4), 356, delta=2)
 
+    def test_demo_arms_link_to_operator_turns_and_preserve_totals(self):
+        dialogs = {d["id"]: d for d in data.dialogs(include_experiments=True)}
+        human, bot = [abtest.summarize(e) for e in data.load("experiments.json")["experiments"]]
+        self.assertEqual([(v["success"], v["n"]) for v in human["variants"]], [(54, 180), (67, 176)])
+        for exp in (human, bot):
+            for arm in exp["variants"]:
+                ref = arm["example"]
+                dialog = dialogs[ref["dialog"]]
+                turns = {t["id"]: t for t in dialog["turns"]}
+                with self.subTest(example=ref):
+                    self.assertEqual(turns[ref["turn"]]["role"], "o")
+                    if "byManager" in arm:
+                        self.assertIn(dialog["operator"], arm["byManager"])
+        self.assertLess(bot["test"]["p"], 0.05)
+        self.assertGreater(bot["needPerArm"], min(v["n"] for v in bot["variants"]))
+        self.assertEqual(bot["status"], "мало данных")
+
     def test_clear_winner(self):
         t = abtest.z_test(372, 620, 435, 640)
         self.assertLess(t["p"], 0.01)

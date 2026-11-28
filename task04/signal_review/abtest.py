@@ -39,17 +39,23 @@ def thompson_shares(arms: list[tuple[int, int]], draws: int = 4000, seed: int = 
 
 
 def summarize(exp: dict, alpha: float = 0.05) -> dict:
-    a, b = exp["variants"]
+    variants = []
+    for variant in exp["variants"]:
+        if "byManager" in variant:
+            rows = variant["byManager"].values()
+            variant = {**variant, "success": sum(r["success"] for r in rows), "n": sum(r["n"] for r in rows)}
+        variants.append(variant)
+    a, b = variants
     t = z_test(a["success"], a["n"], b["success"], b["n"])
     target = exp.get("minDetectable", 0.08)
     need = sample_size(t["pA"], min(0.99, t["pA"] + target), alpha)
-    if t["p"] < alpha:
-        status = "есть победитель: " + (b["name"] if t["diff"] > 0 else a["name"])
-    elif min(a["n"], b["n"]) < need:
+    if min(a["n"], b["n"]) < need:
         status = "мало данных"
+    elif t["p"] < alpha:
+        status = "есть победитель: " + (b["name"] if t["diff"] > 0 else a["name"])
     else:
         status = "разницы не видно"
-    out = {**exp, "test": t, "needPerArm": need, "status": status}
+    out = {**exp, "variants": variants, "test": t, "needPerArm": need, "status": status}
     if exp.get("audience") == "ИИ-менеджер":
         out["banditShares"] = thompson_shares([(a["success"], a["n"]), (b["success"], b["n"])])
     return out

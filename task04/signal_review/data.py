@@ -54,8 +54,11 @@ def gold() -> dict:
     return load("gold.json")
 
 
-def dialogs() -> list[dict]:
-    return [{**d, "turns": prepare_turns(d["turns"])} for d in load("dialogs.json")]
+def dialogs(*, include_experiments: bool = False) -> list[dict]:
+    rows = load("dialogs.json")
+    if include_experiments:
+        rows.extend(load("experiments.json").get("demoDialogs", []))
+    return [{**d, "turns": prepare_turns(d["turns"])} for d in rows]
 
 
 def crit_map() -> dict:
