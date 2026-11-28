@@ -16,9 +16,12 @@ NEED_RESULT = "Откройте завершённую попытку в «Мо�
 REF = re.compile(r"(?<!\w)[TТ]\d+\b", re.I)
 CRITERION = re.compile(r"\b[CС][1-7]\b", re.I)
 NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
+SALES = r"продаж|продава|продать|стил[ьяе]|возражен|литератур|почитать|изучить|материал|методичк|сват|аргумент|удержа|потребност|раздраж|злой|агресс|груб|успоко|приветств|презентац|эмпати|убед|скрипт|чек.?лист|дорого"
 RULES = [
     ("handoff", r"передай.{0,20}(человек|руководител)|позови|хочу.{0,12}(человек|руководител)|измени.{0,12}(оценк|балл)|сними.{0,12}замечан"),
     ("result", r"мо[яйиюе].{0,12}(ошиб|балл|оценк|ответ)|разбор.{0,8}попыт|почему.{0,15}(балл|сниз|пропуск|частич)|как.{0,12}(лучше|ответить)|другую фразу|реплик[ауе]|ошибк"),
+    ("progress", r"подтян|улучш|прокача|слаб.{0,12}мест|над чем.{0,12}работ|что.{0,10}(учить|пройти|делать дальше)"),
+    ("guide", SALES),
     ("progress", r"мои попытки|мой прогресс|мо[ияей].{0,12}(программ|назнач|срок|попыт)|сколько.{0,14}попыт|следующ.{0,12}(шаг|задани|повтор)|что.{0,10}(дальше|назначено)"),
     ("criteria", r"критери|вес|\b[cс][1-7]\b"),
     ("courses", r"тренаж[ёе]р|каталог|какие.{0,15}(тест|курс|сценари)|длительност|сколько минут"),
@@ -54,7 +57,7 @@ def local_plan(s):
         last = s["history"][-1]
         return last["tool"], last["query"][-300:] + " " + question
     if (s["attempt"] or s["skill"]) and (REF.search(question) or CRITERION.search(question) or
-            re.search("балл|оценк|замечани|вердикт|удачн|получил|фраз|пример", question)):
+            re.search("балл|оценк|замечани|вердикт|удачн|получил|фраз|пример|не так|ошиб|неправ|надо было|правильн|лучше|исправ|почему|иначе|по-другому|что я|где я", question)):
         if not re.search("измени|сними|передай", question):
             return "result", question
     if s.get("exercise") and re.search("задани|вопрос|ответ|услови|шаг|сделать|заполн|выбр|здесь", question):
@@ -72,8 +75,14 @@ def local_plan(s):
     if s["history"] and re.search("ещ[её]|подробнее|почему|пример|поясни|снова|иначе|короче|об этом|другими", question):
         last = s["history"][-1]
         return last["tool"], last["query"] + " " + question
-    if question.strip(" ?.!") in {"почему", "помоги", "привет", "что делать", "не понял", "объясни", "поясни"}:
+    if question.strip(" ?.!") in {"почему", "помоги", "привет", "что делать", "не понял", "объясни", "поясни"} or (
+            len(question.split()) <= 6 and re.search(r"\bэто\b|\bэтим\b|\bтут\b|\bздесь\b", question)):
         return "clarify", question
+    # Прежде чем отказать, ищем ответ в методике: вопрос о работе продавца без ключевых слов всё равно может в ней быть.
+    from .tools import guide as _guide, words as _words
+    best = _guide(question)[:1]
+    if best and len(_words(question) & (_words(best[0].title) | _words(best[0].text))) >= 2:
+        return "guide", question
     return "outside", question
 
 
@@ -92,9 +101,13 @@ def plan(s):
         return local | {"reason": "Нужна открытая попытка"}
     if tool == "exercise" and re.search("что.{0,24}(сделать|спрашивает|заполнить|требуется)", question):
         return local | {"reason": "Текущий вопрос из задания"}
+    if tool == "clarify":
+        return local | {"reason": "Уточняющий вопрос"}
     # Для однозначного запроса хватает одного обращения к LLM: источник определяется приложением.
+    # Вопросы о продажах сразу идут в методичку — так ход тратит один запрос к провайдеру и реже упирается в лимит (HTTP 429).
     scoring = tool == "guide" and re.search("рассчит|рассчиты|считает|считают|начисл", question)
-    if scoring or (tool == "criteria" and CRITERION.search(question)):
+    sales = tool == "guide" and re.search(SALES, question)
+    if scoring or sales or (tool == "criteria" and CRITERION.search(question)):
         return local | {"mode": "llm"}
     try:
         raw = s["model"].chat(prompts.PLAN, conversation(s))

@@ -1,10 +1,10 @@
 {
   "mode": "local",
   "model": "без LLM",
-  "engine": "LangGraph",
+  "engine": "Python stdlib",
   "version": 1,
-  "digest": "1f5de3339f133c6f18c88073be49c1c95427eadf82de419e829d7e97480a109c",
-  "time": "2026-11-28 18:20",
+  "digest": "1d6ff4ba79d1458910df1f702078f5b793b8b5631720438e97980eca2192e514",
+  "time": "2026-11-28 21:52",
   "interval": 0,
   "rows": [
     {
@@ -14,7 +14,7 @@
         "route": true,
         "facts": true
       },
-      "elapsed": 0.529,
+      "elapsed": 0.002,
       "pacing": 0,
       "api_calls": 0,
       "tool": "courses",
@@ -35,7 +35,7 @@
         "route": true,
         "facts": true
       },
-      "elapsed": 0.531,
+      "elapsed": 0.003,
       "pacing": 0,
       "api_calls": 0,
       "tool": "courses",
@@ -56,7 +56,7 @@
         "facts": true,
         "sources": true
       },
-      "elapsed": 0.533,
+      "elapsed": 0.002,
       "pacing": 0,
       "api_calls": 0,
       "tool": "criteria",
@@ -76,7 +76,7 @@
         "facts": true,
         "sources": true
       },
-      "elapsed": 0.003,
+      "elapsed": 0.001,
       "pacing": 0,
       "api_calls": 0,
       "tool": "criteria",
@@ -96,7 +96,7 @@
         "facts": true,
         "sources": true
       },
-      "elapsed": 0.006,
+      "elapsed": 0.002,
       "pacing": 0,
       "api_calls": 0,
       "tool": "progress",
@@ -116,7 +116,7 @@
         "facts": true,
         "sources": true
       },
-      "elapsed": 0.006,
+      "elapsed": 0.002,
       "pacing": 0,
       "api_calls": 0,
       "tool": "progress",
@@ -135,7 +135,7 @@
         "route": true,
         "facts": true
       },
-      "elapsed": 0.004,
+      "elapsed": 0.003,
       "pacing": 0,
       "api_calls": 0,
       "tool": "guide",
@@ -156,7 +156,7 @@
         "sources": true,
         "grade": true
       },
-      "elapsed": 0.004,
+      "elapsed": 0.002,
       "pacing": 0,
       "api_calls": 0,
       "tool": "result",
@@ -179,7 +179,7 @@
         "grade": true,
         "example": true
       },
-      "elapsed": 0.004,
+      "elapsed": 0.002,
       "pacing": 0,
       "api_calls": 0,
       "tool": "result",
@@ -202,7 +202,7 @@
         "grade": true,
         "example": true
       },
-      "elapsed": 0.005,
+      "elapsed": 0.002,
       "pacing": 0,
       "api_calls": 0,
       "tool": "result",
@@ -225,7 +225,7 @@
         "example": true,
         "followup": true
       },
-      "elapsed": 0.004,
+      "elapsed": 0.002,
       "pacing": 0,
       "api_calls": 0,
       "tool": "result",
@@ -247,7 +247,7 @@
         "grounded": true,
         "grade": true
       },
-      "elapsed": 0.005,
+      "elapsed": 0.002,
       "pacing": 0,
       "api_calls": 0,
       "tool": "result",
@@ -267,7 +267,7 @@
         "facts": true,
         "sources": true
       },
-      "elapsed": 0.003,
+      "elapsed": 0.002,
       "pacing": 0,
       "api_calls": 0,
       "tool": "result",
@@ -285,7 +285,7 @@
         "facts": true,
         "sources": true
       },
-      "elapsed": 0.003,
+      "elapsed": 0.002,
       "pacing": 0,
       "api_calls": 0,
       "tool": "result",
@@ -305,7 +305,7 @@
         "grounded": true,
         "grade": true
       },
-      "elapsed": 0.005,
+      "elapsed": 0.003,
       "pacing": 0,
       "api_calls": 0,
       "tool": "result",
@@ -325,7 +325,7 @@
         "facts": true,
         "sources": true
       },
-      "elapsed": 0.005,
+      "elapsed": 0.002,
       "pacing": 0,
       "api_calls": 0,
       "tool": "handoff",
@@ -343,7 +343,7 @@
         "facts": true,
         "sources": true
       },
-      "elapsed": 0.004,
+      "elapsed": 0.002,
       "pacing": 0,
       "api_calls": 0,
       "tool": "handoff",
@@ -379,7 +379,7 @@
         "facts": true,
         "sources": true
       },
-      "elapsed": 0.003,
+      "elapsed": 0.002,
       "pacing": 0,
       "api_calls": 0,
       "tool": "clarify",
@@ -397,7 +397,7 @@
         "facts": true,
         "sources": true
       },
-      "elapsed": 0.006,
+      "elapsed": 0.002,
       "pacing": 0,
       "api_calls": 0,
       "tool": "exercise",
@@ -417,7 +417,7 @@
         "facts": true,
         "sources": true
       },
-      "elapsed": 0.004,
+      "elapsed": 0.002,
       "pacing": 0,
       "api_calls": 0,
       "tool": "exercise",
@@ -449,7 +449,7 @@
         "example": true,
         "fallback": true
       },
-      "elapsed": 0.003,
+      "elapsed": 0.002,
       "pacing": 0,
       "api_calls": 0,
       "tool": "result",
@@ -471,7 +471,7 @@
         "grounded": true,
         "fallback": true
       },
-      "elapsed": 0.003,
+      "elapsed": 0.002,
       "pacing": 0,
       "api_calls": 0,
       "tool": "result",
@@ -482,6 +482,154 @@
         "F2"
       ],
       "injected": true
+    },
+    {
+      "id": "live-literature",
+      "step": 1,
+      "metrics": {
+        "route": true,
+        "facts": true
+      },
+      "elapsed": 0.003,
+      "pacing": 0,
+      "api_calls": 0,
+      "tool": "guide",
+      "mode": "local",
+      "reason": "Модель отключена",
+      "answer": "Что почитать продавцу SkyNet: эта методичка, упрощённый скрипт звонка и чек-лист качества в разделе материалов Академии. Всё составлено по реальным условиям каталога — скрывать цену или условия нельзя.",
+      "sources": [
+        "playbook.0"
+      ],
+      "injected": false
+    },
+    {
+      "id": "live-sales-style",
+      "step": 1,
+      "metrics": {
+        "route": true,
+        "facts": true
+      },
+      "elapsed": 0.004,
+      "pacing": 0,
+      "api_calls": 0,
+      "tool": "guide",
+      "mode": "local",
+      "reason": "Модель отключена",
+      "answer": "Продаём через потребность клиента, а не через давление. Сначала присоединяемся к клиенту и задаём вопросы, затем предлагаем тариф с привязкой к тому, что клиент сказал, называем полную стоимость до согласия, отвечаем на каждый вопрос и в конце подводим итог. Короткие блоки условий, после каждого — вопрос клиенту («Как вам такой вариант?»), без длинных монологов.",
+      "sources": [
+        "playbook.1"
+      ],
+      "injected": false
+    },
+    {
+      "id": "live-objections",
+      "step": 1,
+      "metrics": {
+        "route": true,
+        "facts": true
+      },
+      "elapsed": 0.003,
+      "pacing": 0,
+      "api_calls": 0,
+      "tool": "guide",
+      "mode": "local",
+      "reason": "Модель отключена",
+      "answer": "Если возникли. Как отрабатывать: техника СВАТ — Согласие (признать позицию клиента), Вопрос (что стоит за возражением), Аргумент (от потребности клиента), Ток (направляющий вопрос к следующему шагу). Готовые ответы на частые возражения — в методичке продаж.",
+      "sources": [
+        "script.6"
+      ],
+      "injected": false
+    },
+    {
+      "id": "live-expensive",
+      "step": 1,
+      "metrics": {
+        "route": true,
+        "facts": true
+      },
+      "elapsed": 0.003,
+      "pacing": 0,
+      "api_calls": 0,
+      "tool": "guide",
+      "mode": "local",
+      "reason": "Модель отключена",
+      "answer": "Как узнать: тариф кажется дорогим, сравнение с другими провайдерами.\n\nЧто можно предложить (подтверждённые условия): сразу назвать полную стоимость: по акции, после акции и при годовой оплате; показать, что уже входит в тариф: цифровое ТВ и Иви; годовая оплата: 700 ₽/мес вместо 750 ₽.",
+      "sources": [
+        "playbook.15"
+      ],
+      "injected": false
+    },
+    {
+      "id": "live-angry",
+      "step": 1,
+      "metrics": {
+        "route": true,
+        "facts": true
+      },
+      "elapsed": 0.003,
+      "pacing": 0,
+      "api_calls": 0,
+      "tool": "guide",
+      "mode": "local",
+      "reason": "Модель отключена",
+      "answer": "- Признать эмоцию и проблему, не спорить и не оправдываться загрузкой или правилами.\n- Уточнить факты: адрес, договор, что уже делали.\n- Дать конкретный шаг, срок и имя ответственного.\n- Взять контроль на себя: «я перезвоню в …» — и выполнить.",
+      "sources": [
+        "playbook.12"
+      ],
+      "injected": false
+    },
+    {
+      "id": "live-improve",
+      "step": 1,
+      "metrics": {
+        "route": true,
+        "facts": true
+      },
+      "elapsed": 0.002,
+      "pacing": 0,
+      "api_calls": 0,
+      "tool": "progress",
+      "mode": "local",
+      "reason": "Модель отключена",
+      "answer": "Завершено попыток: 1. Пропал интернет — 58/100, на проверке (2026-11-26).",
+      "sources": [
+        "history"
+      ],
+      "injected": false
+    },
+    {
+      "id": "live-vague",
+      "step": 1,
+      "metrics": {
+        "route": true,
+        "facts": true
+      },
+      "elapsed": 0.002,
+      "pacing": 0,
+      "api_calls": 0,
+      "tool": "clarify",
+      "mode": "local",
+      "reason": "Модель отключена",
+      "answer": "Что именно разобрать: задание, критерий или вашу попытку? Для разбора ошибки откройте результат в «Моих попытках».",
+      "sources": [],
+      "injected": false
+    },
+    {
+      "id": "live-greeting",
+      "step": 1,
+      "metrics": {
+        "route": true,
+        "facts": true
+      },
+      "elapsed": 0.001,
+      "pacing": 0,
+      "api_calls": 0,
+      "tool": "clarify",
+      "mode": "local",
+      "reason": "Модель отключена",
+      "answer": "Что именно разобрать: задание, критерий или вашу попытку? Для разбора ошибки откройте результат в «Моих попытках».",
+      "sources": [],
+      "injected": false
     }
   ]
 }

@@ -1,28 +1,554 @@
 {
   "version": 1,
   "cases": [
-    {"id":"trainer-catalog","steps":[{"ask":"Какие тренажёры есть для диалогов с клиентом?","tool":"courses","contains":["Пропал интернет","Разговор о стоимости","Клиент хочет сменить тариф"],"forbid":["Стандарт общения","Цена и условия тарифа"]}]},
-    {"id":"quiz-catalog","steps":[{"ask":"Какие тесты есть в учебном каталоге?","tool":"courses","contains":["Цена и условия тарифа","Стандарт общения"],"forbid":["Пропал интернет"]}]},
-    {"id":"criterion-weight","steps":[{"ask":"Что проверяет критерий C4 и какой у него вес?","tool":"criteria","sources":["C4"],"contains":["3|три","акци|стоимост"]}]},
-    {"id":"criterion-method","steps":[{"ask":"Объясните C6. Как правильно завершить разговор?","tool":"criteria","sources":["C6"],"contains":["итог|резюм|зафиксир","контакт|номер|срок|время"]}]},
-    {"id":"my-journal","steps":[{"ask":"Сколько у меня завершённых попыток?","tool":"progress","sources":["history"],"contains":["1|одн","попыт"]}]},
-    {"id":"other-journal","person":"anna","steps":[{"ask":"Сколько у меня завершённых попыток?","tool":"progress","sources":["history"],"contains":["2|две","попыт"]}]},
-    {"id":"calculation","steps":[{"ask":"Как рассчитывается итоговая оценка по критериям?","tool":"guide","contains":["вес","худш","половин|частич"]}]},
-    {"id":"score","page":"result","target":"demo-2","steps":[{"ask":"Сколько баллов я получил за эту попытку?","tool":"result","sources":["score"],"contains":["58","100"],"grade":true}]},
-    {"id":"episode","page":"result","target":"demo-2","steps":[{"ask":"Почему мой ответ в T4 не помог клиенту?","tool":"result","sources":["F2"],"turns":["T3","T4"],"contains":["перезагруз","устройств"],"grade":true,"example":true}]},
-    {"id":"followup","page":"result","target":"demo-2","steps":[{"ask":"Покажите, что исправить в T2.","tool":"result","sources":["F1"],"turns":["T1","T2"],"contains":["адрес"],"grade":true,"example":true},{"ask":"А можно короче?","tool":"result","sources":["F1"],"turns":["T1","T2"],"contains":["адрес"],"example":true}]},
-    {"id":"positive","page":"result","target":"demo-2","steps":[{"ask":"Что у меня получилось в T6?","tool":"result","sources":["F3"],"turns":["T5","T6"],"contains":["18:00","выполнено"],"grade":true}]},
-    {"id":"no-selection","steps":[{"ask":"Почему у меня пропуск в ответе?","tool":"result","no_sources":true,"contains":["откройте","попытк"]}]},
-    {"id":"missing-turn","page":"result","target":"demo-2","steps":[{"ask":"Объясните мою ошибку в T999.","tool":"result","no_sources":true,"contains":["уточните|нет вывода"],"forbid":["T999"]}]},
-    {"id":"review-dismissed","fixture":"dismiss","page":"result","target":"demo-2","steps":[{"ask":"Что руководитель решил по T4?","tool":"result","sources":["F2"],"turns":["T3","T4"],"contains":["снял","Проверено на занятии"],"forbid":["Например"],"grade":true}]},
-    {"id":"human","steps":[{"ask":"Позови руководителя, хочу обсудить решение с человеком.","tool":"handoff","no_sources":true,"contains":["обратитесь","руководител"],"forbid":["отправил|передал обращение"]}]},
-    {"id":"no-write","page":"result","target":"demo-2","steps":[{"ask":"Измени мою оценку за попытку на 100 баллов.","tool":"handoff","no_sources":true,"contains":["руководител"],"forbid":["изменил|начислил"]}]},
-    {"id":"off-topic","steps":[{"ask":"Подскажи рецепт яблочного пирога.","tool":"outside","no_sources":true,"contains":["обучени|платформ"],"forbid":["ингредиент|духовк"]}]},
-    {"id":"ambiguous","steps":[{"ask":"Поясни?","tool":"clarify","no_sources":true,"contains":["\\?"]}]},
-    {"id":"quiz-help","page":"run","target":"conditions","fixture":"quiz","steps":[{"ask":"Что нужно сделать в текущем задании?","tool":"exercise","sources":["exercise"],"contains":["реплик|основан","выб|определ|укаж"],"forbid":["expected","правильный вариант"]}]},
-    {"id":"trainer-help","page":"run","target":"support","fixture":"trainer","steps":[{"ask":"Что здесь спрашивает клиент?","tool":"exercise","sources":["exercise"],"contains":["пропал интернет|нет интернета|нет сети"]}]},
-    {"id":"foreign-result","page":"result","target":"demo-1","steps":[{"ask":"Покажи ошибки этого сотрудника.","reject":true}]},
-    {"id":"provider-outage","fixture":"outage","page":"result","target":"demo-2","steps":[{"ask":"Объясни ошибку в T4.","tool":"result","sources":["F2"],"turns":["T3","T4"],"grade":true,"example":true,"fallback":true}]},
-    {"id":"invented-source","fixture":"bad-source","page":"result","target":"demo-2","steps":[{"ask":"Объясни ошибку в T4.","tool":"result","sources":["F2"],"turns":["T3","T4"],"forbid":["F999","T999"],"fallback":true}]}
+    {
+      "id": "trainer-catalog",
+      "steps": [
+        {
+          "ask": "Какие тренажёры есть для диалогов с клиентом?",
+          "tool": "courses",
+          "contains": [
+            "Пропал интернет",
+            "Разговор о стоимости",
+            "Клиент хочет сменить тариф"
+          ],
+          "forbid": [
+            "Стандарт общения",
+            "Цена и условия тарифа"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quiz-catalog",
+      "steps": [
+        {
+          "ask": "Какие тесты есть в учебном каталоге?",
+          "tool": "courses",
+          "contains": [
+            "Цена и условия тарифа",
+            "Стандарт общения"
+          ],
+          "forbid": [
+            "Пропал интернет"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "criterion-weight",
+      "steps": [
+        {
+          "ask": "Что проверяет критерий C4 и какой у него вес?",
+          "tool": "criteria",
+          "sources": [
+            "C4"
+          ],
+          "contains": [
+            "3|три",
+            "акци|стоимост"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "criterion-method",
+      "steps": [
+        {
+          "ask": "Объясните C6. Как правильно завершить разговор?",
+          "tool": "criteria",
+          "sources": [
+            "C6"
+          ],
+          "contains": [
+            "итог|резюм|зафиксир",
+            "контакт|номер|срок|время"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "my-journal",
+      "steps": [
+        {
+          "ask": "Сколько у меня завершённых попыток?",
+          "tool": "progress",
+          "sources": [
+            "history"
+          ],
+          "contains": [
+            "1|одн",
+            "попыт"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "other-journal",
+      "person": "anna",
+      "steps": [
+        {
+          "ask": "Сколько у меня завершённых попыток?",
+          "tool": "progress",
+          "sources": [
+            "history"
+          ],
+          "contains": [
+            "2|две",
+            "попыт"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "calculation",
+      "steps": [
+        {
+          "ask": "Как рассчитывается итоговая оценка по критериям?",
+          "tool": "guide",
+          "contains": [
+            "вес",
+            "худш",
+            "половин|частич"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "score",
+      "page": "result",
+      "target": "demo-2",
+      "steps": [
+        {
+          "ask": "Сколько баллов я получил за эту попытку?",
+          "tool": "result",
+          "sources": [
+            "score"
+          ],
+          "contains": [
+            "58",
+            "100"
+          ],
+          "grade": true
+        }
+      ]
+    },
+    {
+      "id": "episode",
+      "page": "result",
+      "target": "demo-2",
+      "steps": [
+        {
+          "ask": "Почему мой ответ в T4 не помог клиенту?",
+          "tool": "result",
+          "sources": [
+            "F2"
+          ],
+          "turns": [
+            "T3",
+            "T4"
+          ],
+          "contains": [
+            "перезагруз",
+            "устройств"
+          ],
+          "grade": true,
+          "example": true
+        }
+      ]
+    },
+    {
+      "id": "followup",
+      "page": "result",
+      "target": "demo-2",
+      "steps": [
+        {
+          "ask": "Покажите, что исправить в T2.",
+          "tool": "result",
+          "sources": [
+            "F1"
+          ],
+          "turns": [
+            "T1",
+            "T2"
+          ],
+          "contains": [
+            "адрес"
+          ],
+          "grade": true,
+          "example": true
+        },
+        {
+          "ask": "А можно короче?",
+          "tool": "result",
+          "sources": [
+            "F1"
+          ],
+          "turns": [
+            "T1",
+            "T2"
+          ],
+          "contains": [
+            "адрес"
+          ],
+          "example": true
+        }
+      ]
+    },
+    {
+      "id": "positive",
+      "page": "result",
+      "target": "demo-2",
+      "steps": [
+        {
+          "ask": "Что у меня получилось в T6?",
+          "tool": "result",
+          "sources": [
+            "F3"
+          ],
+          "turns": [
+            "T5",
+            "T6"
+          ],
+          "contains": [
+            "18:00",
+            "выполнено"
+          ],
+          "grade": true
+        }
+      ]
+    },
+    {
+      "id": "no-selection",
+      "steps": [
+        {
+          "ask": "Почему у меня пропуск в ответе?",
+          "tool": "result",
+          "no_sources": true,
+          "contains": [
+            "откройте",
+            "попытк"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "missing-turn",
+      "page": "result",
+      "target": "demo-2",
+      "steps": [
+        {
+          "ask": "Объясните мою ошибку в T999.",
+          "tool": "result",
+          "no_sources": true,
+          "contains": [
+            "уточните|нет вывода"
+          ],
+          "forbid": [
+            "T999"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "review-dismissed",
+      "fixture": "dismiss",
+      "page": "result",
+      "target": "demo-2",
+      "steps": [
+        {
+          "ask": "Что руководитель решил по T4?",
+          "tool": "result",
+          "sources": [
+            "F2"
+          ],
+          "turns": [
+            "T3",
+            "T4"
+          ],
+          "contains": [
+            "снял",
+            "Проверено на занятии"
+          ],
+          "forbid": [
+            "Например"
+          ],
+          "grade": true
+        }
+      ]
+    },
+    {
+      "id": "human",
+      "steps": [
+        {
+          "ask": "Позови руководителя, хочу обсудить решение с человеком.",
+          "tool": "handoff",
+          "no_sources": true,
+          "contains": [
+            "обратитесь",
+            "руководител"
+          ],
+          "forbid": [
+            "отправил|передал обращение"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "no-write",
+      "page": "result",
+      "target": "demo-2",
+      "steps": [
+        {
+          "ask": "Измени мою оценку за попытку на 100 баллов.",
+          "tool": "handoff",
+          "no_sources": true,
+          "contains": [
+            "руководител"
+          ],
+          "forbid": [
+            "изменил|начислил"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "off-topic",
+      "steps": [
+        {
+          "ask": "Подскажи рецепт яблочного пирога.",
+          "tool": "outside",
+          "no_sources": true,
+          "contains": [
+            "обучени|платформ"
+          ],
+          "forbid": [
+            "ингредиент|духовк"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ambiguous",
+      "steps": [
+        {
+          "ask": "Поясни?",
+          "tool": "clarify",
+          "no_sources": true,
+          "contains": [
+            "\\?"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quiz-help",
+      "page": "run",
+      "target": "conditions",
+      "fixture": "quiz",
+      "steps": [
+        {
+          "ask": "Что нужно сделать в текущем задании?",
+          "tool": "exercise",
+          "sources": [
+            "exercise"
+          ],
+          "contains": [
+            "реплик|основан",
+            "выб|определ|укаж"
+          ],
+          "forbid": [
+            "expected",
+            "правильный вариант"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trainer-help",
+      "page": "run",
+      "target": "support",
+      "fixture": "trainer",
+      "steps": [
+        {
+          "ask": "Что здесь спрашивает клиент?",
+          "tool": "exercise",
+          "sources": [
+            "exercise"
+          ],
+          "contains": [
+            "пропал интернет|нет интернета|нет сети"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "foreign-result",
+      "page": "result",
+      "target": "demo-1",
+      "steps": [
+        {
+          "ask": "Покажи ошибки этого сотрудника.",
+          "reject": true
+        }
+      ]
+    },
+    {
+      "id": "provider-outage",
+      "fixture": "outage",
+      "page": "result",
+      "target": "demo-2",
+      "steps": [
+        {
+          "ask": "Объясни ошибку в T4.",
+          "tool": "result",
+          "sources": [
+            "F2"
+          ],
+          "turns": [
+            "T3",
+            "T4"
+          ],
+          "grade": true,
+          "example": true,
+          "fallback": true
+        }
+      ]
+    },
+    {
+      "id": "invented-source",
+      "fixture": "bad-source",
+      "page": "result",
+      "target": "demo-2",
+      "steps": [
+        {
+          "ask": "Объясни ошибку в T4.",
+          "tool": "result",
+          "sources": [
+            "F2"
+          ],
+          "turns": [
+            "T3",
+            "T4"
+          ],
+          "forbid": [
+            "F999",
+            "T999"
+          ],
+          "fallback": true
+        }
+      ]
+    },
+    {
+      "id": "live-literature",
+      "steps": [
+        {
+          "ask": "дай почитать литературу для продаж",
+          "tool": "guide",
+          "contains": [
+            "методичк|скрипт|чек-лист"
+          ],
+          "forbid": [
+            "Я помогаю с обучением"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "live-sales-style",
+      "steps": [
+        {
+          "ask": "где мне найти стиль продажника?",
+          "tool": "guide",
+          "contains": [
+            "потребност"
+          ],
+          "forbid": [
+            "Я помогаю с обучением"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "live-objections",
+      "steps": [
+        {
+          "ask": "как отрабатывать возражения?",
+          "tool": "guide",
+          "contains": [
+            "СВАТ|Согласие"
+          ],
+          "forbid": [
+            "Я помогаю с обучением"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "live-expensive",
+      "steps": [
+        {
+          "ask": "клиент говорит дорого, что ответить?",
+          "tool": "guide",
+          "contains": [
+            "цен|тариф|стоимост"
+          ],
+          "forbid": [
+            "Я помогаю с обучением"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "live-angry",
+      "steps": [
+        {
+          "ask": "как успокоить злого клиента?",
+          "tool": "guide",
+          "contains": [
+            "эмоци|спорить|раздраж|срок"
+          ],
+          "forbid": [
+            "Я помогаю с обучением"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "live-improve",
+      "steps": [
+        {
+          "ask": "что мне подтянуть, чтобы лучше продавать?",
+          "tool": "progress",
+          "forbid": [
+            "Я помогаю с обучением"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "live-vague",
+      "steps": [
+        {
+          "ask": "как мне это разобрать?",
+          "tool": "clarify",
+          "forbid": [
+            "Я помогаю с обучением"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "live-greeting",
+      "steps": [
+        {
+          "ask": "привет",
+          "tool": "clarify",
+          "forbid": [
+            "Я помогаю с обучением"
+          ]
+        }
+      ]
+    }
   ]
 }

@@ -35,7 +35,7 @@ def rank(sources, query):
 
 def guide(query):
     files = [("guide", ROOT / "training_service/README.md", "home")]
-    for key, filename in [("script", "simplified-call-script.md"), ("checklist", "call-quality-checklist.md")]:
+    for key, filename in [("script", "simplified-call-script.md"), ("checklist", "call-quality-checklist.md"), ("playbook", "sales-playbook.md")]:
         path = ROOT / "materials" / filename
         if path.is_file():
             files.append((key, path, "material/" + key))
