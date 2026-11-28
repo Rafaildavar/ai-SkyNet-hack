@@ -13,7 +13,7 @@ from .courses import COURSES, PEOPLE
 from .store import Store, Conflict
 
 WEB = Path(__file__).parent / "web"
-ASSETS = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css", "/glass.css": "glass.css", "/logo.svg": "logo.svg", "/bg.jpg": "../../task04/web/bg.jpg"}
+ASSETS = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css", "/glass.css": "glass.css", "/logo.svg": "logo.svg", "/bg.jpg": "../../task04/web/bg.jpg", "/glass-select.js": "../../task04/web/glass-select.js", "/glass-select.css": "../../task04/web/glass-select.css"}
 
 
 class Handler(BaseHTTPRequestHandler):
