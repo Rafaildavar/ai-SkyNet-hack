@@ -116,14 +116,16 @@ textarea{min-height:76px;resize:vertical}
 .p-crit{color:var(--mute);font-weight:500}
 a.pill{color:var(--link-ink);text-decoration:underline}
 .f p{margin:4px 0}
-.q{display:block;width:100%;text-align:start;font-size:14px;font-weight:400;border:0;border-radius:6px;background:var(--soft);padding:6px 10px;margin:6px 0}
-.q span{color:var(--ink);font-weight:700}.q u{color:var(--link-ink)}.q u,.f a{text-underline-offset:.18em}
+.q{display:block;width:100%;text-align:start;font-size:14px;font-weight:400;border:0;border-radius:6px;background:transparent;padding:6px 10px;margin:4px 0;overflow-wrap:anywhere}
+.q:hover{background:var(--soft)}.q.primary-turn{background:var(--bluebg);padding:10px 12px;font-size:16px}
+.q .quote-meta,.nearby-turn small{display:block;color:var(--mute);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.q.primary-turn .quote-meta{color:var(--link-ink)}.q u{color:var(--link-ink)}.q u,.f a{text-underline-offset:.18em}
+.reply-section{margin:14px 0 10px;border-top:1px solid var(--line);padding-top:10px}
+.reply-section h4{font-size:15px;margin:0}.reply-section .q{margin:4px 0;background:var(--soft)}
 .q:hover u,.f a:hover{text-decoration-thickness:2px}
 .nearby-turn,.open-transcript{display:none}
 @media(max-width:900px){
-  .nearby-turn{display:block;margin:8px 10px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
-  .nearby-turn small{display:block;color:var(--mute);font-size:13px;font-weight:600}
-  .q.ev{padding:10px;overflow-wrap:anywhere}
+  .nearby-turn{display:block;margin:6px 10px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
   .open-transcript{display:block;margin-top:4px;color:var(--link-ink);font-size:13px;text-decoration:underline;text-underline-offset:.18em}
 }
 .turn:focus,.f:focus{outline:3px solid var(--blue);outline-offset:2px}
@@ -778,14 +780,15 @@ function renderReview(){
     return;
   }
 
-  const q = (id, ev) => {
-    const t = turnTxt(d, id);
-    return t ? `<button type="button" class="q ${ev ? "ev" : ""}" data-turn="${esc(id)}" title="Перейти к реплике ${esc(id)}"><span><u>${esc(id)}</u> · ${t.time} ${WHO[t.role]}:</span> ${esc(t.text)}${ev ? '<small class="open-transcript">Открыть в расшифровке</small>' : ""}</button>` : "";
+  const quoteButton = (turn, {evidence = false, primary = false} = {}) => {
+    if (!turn) return "";
+    return `<button type="button" class="q${evidence ? " ev" : ""}${primary ? " primary-turn" : ""}" data-turn="${esc(turn.id)}" title="Перейти к реплике ${esc(turn.id)}"><span class="quote-meta"><u>${esc(turn.id)}</u> · ${esc(turn.time)} · ${WHO[turn.role]}</span>${esc(turn.text)}${primary ? '<small class="open-transcript">Открыть в расшифровке</small>' : ""}</button>`;
   };
-  const evidenceExcerpt = ids => {
-    const evidence = new Set(ids);
+  const evidenceExcerpt = f => {
+    const evidence = new Set(f.evidence);
     return d.turns.map((turn, index, turns) => {
-      if (evidence.has(turn.id)) return q(turn.id, true);
+      if (evidence.has(turn.id)) return quoteButton(turn, {evidence: true, primary: turn.id === f.evidence[0]});
+      if (f.context.includes(turn.id)) return "";
       if (!evidence.has(turns[index - 1]?.id) && !evidence.has(turns[index + 1]?.id)) return "";
       return `<div class="nearby-turn"><small>${esc(turn.id)} · ${esc(turn.time)} · ${WHO[turn.role]}</small>${esc(turn.text)}</div>`;
     }).join("");
@@ -799,6 +802,8 @@ function renderReview(){
     const c = CRIT[f.criterion] || {id: f.criterion, name: f.criterion}, dec = f.decision, ev = effVerdict(f, true);
     const linkLabel = [c.id, f.evidence[0] || "вывод " + f.id, f.occurrence > 1 ? "вывод " + f.occurrence : ""].filter(Boolean).join(" · ");
     const meta = [f.source && "Источник — " + f.source, f.confidence && "уверенность — " + f.confidence].filter(Boolean).join(" · ");
+    const delayedAnswer = f.criterion === "C3" && f.binding && f.title === "Ответ на вопрос отложен" &&
+      f.context.length === 1 && turnTxt(d, f.context[0])?.role === "o";
     let decHtml = "";
     if (dec) decHtml = `<div class="dec" role="group" tabindex="-1" aria-labelledby="decision-${f.id}" aria-describedby="reviewProgress">
       <b id="decision-${f.id}">${dec.type === "reject" ? "Снято руководителем" : dec.type === "edit" ? "Уточнено: " + VERD[dec.verdict] : "Подтверждено"}</b>${dec.reason ? ". " + esc(dec.reason) : ""}${dec.comment ? `<br>Для оператора: ${esc(dec.comment)}` : ""}${dec.focus ? `<br>Обсудить реплику ${esc(dec.focus)}` : ""}
@@ -813,8 +818,8 @@ function renderReview(){
       ${f.noBasis ? `<p class="warn">Агент не привёл реплик-оснований. Вывод переведён в «нужна проверка».</p>` : ""}
       ${f.dropped ? `<p class="note">Отброшено ссылок на несуществующие реплики: ${f.dropped}</p>` : ""}
       <p>${esc(f.reasoning)}</p>
-      ${f.evidence.length ? `<div class="lbl">Основание</div>${evidenceExcerpt(f.evidence)}` : ""}
-      ${f.context.length ? `<div class="lbl">Как продолжился разговор</div>${f.context.map(id => q(id, false)).join("")}` : ""}
+      ${f.evidence.length ? `<div class="lbl">Основание</div>${evidenceExcerpt(f)}` : ""}
+      ${f.context.length ? `<section class="reply-section"><h4>${delayedAnswer ? "Ответ оператора" : "Как продолжился разговор"}</h4>${f.context.map(id => quoteButton(turnTxt(d, id))).join("")}</section>` : ""}
       ${f.suggestion ? `<div class="lbl">Что могло помочь клиенту</div><p>${esc(f.suggestion)}</p>` : ""}
       ${f.betterPhrase ? `<div class="lbl">Пример фразы</div><p>${esc(f.betterPhrase)}</p>` : ""}
       ${meta ? `<p class="finding-meta">${esc(meta)}</p>` : ""}
