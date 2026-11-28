@@ -133,6 +133,31 @@ a.pill{color:var(--link-ink);text-decoration:underline}
 .bar{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:14px}
 .bar div{height:12px;background:var(--soft);border-radius:6px;overflow:hidden}.bar div i{display:block;height:100%;background:var(--brand2)}
 .bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.topics-head{margin:8px 0 20px}.topics-head h2{font-size:clamp(24px,3vw,34px)}.topics-head p{margin:6px 0 0}
+.topic-list{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.topic-columns,.topic-row{display:grid;grid-template-columns:minmax(12em,1.4fr) minmax(4em,.35fr) minmax(8em,1fr) minmax(7em,.55fr) 1em;align-items:center;gap:16px;padding:0 20px}
+.topic-columns{padding-block:12px;color:var(--mute);font-size:13px;font-weight:650}
+.topic-columns>:nth-child(2),.topic-columns>:nth-child(4),.topic-value{text-align:right}
+.topic-entry{border-top:1px solid var(--line)}.topic-row{min-height:56px;list-style:none;cursor:pointer;font-variant-numeric:tabular-nums}
+.topic-row::-webkit-details-marker{display:none}.topic-row:focus-visible{outline-offset:-3px}
+.topic-row:hover,.topic-entry[open]>.topic-row{background:var(--soft)}.topic-entry:last-child:not([open])>.topic-row{border-radius:0 0 12px 12px}
+.topic-row::after{content:"";width:.45em;height:.45em;border:solid var(--mute);border-width:0 2px 2px 0;transform:rotate(45deg);justify-self:center}
+.topic-entry[open]>.topic-row::after{transform:rotate(225deg)}
+.topic-name{font-weight:650}.topic-share{display:flex;align-items:center;gap:12px}.topic-share b{min-width:4ch;text-align:right}
+.topic-track{display:block;flex:1;height:7px;background:var(--soft);border-radius:4px;overflow:hidden}.topic-entry[open] .topic-track,.topic-row:hover .topic-track{background:var(--line)}
+.topic-track i{display:block;height:100%;background:light-dark(#ae494d,#e99799);border-radius:inherit}
+.topic-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.topic-detail{display:grid;grid-template-columns:1fr 1fr;gap:8px 32px;padding:16px 20px 20px;overflow-wrap:anywhere}
+.topic-detail p{margin:4px 0}.topic-detail strong{font-size:14px}.topic-detail footer{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:4px 16px;flex-wrap:wrap}
+@media(max-width:720px){
+  .topics-head{margin-bottom:14px}.topic-columns{display:none}.topic-entry:first-of-type{border-top:0}
+  .topic-row{grid-template-columns:1fr 1.2fr 1fr 12px;gap:4px 8px;padding:10px 12px}
+  .topic-name{grid-column:1/4;grid-row:1}.topic-row::after{grid-column:4;grid-row:1}
+  .topic-value,.topic-share{display:block;text-align:start;font-size:15px}.topic-share{position:relative}
+  .topic-label{position:static;display:block;width:auto;height:auto;clip-path:none;overflow:visible;color:var(--mute);font-size:12px}
+  .topic-track{display:inline-block;width:32px;margin-right:5px;vertical-align:middle}
+  .topic-detail{grid-template-columns:1fr;padding:8px 12px 16px}
+}
 table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;border-bottom:1px solid var(--line);padding:8px 6px;vertical-align:top}
 td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .scroll{overflow-x:auto}
@@ -324,8 +349,7 @@ button.lnk:hover,button.tag:hover{text-decoration-thickness:2px}
   </section>
 
   <section id="v-topics" hidden>
-    <div class="phead"><h2>Какие темы проседают</h2><span class="sub">Учебная выборка за неделю + ваши сохранённые разборы</span></div>
-    <p class="note">Тема определяется по первым репликам клиента. Темы отсортированы по доле критичных звонков: сверху то, что исправлять первым. Один подход, исправленный для всей темы, закрывает сразу десятки похожих ошибок, а не одну.</p>
+    <header class="topics-head"><h2>Темы звонков</h2><p class="sub" id="topicSample"></p></header>
     <div id="topicList"></div>
   </section>
 
@@ -880,21 +904,41 @@ function reviewText(r){
 }
 
 function renderTopics(){
+  const list = $("#topicList"), opened = list.querySelector("details[open]")?.dataset.name;
+  const latest = new Map();
+  for (const review of S.reviews) {
+    const key = review.dialogId || review.id, previous = latest.get(key);
+    if (!previous || (review.savedAt || "") >= (previous.savedAt || "")) latest.set(key, review);
+  }
+  const reviews = [...latest.values()];
   const rows = D.week.map(w => {
-    const mine = S.reviews.filter(r => r.topic === w.topic);
-    const calls = w.calls + mine.length;
-    const red = (w.red * w.calls + mine.filter(r => r.rating === 1).length) / calls;
-    const avg = Math.round((w.avg * w.calls + mine.reduce((a, r) => a + r.scoreFinal, 0)) / calls);
-    return {...w, calls, red, avg, mine: mine.length};
-  }).sort((a, b) => b.red - a.red);
-  const maxRed = Math.max(...rows.map(r => r.red));
-  $("#topicList").innerHTML = rows.map((r, i) => `<article class="card">
-    <div class="ftop"><span class="pill p-${r.red >= .3 ? "miss" : r.red >= .2 ? "partial" : "ok"}">${Math.round(r.red * 100)}% критичных</span><span class="pill p-crit">${r.calls} звонков${r.mine ? `, из них ${r.mine} ваших` : ""}</span><span class="pill p-crit">средняя оценка ${r.avg}</span><span class="pill p-crit">ошибка повторяется после разбора: ${Math.round(r.repeat * 100)}%</span></div>
-    <h3>${i + 1}. ${esc(r.topic)}</h3>
-    <div class="bar"><span>Доля критичных</span><div><i style="width:${Math.round(r.red / maxRed * 100)}%;background:var(--red)"></i></div><span>${Math.round(r.red * 100)}%</span></div>
-    <div class="lbl">Где проседает: ${esc(({C1: "S3 Уточнение адреса", C2: "K2 Потребности", C6: "K5 Завершение", C7: "K6 Эмпатия"})[r.weak] || (r.weak + " " + ((CRIT[r.weak] || {}).name || "")))}</div><p>${esc(r.pattern)}</p>
-    <div class="lbl">Что сработало в лучших разговорах</div><p>${esc(r.fix)}</p>
-    <div class="acts"><button data-topic="${esc(r.topic)}">Разговоры по теме</button></div></article>`).join("");
+    const mine = reviews.filter(r => r.topic === w.topic);
+    const rated = mine.filter(r => [1, 2, 3].includes(r.rating));
+    const scored = mine.filter(r => Number.isFinite(r.scoreFinal));
+    const ratedCalls = w.calls + rated.length, scoredCalls = w.calls + scored.length;
+    const red = ratedCalls ? (w.red * w.calls + rated.filter(r => r.rating === 1).length) / ratedCalls : null;
+    const avg = scoredCalls ? (w.avg * w.calls + scored.reduce((sum, r) => sum + r.scoreFinal, 0)) / scoredCalls : null;
+    return {...w, red, avg, calls: w.calls + mine.length, saved: mine.length};
+  }).sort((a, b) => (b.red ?? -1) - (a.red ?? -1));
+  const baseline = D.week.reduce((sum, w) => sum + w.calls, 0);
+  const saved = rows.reduce((sum, r) => sum + r.saved, 0);
+  $("#topicSample").textContent = `Звонков в учебной выборке за неделю — ${baseline}.` + (saved ? ` Добавлено из сохранённых разборов — ${saved}.` : "") + " Сначала темы с большей долей критичных звонков.";
+  if (!rows.length) { list.innerHTML = '<p class="empty">За неделю нет данных по темам.</p>'; return; }
+  list.innerHTML = `<div class="topic-list"><div class="topic-columns" aria-hidden="true"><span>Тема</span><span>Звонки</span><span>Доля критичных · 0–100%</span><span>Повтор ошибки</span></div>` + rows.map(r => {
+    const percent = r.red === null ? null : Math.round(r.red * 100);
+    const examples = dialogs.filter(d => d.turns.length && topicOf(d) === r.topic).length;
+    const skill = {C1: "S3 · Уточнение адреса", C2: "K2 · Потребности", C6: "K5 · Завершение", C7: "K6 · Эмпатия"}[r.weak];
+    const criterion = skill || [r.weak, CRIT[r.weak]?.name].filter(Boolean).join(" · ");
+    return `<details class="topic-entry" name="topic-breakdown" data-name="${esc(r.topic)}" ${r.topic === opened ? "open" : ""}>
+      <summary class="topic-row"><span class="topic-name">${esc(r.topic)}</span>
+        <span class="topic-value"><span class="topic-label">Звонки</span>${r.calls}</span>
+        <span class="topic-share"><span class="topic-label">Критичные</span><span class="topic-track" aria-hidden="true"><i style="width:${percent ?? 0}%"></i></span><b>${percent === null ? "—" : percent + "%"}</b></span>
+        <span class="topic-value"><span class="topic-label">Повтор ошибки</span>${Number.isFinite(r.repeat) ? Math.round(r.repeat * 100) + "%" : "—"}</span></summary>
+      <div class="topic-detail"><div><strong>${esc(criterion)}</strong><p>${esc(r.pattern)}</p></div>
+        <div><strong>Что обсудить с оператором</strong><p>${esc(r.fix)}</p></div>
+        <footer><span class="note">Средняя оценка · ${Number.isFinite(r.avg) ? Math.round(r.avg) + " из 100" : "нет данных"}</span>
+        ${examples ? `<button data-topic="${esc(r.topic)}">Открыть расшифровки (${examples})</button>` : '<span class="note">В подборке нет расшифровок по этой теме.</span>'}</footer></div></details>`;
+  }).join("") + '</div><p class="note">Повтор ошибки показывает, в какой доле случаев ошибка повторилась после разбора в учебной выборке.</p>';
 }
 
 function renderExperiments(){
@@ -1078,7 +1122,11 @@ document.addEventListener("click", async e => {
   if (b.id === "mCopy") { try { await navigator.clipboard.writeText($("#mBody").value); toast("Текст скопирован: вставьте в корпоративный мессенджер"); } catch (err) { toast("Не удалось скопировать: выделите текст вручную"); } return; }
   if (b.id === "mOpen") { saveRop(); location.href = "mailto:" + encodeURIComponent($("#mTo").value) + "?subject=" + encodeURIComponent($("#mSubj").value) + "&body=" + encodeURIComponent(withSign($("#mBody").value)); return; }
   if (b.id === "mSend") { return sendLetter(); }
-  if (b.dataset.topic) { S.topic = b.dataset.topic; S.filter = "all"; history.pushState(null, "", "#review"); S.view = "review"; render(); return; }
+  if (b.dataset.topic) {
+    resetFilters(); S.topic = b.dataset.topic;
+    history.pushState(null, "", "#review"); S.view = "review"; render();
+    focusReviewElement($("#topSel"), "center"); return;
+  }
   if (b.id === "resetFilters") { resetFilters(); render(); $("#ratingSel").focus(); return; }
   if (b.dataset.dlg) {
     const hash = reviewHash(b.dataset.dlg);
