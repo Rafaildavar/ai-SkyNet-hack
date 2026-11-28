@@ -503,55 +503,70 @@ button.lnk:hover,button.tag:hover{text-decoration-thickness:2px}
 @media(prefers-reduced-motion:reduce){.turn,.toast{transition:none}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,1fr) 4em}.bar div{grid-column:1/-1;order:3}}
 
-/* ===== Концепт оформления для пилота: стеклянные плитки на зелёном фоне (в стиле skynet.ru) =====
-   Фото фона: положите task04/web/bg.jpg (горизонтальное, от 1920 px) — оно подхватится само; без фото работает градиент. */
-.top{grid-template-columns:1fr auto auto;grid-template-areas:"brand nav mode" "tabs tabs tabs"}
-.top{position:relative;z-index:10}.navmenu{grid-area:nav}
-.navmenu>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:9px 16px;border-radius:999px;font-weight:700;color:#fff;
-  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.32);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-.navmenu>summary::-webkit-details-marker{display:none}
-.navmenu>summary::after{content:"";width:.45em;height:.45em;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px)}
-.navmenu[open]>summary::after{transform:rotate(225deg)}
-.navmenu .panel-nav{position:absolute;right:max(4vw,16px);top:calc(100% - 6px);z-index:20;width:min(880px,calc(100vw - 2*max(4vw,16px)));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;padding:18px;
-  border-radius:20px;color:#050d33;background:rgba(255,255,255,.86);border:1px solid rgba(255,255,255,.7);
-  -webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:0 24px 60px rgba(5,13,51,.28)}
-.panel-nav>.nav-home{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding-bottom:12px;border-bottom:1px solid rgba(5,13,51,.1)}
-.panel-nav>.nav-home h4{margin:0}.panel-nav .nav-hint{color:#5b6480;font-size:13px}.panel-nav>.nav-home a{margin:0;padding:6px 12px;border-radius:999px;background:rgba(111,179,22,.16)}
-.panel-nav h4{margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#4f8a0c}
-.panel-nav a{display:block;padding:8px 10px;margin:0 -10px;border-radius:12px;text-decoration:none;color:inherit}
-.panel-nav a b{display:block;font-size:15px}.panel-nav a span{display:block;font-size:12.5px;line-height:1.35;color:#5b6480}
-.panel-nav a:hover,.panel-nav a:focus-visible{background:rgba(111,179,22,.14)}
-.panel-nav a[aria-current=page]{background:rgba(111,179,22,.22)}
-@media(max-width:900px){.navmenu .panel-nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:720px){.top{grid-template-columns:1fr;grid-template-areas:"brand" "nav" "mode" "tabs"}.navmenu .panel-nav{left:16px;right:16px;width:auto;grid-template-columns:1fr}}
+/* ===== Концепт оформления для пилота: Liquid Glass поверх фотографии =====
+   Фото: task04/web/bg.jpg (Unsplash, «Pines against northern lights», Лапландия; лицензия Unsplash). Заменить — положить свой файл с тем же именем. */
+.top{position:relative;z-index:10;grid-template-columns:auto 1fr auto;grid-template-areas:"brand search mode" "tabs tabs tabs"}
+/* поиск */
+.gsearch{grid-area:search;position:relative;justify-self:center;width:min(560px,100%)}
+.gsearch input{width:100%;height:44px;padding:0 44px 0 44px;border-radius:999px;font-size:15px;color:#fff;
+  background:rgba(255,255,255,.12) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='white' stroke-opacity='.8' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='m13 13 4 4'/%3E%3C/svg%3E") 16px center no-repeat;
+  border:1px solid rgba(255,255,255,.28);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.gsearch input::placeholder{color:rgba(255,255,255,.72)}
+.gsearch input:focus{outline:none;border-color:rgba(255,255,255,.6);background-color:rgba(255,255,255,.18)}
+.gsearch kbd{position:absolute;right:14px;top:50%;transform:translateY(-50%);font:600 12px/1 Inter,sans-serif;color:rgba(255,255,255,.75);border:1px solid rgba(255,255,255,.35);border-radius:6px;padding:4px 7px}
+.gresults{position:absolute;left:0;right:0;top:calc(100% + 8px);max-height:min(70vh,560px);overflow:auto;padding:8px;border-radius:22px;
+  background:rgba(32,38,52,.62);border:1px solid rgba(255,255,255,.22);color:#fff;
+  -webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 24px 60px rgba(0,0,0,.4)}
+.gresults[hidden]{display:none}
+.gresults h5{margin:10px 12px 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+.gresults a{display:block;padding:9px 12px;border-radius:14px;color:#fff;text-decoration:none}
+.gresults a b{display:block;font-size:14.5px;font-weight:650}.gresults a span{display:block;font-size:12.5px;line-height:1.4;color:rgba(255,255,255,.72)}
+.gresults a mark{background:rgba(143,209,58,.35);color:#fff;border-radius:3px;padding:0 1px}
+.gresults a[aria-selected=true],.gresults a:hover{background:rgba(255,255,255,.14)}
+.gresults .empty{padding:14px;color:rgba(255,255,255,.75);font-size:14px}
+.found-flash{animation:foundflash 2.4s ease;border-radius:10px}
+@keyframes foundflash{0%,40%{box-shadow:0 0 0 4px rgba(111,179,22,.65)}100%{box-shadow:0 0 0 0 rgba(111,179,22,0)}}
+@media(max-width:720px){.top{grid-template-columns:1fr;grid-template-areas:"brand" "search" "mode" "tabs"}.gsearch{width:100%}.gsearch kbd{display:none}}
 /* стартовый экран */
-body[data-view=home]{background:#123508}
-body[data-view=home]::before{content:"";position:fixed;inset:0;z-index:-2;background:var(--home-photo,none) center/cover no-repeat}
-body[data-view=home]::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
-  radial-gradient(55% 45% at 12% 8%,rgba(190,240,110,.55),transparent 62%),
-  radial-gradient(45% 40% at 88% 18%,rgba(111,179,22,.55),transparent 62%),
-  radial-gradient(70% 55% at 55% 105%,rgba(5,13,51,.6),transparent 65%),
-  linear-gradient(160deg,rgba(111,179,22,var(--home-tint,1)) 0%,rgba(61,122,12,var(--home-tint,1)) 48%,rgba(20,55,10,var(--home-tint,1)) 100%)}
+body[data-view=home]{background:#0b1020}
+body[data-view=home]::before{content:"";position:fixed;inset:0;z-index:-2;background:#0b1020 var(--home-photo,linear-gradient(160deg,#1c2b55,#0b1020)) center 30%/cover no-repeat}
+body[data-view=home]::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(180deg,rgba(8,12,26,.45) 0%,rgba(8,12,26,.15) 35%,rgba(8,12,26,.55) 100%)}
 body[data-view=home] .top{background:transparent}
-body[data-view=home] .top .sub{color:rgba(255,255,255,.85)}
-body[data-view=home] .brand svg rect{fill:rgba(5,13,51,.85)}body[data-view=home] .brand svg g{stroke:#8fd13a}
-body[data-view=home] .wrap{color:#fff}
-body[data-view=home] .phead h2{color:#fff;font-size:clamp(28px,3vw,40px);letter-spacing:-.01em}
-body[data-view=home] .phead .sub,body[data-view=home] .home-group>h2{color:rgba(255,255,255,.82)}
-body[data-view=home] .tiles{gap:18px}
-body[data-view=home] .tile{position:relative;overflow:hidden;color:#fff;border-radius:24px;border:1px solid rgba(255,255,255,.4);
-  background:linear-gradient(140deg,rgba(255,255,255,.28),rgba(255,255,255,.07));
-  -webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(255,255,255,.12),0 12px 34px rgba(5,13,51,.22);
-  transition:transform .18s ease,background .18s ease,box-shadow .18s ease}
-body[data-view=home] .tile::before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
-  background:radial-gradient(120% 70% at 0% 0%,rgba(255,255,255,.35),transparent 45%)}
-body[data-view=home] .tile:hover,body[data-view=home] .tile:focus-visible{transform:translateY(-3px);border-color:rgba(255,255,255,.7);
-  background:linear-gradient(140deg,rgba(255,255,255,.36),rgba(255,255,255,.12));box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 18px 44px rgba(5,13,51,.3)}
-body[data-view=home] .tile:active{transform:translateY(0) scale(.99)}
-body[data-view=home] .tile .note,body[data-view=home] .tile .big small{color:rgba(255,255,255,.85)}
-body[data-view=home] .badge{color:rgba(255,255,255,.9)}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){body[data-view=home] .tile{background:rgba(20,60,10,.55)}}
+body[data-view=home] .top .sub{color:rgba(255,255,255,.8)}
+body[data-view=home] .brand svg rect{fill:rgba(255,255,255,.16)}body[data-view=home] .brand svg g{stroke:#bff07a}
+body[data-view=home] .badge{color:rgba(255,255,255,.85)}
+body[data-view=home] .wrap{color:#fff;max-width:1180px}
+body[data-view=home] .phead{justify-content:center;align-items:center;text-align:center;flex-direction:column;gap:4px;margin:10px 0 26px}body[data-view=home] .phead>*{margin-inline:auto;text-align:center}
+body[data-view=home] .phead h2{color:#fff;font-size:clamp(32px,3.4vw,46px);font-weight:750;letter-spacing:-.02em;text-shadow:0 2px 24px rgba(0,0,0,.35)}
+body[data-view=home] .phead .sub{color:rgba(255,255,255,.78)}
+body[data-view=home] .home-group{margin:0 0 30px}
+body[data-view=home] .home-group>h2{text-align:center;color:rgba(255,255,255,.78);font-size:13px;letter-spacing:.14em;margin-bottom:14px}
+/* пирамида: ряды центрируются — 3 сверху, по 2 ниже */
+body[data-view=home] .tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:20px}
+body[data-view=home] .tile{flex:0 1 340px;min-height:190px;padding:24px 26px;gap:8px;position:relative;isolation:isolate;overflow:hidden;color:#fff;border-radius:30px;border:0;
+  background:linear-gradient(155deg,rgba(150,160,180,.26),rgba(90,98,118,.16) 55%,rgba(70,78,96,.20));
+  -webkit-backdrop-filter:blur(26px) saturate(185%) brightness(1.05);backdrop-filter:blur(26px) saturate(185%) brightness(1.05);
+  box-shadow:inset 0 1.5px 1px rgba(255,255,255,.45),inset 0 -1px 1px rgba(255,255,255,.10),inset 0 0 22px rgba(255,255,255,.06),0 18px 40px rgba(0,0,0,.28);
+  transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s,background .25s}
+/* световой контур стекла: ярче сверху-слева и снизу-справа */
+body[data-view=home] .tile::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.2px;z-index:-1;pointer-events:none;
+  background:linear-gradient(135deg,rgba(255,255,255,.75),rgba(255,255,255,.08) 32%,rgba(255,255,255,.04) 62%,rgba(255,255,255,.45));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+/* блик */
+body[data-view=home] .tile::after{content:"";position:absolute;inset:-40% -10% auto -10%;height:70%;z-index:-1;pointer-events:none;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(255,255,255,.22),transparent);transform:rotate(-8deg)}
+body[data-view=home] .tile:hover,body[data-view=home] .tile:focus-visible{transform:translateY(-4px) scale(1.01);outline:none;
+  background:linear-gradient(155deg,rgba(170,180,200,.32),rgba(100,108,130,.20) 55%,rgba(80,88,106,.24));
+  box-shadow:inset 0 1.5px 1px rgba(255,255,255,.6),inset 0 -1px 1px rgba(255,255,255,.14),0 26px 54px rgba(0,0,0,.34)}
+body[data-view=home] .tile:active{transform:scale(.985)}
+body[data-view=home] .tile b{font-size:21px;font-weight:700;letter-spacing:-.01em}
+body[data-view=home] .tile .note{font-size:14.5px;line-height:1.5;color:rgba(255,255,255,.8)}
+body[data-view=home] .tile .big{font-size:42px;font-weight:780;letter-spacing:-.02em}
+body[data-view=home] .tile .big small{font-size:14px;color:rgba(255,255,255,.75)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){body[data-view=home] .tile{background:rgba(40,46,62,.78)}}
+@media(prefers-reduced-motion:reduce){body[data-view=home] .tile{transition:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -575,7 +590,7 @@ body[data-view=home] .badge{color:rgba(255,255,255,.9)}
     </div>
   </nav>
   <div class="crumbs" id="crumbs" hidden><a href="#home">← Все разделы</a><strong id="crumbName"></strong></div>
-  <details class="navmenu" id="navmenu"><summary>Разделы</summary><div class="panel-nav" id="navPanel"></div></details>
+  <div class="gsearch" role="search"><input id="gq" type="search" autocomplete="off" placeholder="Найти фразу, звонок, менеджера, тест, тариф…" aria-label="Поиск по системе" aria-controls="gres" aria-expanded="false"><kbd>/</kbd><div class="gresults" id="gres" role="listbox" hidden></div></div>
   <span class="badge" id="mode"><i></i><span>Офлайн-кэш</span></span>
 </header>
 
@@ -1005,10 +1020,7 @@ function render(){
   ["home","dash","review","topics","experiments","saved","goals","rules"].forEach(v => $("#v-" + v).hidden = contentView !== v);
   $("#crumbs").hidden = S.view === "home";
   document.body.dataset.view = S.view;
-  if (!$("#navPanel").childElementCount) renderNav();
-  for (const link of document.querySelectorAll("#navPanel a[data-view]")) {
-    if (link.dataset.view === S.view) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
-  }
+
   $("#crumbName").textContent = (HOME.flatMap(g => g.tiles).find(t => t.view === S.view) || {}).title || "";
   if (contentView === "home") renderHome(); else if (contentView === "dash") Dashboard.render({team: D.team, dialogs, analyses: S.an, showCharts: S.view === "analytics", showStaff: S.view === "managers", esc, root: $("#dash"), st: S.dash}); else if (S.view === "review") renderReview(); else if (S.view === "topics") renderTopics(); else if (S.view === "experiments") renderExperiments(); else if (S.view === "saved") renderSaved(); else if (S.view === "goals") renderGoals(); else renderRules();
   if (filterField && !filterField.isConnected) document.getElementById(filterField.id)?.focus({preventScroll: true});
@@ -1030,17 +1042,78 @@ const HOME = [
     {view: "rules", title: "Чек-лист и тарифы", text: "Критерии оценки, чек-лист организаторов, каталог тарифов с источником"}]},
 ];
 
-function renderNav(){
-  $("#navPanel").innerHTML = `<div class="nav-home"><h4>Начало</h4><a href="#home" data-view="home"><b>Все разделы</b></a><span class="nav-hint">Плитки разделов на стартовом экране</span></div>` +
-    HOME.map(g => `<div><h4>${esc(g.group)}</h4>${g.tiles.map(t => `<a href="#${t.view}" data-view="${t.view}"><b>${esc(t.title)}</b><span>${esc(t.text)}</span></a>`).join("")}</div>`).join("");
+/* ===== Поиск по системе: разделы, A/B-тесты и фразы, звонки и реплики, менеджеры, критерии, тарифы, темы, цели ===== */
+const norm = t => String(t ?? "").toLowerCase().replace(/ё/g, "е");
+const asList = v => Array.isArray(v) ? v : Object.entries(v || {}).map(([k, x]) => (x && typeof x === "object" ? {id: k, ...x} : {id: k, name: String(x)}));
+let SEARCH = null;
+function searchIndex(){
+  if (SEARCH) return SEARCH;
+  const out = [], add = (group, title, text, hash, focus, extra = "") => out.push({group, title, text: text || "", hash, focus, hay: norm(title + " " + (text || "") + " " + extra)});
+  HOME.forEach(g => g.tiles.forEach(t => add("Разделы", t.title, t.text, "#" + t.view)));
+  const ab = D.abtests || {};
+  asList(ab.experiments).forEach(e => add("A/B-тесты", e.title, e.variants?.B?.phrase || e.hypothesis, "#experiments", e.title, [e.id, e.hypothesis, e.status, ...(e.managers || [])].join(" ")));
+  asList(ab.innovations).forEach(n => n.phrase && add("Находки менеджеров", n.phrase.slice(0, 90) + (n.phrase.length > 90 ? "…" : ""), `${n.manager} · ${n.segmentName || ""} · звонок ${n.call}`, "#experiments", n.phrase.slice(0, 40), n.phrase + " " + n.call));
+  asList(ab.standards).forEach(st => { const t = st.title || st.phrase || st.name; if (t) add("Стандарты", t, st.phrase || st.why || "", "#experiments", String(t).slice(0, 40), JSON.stringify(st)); });
+  asList(ab.segments).forEach(sg => { const t = sg.name || sg.title; if (t) add("Типы клиентов", t, sg.description || sg.desc || "", "#experiments", t, JSON.stringify(sg)); });
+  dialogs.forEach(d => {
+    add("Звонки", `${d.id} ${d.title}`, `${d.operator} · ${d.channel || ""} · ${d.date || ""}`, "#review/" + d.id, null, d.operator);
+    (d.turns || []).forEach(t => add("Реплики", t.text.slice(0, 110) + (t.text.length > 110 ? "…" : ""), `${d.id} · ${t.id} · ${t.role === "o" ? d.operator : "клиент"} · ${t.time || ""}`, `#review/${d.id}/${t.id}`, null, t.text));
+  });
+  [...new Set([...(D.team?.calls || []).map(c => c.manager), ...dialogs.map(d => d.operator)])].filter(Boolean).forEach(m => add("Менеджеры", m, "Звонки и разборы сотрудника", "#review?manager=" + encodeURIComponent(m)));
+  asList(D.criteria).forEach(c => add("Критерии", `${c.id} ${c.name}`, c.rule, "#rules", c.name));
+  asList(D.catalog).forEach(t => add("Тарифы", t.name, `${t.speed} · ${t.promo} ₽ по акции, ${t.afterPromo} ₽ после · активация ${t.activation} ₽`, "#rules", t.name, t.includes));
+  asList(D.topics).forEach(t => { const name = typeof t === "string" ? t : (t.name || t.title); if (name) add("Темы обращений", name, t.pattern || t.why || "", "#topics", name, JSON.stringify(t)); });
+  asList(D.business?.goals).forEach(g => { const t = g.title || g.name || g.goal; if (t) add("Цели и метрики", t, g.metric || g.why || "", "#goals", String(t).slice(0, 40), JSON.stringify(g)); });
+  return SEARCH = out;
 }
-document.addEventListener("click", ev => {
-  const menu = $("#navmenu");
-  if (!menu?.open) return;
-  if (ev.target.closest("#navPanel a") || !ev.target.closest("#navmenu")) menu.open = false;
+function hl(text, words){
+  let h = esc(text);
+  for (const w of words) if (w.length > 1) h = h.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/е/g, "[её]"), "gi"), m => `<mark>${m}</mark>`);
+  return h;
+}
+let GSEL = -1;
+function runSearch(q){
+  const box = $("#gres"), words = norm(q).split(/\s+/).filter(Boolean).map(w => w.length > 5 ? w.slice(0, w.length - 2) : w);
+  if (!words.length) { box.hidden = true; $("#gq").setAttribute("aria-expanded", "false"); return; }
+  const hits = searchIndex().filter(x => words.every(w => x.hay.includes(w)))
+    .map(x => ({...x, score: words.reduce((s, w) => s + (norm(x.title).includes(w) ? 3 : 1), 0) + (x.group === "Разделы" ? 1 : 0)}))
+    .sort((a, b) => b.score - a.score);
+  const groups = [];
+  for (const h of hits) { let g = groups.find(g => g.name === h.group); if (!g) groups.push(g = {name: h.group, items: []}); if (g.items.length < 5) g.items.push(h); }
+  GSEL = -1;
+  box.innerHTML = groups.length ? groups.map(g => `<h5>${esc(g.name)}</h5>` + g.items.map(h => `<a role="option" href="${esc(h.hash)}" data-focus="${esc(h.focus || "")}"><b>${hl(h.title, words)}</b>${h.text ? `<span>${hl(h.text, words)}</span>` : ""}</a>`).join("")).join("")
+    : `<div class="empty">Ничего не нашлось по «${esc(q)}». Попробуйте часть слова, номер звонка (D-1042) или имя менеджера.</div>`;
+  box.hidden = false; $("#gq").setAttribute("aria-expanded", "true");
+}
+function focusFound(text){
+  if (!text) return;
+  setTimeout(() => {
+    const t = norm(text);
+    const el = [...document.querySelectorAll("main section:not([hidden]) :is(article,details,li,tr,.card,.exp,h3,h4,p,summary)")].find(e => norm(e.textContent).includes(t));
+    if (!el) return;
+    el.closest("details")?.setAttribute("open", "");
+    el.scrollIntoView({block: "center"});
+    el.classList.remove("found-flash"); void el.offsetWidth; el.classList.add("found-flash");
+  }, 120);
+}
+document.addEventListener("input", ev => { if (ev.target.id === "gq") runSearch(ev.target.value); });
+document.addEventListener("keydown", ev => {
+  const q = $("#gq");
+  if (ev.key === "/" && document.activeElement !== q && !ev.target.closest("input,textarea,select,[contenteditable]")) { ev.preventDefault(); q.focus(); q.select(); return; }
+  if (document.activeElement !== q || $("#gres").hidden) return;
+  const items = [...document.querySelectorAll("#gres a")];
+  if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+    ev.preventDefault(); GSEL = (GSEL + (ev.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+    items.forEach((a, i) => a.setAttribute("aria-selected", i === GSEL)); items[GSEL]?.scrollIntoView({block: "nearest"});
+  } else if (ev.key === "Enter" && items.length) { ev.preventDefault(); (items[GSEL] || items[0]).click(); }
+  else if (ev.key === "Escape") { $("#gres").hidden = true; q.blur(); }
 });
-document.addEventListener("keydown", ev => { if (ev.key === "Escape" && $("#navmenu")?.open) { $("#navmenu").open = false; $("#navmenu summary").focus(); } });
-{ const photo = new Image(); photo.onload = () => { document.documentElement.style.setProperty("--home-photo", "url(bg.jpg)"); document.documentElement.style.setProperty("--home-tint", ".72"); }; photo.src = "bg.jpg"; }
+document.addEventListener("click", ev => {
+  const a = ev.target.closest("#gres a");
+  if (a) { const f = a.dataset.focus; $("#gres").hidden = true; $("#gq").value = ""; if (location.hash === a.getAttribute("href")) { ev.preventDefault(); focusFound(f); } else setTimeout(() => focusFound(f), 60); return; }
+  if (!ev.target.closest(".gsearch")) $("#gres").hidden = true;
+});
+{ const photo = new Image(); photo.onload = () => { document.documentElement.style.setProperty("--home-photo", "url(bg.jpg)"); }; photo.src = "bg.jpg"; }
 
 function homeNumber(view){
   const crit = dialogs.filter(d => d.pre && d.pre.findings.some(f => f.verdict === "miss")).length;
