@@ -28,7 +28,7 @@ def load_env(path: Path = ROOT / ".env") -> None:
 
 load_env()
 
-from signal_review import abtest, audio, data, experiments, graph, llm, meta, voice  # noqa: E402  (после загрузки .env)
+from signal_review import abtest, audio, auth, data, experiments, graph, llm, meta, voice  # noqa: E402  (после загрузки .env)
 from signal_review.evaluate import verdicts
 
 WEB = ROOT / "web"
@@ -179,6 +179,9 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path.startswith("/api/ab/today"):
             q = parse_qs(urlparse(self.path).query)
             return self.send_json(200, experiments.today(q.get("manager", [""])[0], q.get("day", [None])[0]))
+        if self.path == "/api/me":
+            u = auth.user(self.headers)
+            return self.send_json(200, u) if u else self.send_json(401, {"error": "нужно войти"})
         if self.path == "/api/data":
             return self.send_json(200, api_data())
         if self.path == "/api/reviews":
@@ -196,8 +199,20 @@ class Handler(SimpleHTTPRequestHandler):
             return self.transcribe()
         try:
             body = self.read_json()
+            if self.path == "/api/login":
+                got = auth.login(body.get("login", ""), body.get("password", ""))
+                if not got:
+                    return self.send_json(401, {"error": "Неверный логин или пароль"})
+                return self.send_json(200, {"token": got[0], "user": got[1]})
+            if self.path == "/api/logout":
+                auth.logout(self.headers)
+                return self.send_json(200, {"ok": True})
             m = re.fullmatch(r"/api/ab(?:/(AB-\d{3})/(start|finish))?", self.path)
             if m:
+                u = auth.user(self.headers)
+                if not u:
+                    return self.send_json(401, {"error": "Войдите под своей учётной записью"})
+                body = {**body, "role": u["role"], "author": u["name"]}  # должность и подпись — из учётки, не из формы
                 try:
                     if not m.group(1):
                         return self.send_json(200, experiments.create(body))

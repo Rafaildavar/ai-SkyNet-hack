@@ -583,6 +583,34 @@ body[data-view=home] .home-cols{display:grid;grid-template-columns:repeat(3,minm
 body[data-view=home] .home-cols .tiles{flex-direction:column;flex-wrap:nowrap}
 body[data-view=home] .home-cols .tile{flex:1 1 auto}
 @media(max-width:1100px){body[data-view=home] .home-cols{grid-template-columns:minmax(0,560px)}}
+
+/* вход, профиль, подпись про локальные модели */
+body[data-view=login] .top>*:not(.brand),body[data-view=login] .wrap{display:none}
+body[data-view=login]::before{content:"";position:fixed;inset:0;z-index:-2;background:#0b1020 var(--home-photo,linear-gradient(160deg,#1c2b55,#0b1020)) center 30%/cover no-repeat}
+body[data-view=login]::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(6,10,28,.35),rgba(6,10,28,.6))}
+body[data-view=login] .top{background:transparent}
+.login{position:fixed;inset:0;display:grid;place-items:center;padding:20px;z-index:5}
+.login[hidden]{display:none}
+.login-card{width:min(420px,100%);display:grid;gap:14px;justify-items:center;padding:34px 32px 26px;border-radius:30px;color:#fff;text-align:center;
+  background:linear-gradient(155deg,rgba(150,160,180,.28),rgba(70,78,96,.22));-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);
+  box-shadow:inset 0 1.5px 1px rgba(255,255,255,.45),inset 0 0 0 1px rgba(255,255,255,.14),0 24px 60px rgba(0,0,0,.4)}
+.login-card h2{font-size:28px;color:#fff}.login-card .sub{color:rgba(230,236,248,.75);margin:-6px 0 6px}
+.login-card label{width:100%;display:grid;gap:6px;text-align:left;font-size:13px;color:rgba(230,236,248,.8)}
+.login-card input{background:rgba(10,14,30,.35);border:1px solid rgba(255,255,255,.22);border-radius:14px;color:#fff;padding:12px 14px}
+.login-card input:focus{outline:none;border-color:#bff07a;box-shadow:0 0 0 3px rgba(143,209,58,.3)}
+.login-card button{width:100%;border-radius:14px;min-height:48px;font-size:16px}
+.login-card .err{min-height:1.2em;margin:0;color:#ff8f8f;font-size:14px}.login-card .hint{margin:0;font-size:12px;color:rgba(230,236,248,.6)}
+.me{grid-area:mode;display:flex;align-items:center;gap:10px;padding:5px 6px 5px 5px;border-radius:999px;color:#fff;
+  background:rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1px rgba(255,255,255,.14);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.me[hidden]{display:none}
+.me .av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:750;font-size:13px;color:#050d33;background:linear-gradient(145deg,#bff07a,#6fb316)}
+body[data-role=rop] .me .av{background:linear-gradient(145deg,#a9c8ff,#196dff);color:#fff}
+.me .who{display:grid;line-height:1.15}.me .who b{font-size:14px}.me .who small{font-size:11.5px;color:rgba(230,236,248,.7)}
+.me button{min-height:30px;padding:4px 12px;border-radius:999px;font-size:12.5px;border:0;color:#fff;background:rgba(255,255,255,.14)}
+.me button:hover{background:rgba(255,255,255,.26)}
+.localnote{position:fixed;right:14px;bottom:12px;z-index:4;margin:0;display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:12px;color:rgba(235,240,250,.82);
+  background:rgba(14,18,36,.45);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.localnote svg{color:#bff07a}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){body[data-view=home] .tile{background:rgba(40,46,62,.78)}}
 @media(prefers-reduced-motion:reduce){body[data-view=home] .tile{transition:none}}
 </style>
@@ -609,8 +637,20 @@ body[data-view=home] .home-cols .tile{flex:1 1 auto}
   </nav>
   <div class="crumbs" id="crumbs" hidden><a href="#home">← Все разделы</a><strong id="crumbName"></strong></div>
   <div class="gsearch" role="search"><input id="gq" type="search" autocomplete="off" placeholder="Найти фразу, звонок, менеджера, тест, тариф…" aria-label="Поиск по системе" aria-controls="gres" aria-expanded="false"><kbd>/</kbd><div class="gresults" id="gres" role="listbox" hidden></div></div>
-  <span class="badge" id="mode"><i></i><span>Офлайн-кэш</span></span>
+  <div class="me" id="me" hidden><span class="av" id="meAv"></span><span class="who"><b id="meName"></b><small id="meTitle"></small></span><button type="button" id="logout" title="Выйти">Выйти</button></div>
 </header>
+<p class="localnote" id="mode"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Звонки обрабатываются на наших локальных моделях</span></p>
+<div class="login" id="login" hidden>
+  <form class="login-card" id="loginForm" autocomplete="on">
+    <svg width="52" height="52" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#6fb316"/><g stroke="#050d33" stroke-width="3.2" stroke-linecap="round"><path d="M9 19v3m5-10v17m6-22v24m6-19v14m5-10v5"/></g></svg>
+    <h2>SkyNet Signal</h2><p class="sub">Вход для сотрудников · контроль качества звонков</p>
+    <label>Логин<input id="lgLogin" name="username" autocomplete="username" required autofocus></label>
+    <label>Пароль<input id="lgPass" name="password" type="password" autocomplete="current-password" required></label>
+    <p class="err" id="lgErr" role="alert"></p>
+    <button class="pri" id="lgBtn">Войти</button>
+    <p class="hint">Права и разделы подстраиваются под должность из учётной записи</p>
+  </form>
+</div>
 
 <main class="wrap">
   <section id="v-home" hidden><div id="home"></div></section>
@@ -704,7 +744,50 @@ body[data-view=home] .home-cols .tile{flex:1 1 auto}
 <script src="dashboard.js"></script>
 
 <script>
+// Вход: токен сессии хранится только до закрытия вкладки и подставляется во все запросы к api/
+{ const photo = new Image(); photo.onload = () => document.documentElement.style.setProperty("--home-photo", "url(bg.jpg)"); photo.src = "bg.jpg"; }
+window.signalMe = (async () => {
+  const KEY = "signal.token", nativeFetch = window.fetch.bind(window);
+  window.fetch = (url, opt = {}) => {
+    const t = sessionStorage.getItem(KEY);
+    if (t && String(url).replace(/^\//, "").startsWith("api/")) opt = {...opt, headers: {...(opt.headers || {}), Authorization: "Bearer " + t}};
+    return nativeFetch(url, opt);
+  };
+  const show = u => {
+    document.body.dataset.role = u.role;
+    document.getElementById("meAv").textContent = u.name.split(" ").map(w => w[0]).join("").slice(0, 2);
+    document.getElementById("meName").textContent = u.name;
+    document.getElementById("meTitle").textContent = u.title;
+    document.getElementById("me").hidden = false;
+    document.getElementById("logout").onclick = async () => { await fetch("api/logout", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"}); sessionStorage.removeItem(KEY); location.hash = "#home"; location.reload(); };
+    return u;
+  };
+  if (sessionStorage.getItem(KEY)) {
+    const r = await fetch("api/me");
+    if (r.ok) { const u = await r.json(); if (u.role !== "manager") return show(u); }
+    sessionStorage.removeItem(KEY);
+  }
+  document.body.dataset.view = "login";
+  const box = document.getElementById("login"), form = document.getElementById("loginForm"), err = document.getElementById("lgErr");
+  box.hidden = false;
+  return new Promise(resolve => {
+    form.onsubmit = async e => {
+      e.preventDefault(); err.textContent = ""; document.getElementById("lgBtn").disabled = true;
+      try {
+        const r = await nativeFetch("api/login", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({login: form.username.value, password: form.password.value})});
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || "Не удалось войти");
+        if (j.user.role === "manager") throw new Error("Рабочее место для супервайзера и РОПа. Обучение — в Академии Signal");
+        sessionStorage.setItem(KEY, j.token); box.hidden = true; resolve(show(j.user));
+      } catch (x) { err.textContent = x.message; form.password.select(); }
+      finally { document.getElementById("lgBtn").disabled = false; }
+    };
+  });
+})();
+</script>
+<script>
 (async () => {
+const ME = await window.signalMe;
 const D = await (await fetch("api/data")).json();
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -724,7 +807,8 @@ const S = {filter: "all", op: "", staffZone: "", sel: null, an: {}, active: null
 
 function setBadge(){
   const m = $("#mode"); m.classList.toggle("live", D.llm.configured);
-  m.querySelector("span").textContent = D.llm.configured ? "LLM: " + D.llm.model : "Без LLM: локальный режим";
+  m.querySelector("span").textContent = D.llm.configured ? "Разбор с моделью " + D.llm.model : "Звонки обрабатываются на наших локальных моделях";
+  m.title = D.llm.configured ? "Подключена модель из настроек сервера" : "Расшифровка и разбор идут на нашем сервере, данные звонков не уходят во внешние сервисы";
 }
 
 async function analyzeDialog(d, mode){
@@ -1131,7 +1215,7 @@ document.addEventListener("click", ev => {
   if (a) { const f = a.dataset.focus; $("#gres").hidden = true; $("#gq").value = ""; if (location.hash === a.getAttribute("href")) { ev.preventDefault(); focusFound(f); } else setTimeout(() => focusFound(f), 60); return; }
   if (!ev.target.closest(".gsearch")) $("#gres").hidden = true;
 });
-{ const photo = new Image(); photo.onload = () => { document.documentElement.style.setProperty("--home-photo", "url(bg.jpg)"); }; photo.src = "bg.jpg"; }
+
 
 function homeNumber(view){
   const crit = dialogs.filter(d => d.pre && d.pre.findings.some(f => f.verdict === "miss")).length;
@@ -1156,7 +1240,7 @@ function homeNumber(view){
 const healthColor = h => h == null ? "#fff" : `hsl(${Math.round(Math.max(0, Math.min(1, h)) * 130)} 100% 56%)`;
 
 function renderHome(){
-  $("#home").innerHTML = `<div class="phead"><h2>Разделы</h2><span class="sub">Выберите раздел · учебные данные</span></div>` + HOME.map((g, gi) => (gi === 1 ? '<div class="home-cols">' : "") + `<section class="home-group"><h2>${esc(g.group)}</h2><div class="tiles">${g.tiles.map(t => {
+  $("#home").innerHTML = `<div class="phead"><h2>Разделы</h2><span class="sub">${esc(ME.name.split(" ")[0])}, ${ME.role === "rop" ? "сводка по отделу и решения по тестам" : "разборы звонков вашей группы"} · учебные данные</span></div>` + HOME.map((g, gi) => (gi === 1 ? '<div class="home-cols">' : "") + `<section class="home-group"><h2>${esc(g.group)}</h2><div class="tiles">${g.tiles.map(t => {
     const [n, label, h] = homeNumber(t.view);
     return `<a class="tile" href="#${t.view}"><span class="tt"><b>${esc(t.title)}</b><span class="note">${esc(t.text)}</span></span><span class="stat${h == null ? " plain" : ""}" style="--hc:${healthColor(h)}"><span class="n">${n}</span><small>${esc(label)}</small></span></a>`;
   }).join("")}</div></section>` + (gi === HOME.length - 1 && gi > 0 ? "</div>" : "")).join("");
@@ -1494,7 +1578,7 @@ async function abPost(url, body){
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
 }
-const abWho = () => ({role: $("#abRole").value, author: $("#abName").value.trim() || ($("#abRole").value === "rop" ? "РОП" : "Супервайзер")});
+const abWho = () => ({role: ME.role, author: ME.name});
 
 function abTest(e){
   const A = e.analysis, a = A.arms, sc = e.schedule, ps = e.passportView;
@@ -1549,7 +1633,7 @@ function renderAB(){
   const AB = D.abtests;
   const inn = AB.innovations;
   $("#abRoot").innerHTML = `<p class="note">Скрипт целиком не тестируем: менеджеры выполняют его частично. Тестируем один подход для одного типа клиента. Каждый менеджер работает в обоих вариантах блоками по 2–3 дня, звонки попадают в тест сами после разбора.</p>
-    <div class="acts" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>Я:</span><select id="abRole" style="width:auto;padding:8px;border:1px solid var(--control-line);border-radius:6px"><option value="supervisor">супервайзер</option><option value="rop">РОП</option></select><input id="abName" placeholder="Имя" style="width:220px;padding:8px;border:1px solid var(--control-line);border-radius:6px"></div>
+    <p class="note">Тест заведёт: <b>${esc(ME.name)}</b> · ${esc(ME.title.toLowerCase())}</p>
     ${AB.experiments.map(abTest).join("")}
     ${abForm(AB)}
     <details class="review-fold"><summary>Находки менеджеров · ${inn.length}</summary><p class="note">Сильные фразы из успешных звонков, которых нет у других менеджеров. Одна удачная фраза ничего не доказывает: проверяем её тестом на других, автор в тесте не участвует, победа засчитывается ему. Звонки, где полная цена не названа до согласия, сюда не попадают.</p>
@@ -1730,7 +1814,7 @@ function renderGoals(){
 }
 
 // ---------- письма менеджеру от имени РОПа ----------
-function ropName(){ try { return localStorage.getItem("signal-rop") || ""; } catch (e) { return ""; } }
+function ropName(){ if (ME.role === "rop") return `${ME.name}, ${ME.title.toLowerCase()}`; try { return localStorage.getItem("signal-rop") || ""; } catch (e) { return ""; } }
 function saveRop(){ try { localStorage.setItem("signal-rop", $("#mFrom").value.trim()); } catch (e) {} }
 function withSign(body){ const r = $("#mFrom").value.trim(); return r && !body.trim().endsWith(r) ? body.replace(/\n(Руководитель отдела)?\s*$/, "") + "\n\n" + r : body; }
 function openLetter(L){

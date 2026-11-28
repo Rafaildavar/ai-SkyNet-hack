@@ -1,0 +1,18 @@
+Metadata-Version: 2.4
+Name: ai-skynet-hack
+Version: 0.1.0
+Summary: SkyNet Signal, задача 04: разбор разговора и обратная связь оператору
+Requires-Python: >=3.12
+Requires-Dist: scikit-learn>=1.4
+Requires-Dist: numpy>=1.26
+Requires-Dist: scipy>=1.11
+Provides-Extra: audio-mac
+Requires-Dist: mlx-whisper>=0.4; extra == "audio-mac"
+Provides-Extra: audio
+Requires-Dist: faster-whisper>=1.0; extra == "audio"
+Provides-Extra: calibrate
+Requires-Dist: pyarrow>=15; extra == "calibrate"
+Provides-Extra: agents
+Requires-Dist: langgraph==1.1.6; extra == "agents"
+Requires-Dist: langchain-core==1.2.29; extra == "agents"
+Requires-Dist: langfuse>=3; extra == "agents"

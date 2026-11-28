@@ -1,0 +1,34 @@
+[
+  {
+    "login": "sokolova",
+    "name": "Ирина Соколова",
+    "role": "supervisor",
+    "dept": "Продажи (заявки с сайта)",
+    "person": null,
+    "password": "767d479fcef49879$6ee9f23422733d441427a37c7d7567a9c596d274eece38746a44b9a5a39d74ed"
+  },
+  {
+    "login": "azamat",
+    "name": "Азамат",
+    "role": "rop",
+    "dept": "Отдел продаж",
+    "person": null,
+    "password": "9d6adf5be15a4254$2cbb65b6737692d9c05ccfae6a443e1dc78a9606013a68dcd0fbafa26072eceb"
+  },
+  {
+    "login": "orlova",
+    "name": "Анна Орлова",
+    "role": "manager",
+    "dept": "Продажи (заявки с сайта)",
+    "person": "anna",
+    "password": "588f0b83b251fa9c$2ecca1182fdb4f83c1afdd83205945cd8a932b2b515bcc8cc5ab2496194f27fa"
+  },
+  {
+    "login": "volkov",
+    "name": "Максим Волков",
+    "role": "manager",
+    "dept": "Продажи (заявки с сайта)",
+    "person": "max",
+    "password": "158f61a3356f5289$422315c939ff9e0dec5ee5d599426f4e576d40f3f2cdf0937bf4a32d2bcf6d50"
+  }
+]
