@@ -594,8 +594,15 @@ async function signIn() {
         me = await signIn();
         person = me.person;
         document.body.dataset.role = me.role;
-        if (leader() && !location.hash.startsWith("#journal") && !location.hash.startsWith("#review"))
-            history.replaceState(null, "", "#journal");
+        if (leader()) {
+            // руководители проверяют обучение в своём рабочем месте: вкладка «Команда» → «Обучение команды»
+            $("#initials").textContent = me.name.split(" ").map(n => n[0]).join("").slice(0, 2);
+            $("#meName").textContent = me.name; $("#meTitle").textContent = me.title; $("#profile").hidden = false;
+            $("#nav").innerHTML = "";
+            main.innerHTML = head("Обучение команды — в рабочем месте", "Прохождение, средний балл, ошибки сотрудников и решения по попыткам собраны в SkyNet Signal во вкладке «Команда».") +
+                '<div class="card"><p>Академия — учебная платформа для менеджеров. Вы видите ту же картину по своему ' + (me.role === "rop" ? "отделу продаж" : "отделу") + ' в рабочем месте руководителя.</p><p><a class="btn dark" href="http://127.0.0.1:8101/#training">Открыть «Обучение команды»</a></p></div>';
+            return;
+        }
         await refresh();
         await render();
     }

@@ -56,6 +56,8 @@
     api.sync();
     new MutationObserver(() => api.sync()).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "data-zone", "selected"] });
     sel.addEventListener("change", () => api.sync());
+    sel.addEventListener("invalid", () => { btn.classList.add("gs-invalid"); btn.focus(); });
+    sel.addEventListener("change", () => btn.classList.toggle("gs-invalid", !sel.checkValidity()));
 
     const choose = o => {
       if (!o || o.disabled) return;

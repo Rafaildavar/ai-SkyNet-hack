@@ -20,3 +20,4 @@ select.gs-native{position:absolute !important;width:1px !important;height:1px !i
 .gs-opt.gs-cur{background:rgba(255,255,255,.12)}
 .gs-opt[aria-selected=true]::before{content:"";position:absolute;left:12px;top:50%;width:9px;height:5px;margin-top:-4px;border:solid #bff07a;border-width:0 0 2px 2px;transform:rotate(-45deg)}
 .gs-opt[aria-disabled=true]{opacity:.4;cursor:default}
+.gs-btn.gs-invalid{border-color:#ff8f8f;box-shadow:0 0 0 3px rgba(235,86,86,.3)}

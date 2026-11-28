@@ -646,6 +646,29 @@ a{color:var(--link-ink)}
 .staff-choice label{color:var(--mute)}
 .staff-choice p,.staff-choice small{color:var(--ink)}
 .staff-choice select.staff-select{color:var(--zone-ink) !important;background-color:color-mix(in srgb,var(--zone-ink) 16%,transparent) !important;border-color:color-mix(in srgb,var(--zone-ink) 45%,transparent) !important}
+/* обучение команды */
+.tr-link{font-size:14px;font-weight:600;color:#bff07a}
+.tr-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:6px 0 16px}
+.tr-kpi>div{background:var(--card);border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:16px 18px;-webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
+.tr-kpi b{display:block;font-size:34px;font-weight:800;line-height:1.05;color:var(--hc,#fff);text-shadow:0 0 18px color-mix(in srgb,var(--hc,#fff) 40%,transparent)}
+.tr-kpi small{color:var(--mute);font-size:13px}
+.tr-table{padding:6px 18px}.tr-table th small{display:block;color:var(--mute);font-weight:500}
+.tr-prog{height:8px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;min-width:120px;margin-bottom:4px}
+.tr-prog span{display:block;height:100%;border-radius:inherit;background:var(--hc);box-shadow:0 0 10px var(--hc)}
+.tr-num{font-weight:800;font-size:18px;color:var(--hc,#fff);font-variant-numeric:tabular-nums}
+.tr-pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12.5px;font-weight:650;white-space:nowrap;color:var(--zone-ink);background:color-mix(in srgb,var(--zone-ink) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--zone-ink) 35%,transparent)}
+.tr-att{background:var(--card);border:1px solid rgba(255,255,255,.14);border-radius:20px;margin:0 0 12px;padding:0 18px;-webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 12px 30px rgba(0,0,0,.2)}
+.tr-att>summary{display:flex;align-items:center;gap:14px;padding:14px 0;cursor:pointer;list-style:none}.tr-att>summary::-webkit-details-marker{display:none}
+.tr-att>summary small{color:var(--mute);margin-left:6px}.tr-att>summary .tr-pill{margin-left:auto}
+.tr-att .tr-num{font-size:24px;min-width:44px}
+.tr-form{display:grid;gap:12px;padding:0 0 16px}.tr-form>button{justify-self:start}
+.tr-find{border-left:3px solid var(--zone-ink);padding:10px 0 10px 14px}
+.tr-find-h{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.tr-find-h b{font-size:16px}
+.tr-cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px}.tr-cmp small{display:block;color:var(--mute);font-size:12px;margin-bottom:4px;text-transform:uppercase;letter-spacing:.06em}
+.tr-cmp p{margin:0 0 6px}.tr-said{color:var(--zone-ink)}.tr-client{color:var(--mute)}.tr-said u{text-decoration:none;opacity:.7;font-size:12px}.tr-good{color:var(--status-ok)}
+.tr-dec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}.tr-dec label{display:grid;gap:4px;font-size:13px;color:var(--mute)}.tr-dec .tr-wide{grid-column:1/-1}.tr-dec [hidden]{display:none}
+.tr-err{margin:0;color:var(--status-miss);min-height:1em}
+@media(max-width:800px){.tr-kpi{grid-template-columns:1fr 1fr}.tr-cmp,.tr-dec{grid-template-columns:1fr}}
 /* выпадающие списки — стекло с мягкой стрелкой */
 select,#modeSel,.filters select{appearance:none;-webkit-appearance:none;color:var(--ink);border:1px solid rgba(255,255,255,.22) !important;border-radius:14px !important;
   background:rgba(255,255,255,.09) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23dfe6f5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E") right 12px center/12px no-repeat !important;
@@ -679,6 +702,7 @@ select option,select optgroup{background:#1a2040;color:#eef1f8}
     <div id="sectionItems">
     <button data-view="dash" aria-current="true">Дашборд</button>
     <button data-view="managers">Сотрудники</button>
+    <button data-view="training">Обучение</button>
     <button data-view="review">Разбор звонка</button>
     <button data-view="topics">Темы</button>
     <button data-view="experiments">Эксперименты</button>
@@ -707,6 +731,7 @@ select option,select optgroup{background:#1a2040;color:#eef1f8}
 <main class="wrap">
   <section id="v-home" hidden><div id="home"></div></section>
   <section id="v-dash" hidden><div id="dash"></div></section>
+  <section id="v-training" hidden><div id="training"></div></section>
 
   <section id="v-review" hidden>
     <div class="phead"><h2>Очередь разговоров</h2><button id="addDlg">+ Свой диалог</button></div>
@@ -1171,12 +1196,12 @@ function render(){
     if (current) $("#sectionName").textContent = button.textContent.trim();
   }
   const contentView = tabView === "managers" ? "dash" : tabView;
-  ["home","dash","review","topics","experiments","saved","goals","rules"].forEach(v => $("#v-" + v).hidden = contentView !== v);
+  ["home","dash","training","review","topics","experiments","saved","goals","rules"].forEach(v => $("#v-" + v).hidden = contentView !== v);
   $("#crumbs").hidden = S.view === "home";
   document.body.dataset.view = S.view;
 
   $("#crumbName").textContent = (HOME.flatMap(g => g.tiles).find(t => t.view === S.view) || {}).title || "";
-  if (contentView === "home") renderHome(); else if (contentView === "dash") Dashboard.render({team: D.team, dialogs, analyses: S.an, showCharts: S.view === "analytics", showStaff: S.view === "managers", esc, root: $("#dash"), st: S.dash}); else if (S.view === "review") renderReview(); else if (S.view === "topics") renderTopics(); else if (S.view === "experiments") renderExperiments(); else if (S.view === "saved") renderSaved(); else if (S.view === "goals") renderGoals(); else renderRules();
+  if (contentView === "home") renderHome(); else if (contentView === "training") renderTraining(); else if (contentView === "dash") Dashboard.render({team: D.team, dialogs, analyses: S.an, showCharts: S.view === "analytics", showStaff: S.view === "managers", esc, root: $("#dash"), st: S.dash}); else if (S.view === "review") renderReview(); else if (S.view === "topics") renderTopics(); else if (S.view === "experiments") renderExperiments(); else if (S.view === "saved") renderSaved(); else if (S.view === "goals") renderGoals(); else renderRules();
   if (filterField && !filterField.isConnected) document.getElementById(filterField.id)?.focus({preventScroll: true});
 }
 
@@ -1187,7 +1212,8 @@ const HOME = [
     {view: "saved", title: "Сохранённые разборы", text: "Готовая обратная связь операторам и согласие руководителя с агентом"}]},
   {group: "Команда", tiles: [
     {view: "analytics", title: "Аналитика команды", text: "Шаги скрипта, возражения, повтор ошибок после разбора: графики по отделам и неделям"},
-    {view: "managers", title: "Сотрудники", text: "Зоны риска и сравнение двух сотрудников по навыкам и шагам скрипта"}]},
+    {view: "managers", title: "Сотрудники", text: "Зоны риска и сравнение двух сотрудников по навыкам и шагам скрипта"},
+    {view: "training", title: "Обучение команды", text: "Кто прошёл тренажёры и тесты, средний балл, где ошибки и чьи попытки ждут решения"}]},
   {group: "Улучшение работы", tiles: [
     {view: "topics", title: "Темы обращений", text: "Темы, где разговор чаще ломается, и что обсудить с оператором"},
     {view: "experiments", title: "A/B-тесты подходов", text: "Проверка фраз по типам клиентов, находки сильных менеджеров, стандарты"}]},
@@ -1283,6 +1309,7 @@ function homeNumber(view){
     saved: [S.reviews.length, "сохранено", null],
     analytics: [D.team.depts.length, "отдела · " + D.team.weeks.length + " недели", share(c => c.closing === "full")],
     managers: [mgrs.length, `сотрудников · в норме ${okMgr}`, mgrs.length ? okMgr / mgrs.length : 1],
+    training: TR.data ? [trainingStats().avg, `средний балл · на проверке ${trainingStats().pending}`, trainingStats().avg / 100] : ["…", TR.error ? "Академия не отвечает" : "загрузка", null],
     topics: [D.topics.length, "тем", null],
     experiments: [running, `идёт · завершено ${ab.filter(e => e.status === "finished").length} · находок ${D.abtests?.innovations.length || 0}`, null],
     goals: [D.business.goals.length, "цели", null],
@@ -1291,6 +1318,116 @@ function homeNumber(view){
 }
 const healthColor = h => h == null ? "#fff" : `hsl(${Math.round(Math.max(0, Math.min(1, h)) * 130)} 100% 56%)`;
 
+/* ===== Обучение команды: данные Академии в рабочем месте руководителя. Супервайзер видит свой отдел, РОП — всех ===== */
+const TR = {data: null, error: "", open: {}};
+async function loadTraining(){
+  try {
+    const r = await fetch("api/training"); const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "Академия не отвечает");
+    TR.data = j; TR.error = "";
+  } catch (e) { TR.error = e.message; }
+  if (["home", "training"].includes(S.view)) render();
+}
+const TVERD = {ok: "Выполнено", partial: "Частично", miss: "Пропуск"};
+const TV_CLS = {ok: "ok", partial: "partial", miss: "miss"};
+function trainingStats(){
+  const {attempts, courses, people} = TR.data;
+  const avg = attempts.length ? Math.round(attempts.reduce((a, x) => a + (x.review?.score ?? x.score), 0) / attempts.length) : 0;
+  const pending = attempts.filter(a => a.status === "pending").length;
+  const ids = Object.keys(people);
+  const done = ids.map(p => new Set(attempts.filter(a => a.person === p).map(a => a.course)).size / (courses.length || 1));
+  const completion = ids.length ? Math.round(done.reduce((a, b) => a + b, 0) / ids.length * 100) : 0;
+  return {avg, pending, completion, total: attempts.length};
+}
+function personRow(id, P){
+  const {attempts, courses} = TR.data;
+  const mine = attempts.filter(a => a.person === id);
+  const passed = new Set(mine.map(a => a.course)).size;
+  const avg = mine.length ? Math.round(mine.reduce((a, x) => a + (x.review?.score ?? x.score), 0) / mine.length) : null;
+  const pending = mine.filter(a => a.status === "pending").length;
+  const errors = mine.reduce((a, x) => a + (x.errorCount || 0), 0);
+  const last = mine.map(a => a.created).sort().pop();
+  const days = last ? Math.floor((Date.now() - new Date(last)) / 864e5) : null;
+  const share = passed / (courses.length || 1);
+  const signals = [];
+  if (pending) signals.push(["amber", `проверить ${pending}`]);
+  if (avg != null && avg >= 80 && !pending) signals.push(["green", "похвалить"]);
+  if (avg != null && avg < 60) signals.push(["red", "разобрать ошибки"]);
+  if (share < .4 || days == null || days > 7) signals.push(["red", days == null ? "не начинал" : "поторопить"]);
+  if (!signals.length) signals.push(["grey", "в графике"]);
+  return `<tr><th scope="row"><b>${esc(P.name)}</b>${ME.role === "rop" ? `<small>${esc(P.dept)}</small>` : ""}</th>
+    <td><div class="tr-prog"><span style="width:${Math.round(share * 100)}%;--hc:${healthColor(share)}"></span></div><small>${passed} из ${courses.length} курсов</small></td>
+    <td class="tr-num" style="--hc:${avg == null ? "#fff" : healthColor(avg / 100)}">${avg ?? "—"}</td>
+    <td>${errors}</td><td>${days == null ? "—" : days === 0 ? "сегодня" : days + " дн. назад"}</td>
+    <td>${signals.map(([z, t]) => `<span class="tr-pill" data-zone="${z}">${t}</span>`).join(" ")}</td></tr>`;
+}
+function attemptCard(a){
+  const {people, courses} = TR.data, c = courses.find(x => x.id === a.course) || {title: a.course};
+  const an = a.analysis || {findings: [], turns: []}, turn = id => an.turns.find(t => t.id === id);
+  const errs = an.findings.filter(f => f.verdict !== "ok");
+  const dec = Object.fromEntries((a.review?.decisions || []).map(d => [d.id, d]));
+  const empTurns = an.turns.filter(t => t.role === "Сотрудник");
+  const finding = f => {
+    const said = f.evidence.map(turn).filter(Boolean);
+    const d = dec[f.id];
+    return `<div class="tr-find" data-zone="${f.verdict === "miss" ? "red" : "amber"}" data-finding="${esc(f.id)}">
+      <div class="tr-find-h"><b>${esc(f.title)}</b><span class="tr-pill" data-zone="${f.verdict === "miss" ? "red" : "amber"}">${TVERD[f.verdict]}</span>${d ? `<span class="tr-pill" data-zone="grey">решение: ${({confirm: "подтверждено", edit: "уточнено", dismiss: "снято"})[d.action]}</span>` : ""}</div>
+      <div class="tr-cmp"><div><small>Как ответил сотрудник</small>${said.map(t => `<p class="${t.role === "Сотрудник" ? "tr-said" : "tr-client"}"><u>${esc(t.id)}</u> ${esc(t.role)}: «${esc(t.text)}»</p>`).join("")}</div>
+      <div><small>Как надо</small><p class="tr-good">«${esc(f.example)}»</p><p class="note">${esc(f.advice)}</p></div></div>
+      ${a.status === "pending" ? `<div class="tr-dec"><label>Решение<select name="action" required><option value="">Выберите</option><option value="confirm">Подтвердить замечание</option><option value="edit">Уточнить</option><option value="dismiss">Снять</option></select></label>
+        <label class="tr-edit" hidden>Уточнённый вердикт<select name="verdict">${Object.entries(TVERD).map(([k, l]) => `<option value="${k}" ${k === f.verdict ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+        <label class="tr-edit" hidden>Реплика сотрудника<select name="turn">${empTurns.map(t => `<option value="${t.id}" ${t.id === f.evidence.at(-1) ? "selected" : ""}>${t.id} · ${esc(t.text.slice(0, 60))}</option>`).join("")}</select></label>
+        <label class="tr-wide">Комментарий сотруднику<textarea name="comment" maxlength="1500" placeholder="Обязателен, если уточняете или снимаете замечание"></textarea></label></div>` : d?.comment ? `<p class="note">Комментарий: ${esc(d.comment)}</p>` : ""}
+    </div>`;
+  };
+  const score = a.review?.score ?? a.score;
+  return `<details class="tr-att" ${a.status === "pending" || TR.open[a.id] ? "open" : ""} data-att="${esc(a.id)}"><summary>
+      <span class="tr-num" style="--hc:${healthColor(score / 100)}">${score}</span>
+      <span><b>${esc(people[a.person]?.name || a.person)}</b> · ${esc(c.title)} <small>${c.kind === "quiz" ? "тест" : "тренажёр"} · ${new Date(a.created).toLocaleString("ru", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"})}</small></span>
+      <span class="tr-pill" data-zone="${a.status === "pending" ? "amber" : a.status === "clean" ? "green" : "grey"}">${({pending: "ждёт решения", reviewed: "разбор сохранён", clean: "без ошибок"})[a.status]}</span></summary>
+    ${errs.length ? `<form class="tr-form" novalidate>${errs.map(finding).join("")}${a.status === "pending" ? `<p class="tr-err" role="alert"></p><button class="pri">Сохранить решение · ${errs.length} ${errs.length === 1 ? "замечание" : "замечания"}</button>` : ""}</form>` : `<p class="note">Ошибок нет — модель не нашла замечаний.</p>`}
+  </details>`;
+}
+function renderTraining(){
+  const box = $("#training");
+  if (!TR.data) { box.innerHTML = `<div class="phead"><h2>Обучение команды</h2></div><p class="note">${TR.error ? esc(TR.error) + ' <button id="trRetry">Повторить</button>' : "Загружаем данные Академии…"}</p>`; return; }
+  const st = trainingStats(), {people, attempts} = TR.data;
+  const pend = attempts.filter(a => a.status === "pending"), rest = attempts.filter(a => a.status !== "pending");
+  box.innerHTML = `<div class="phead"><div><h2>Обучение команды</h2><span class="sub">${esc(TR.data.scope)} · попытки оценивает модель, решение по замечаниям — за руководителем</span></div><a class="tr-link" href="http://127.0.0.1:8091/" target="_blank" rel="noopener">Академия для сотрудников ↗</a></div>
+    <div class="tr-kpi">
+      <div><b style="--hc:${healthColor(st.avg / 100)}">${st.avg}</b><small>средний балл, из 100</small></div>
+      <div><b style="--hc:${healthColor(st.completion / 100)}">${st.completion}%</b><small>курсов пройдено в среднем</small></div>
+      <div><b style="--hc:${st.pending ? "hsl(40 100% 56%)" : healthColor(1)}">${st.pending}</b><small>попыток ждут решения</small></div>
+      <div><b>${st.total}</b><small>попыток всего · ${Object.keys(people).length} сотр.</small></div>
+    </div>
+    <div class="panel tr-table"><table class="stack"><thead><tr><th>Сотрудник</th><th>Прохождение</th><th>Средний балл</th><th>Ошибок</th><th>Последняя попытка</th><th>Что сделать</th></tr></thead><tbody>${Object.entries(people).map(([id, P]) => personRow(id, P)).join("")}</tbody></table></div>
+    <div class="phead" style="margin-top:22px"><h2>Ждут решения · ${pend.length}</h2></div>${pend.map(attemptCard).join("") || '<p class="note">Все попытки разобраны.</p>'}
+    ${rest.length ? `<div class="phead" style="margin-top:22px"><h2>Разобрано · ${rest.length}</h2></div>${rest.map(attemptCard).join("")}` : ""}`;
+}
+document.addEventListener("click", e => { if (e.target.id === "trRetry") { TR.error = ""; renderTraining(); loadTraining(); } });
+document.addEventListener("toggle", e => { const d = e.target.closest?.(".tr-att"); if (d) TR.open[d.dataset.att] = d.open; }, true);
+document.addEventListener("change", e => {
+  if (e.target.name !== "action" || !e.target.closest(".tr-find")) return;
+  const box = e.target.closest(".tr-find");
+  box.querySelectorAll(".tr-edit").forEach(l => l.hidden = e.target.value !== "edit");
+  box.querySelector("textarea").required = ["edit", "dismiss"].includes(e.target.value);
+});
+document.addEventListener("submit", async e => {
+  const form = e.target.closest(".tr-form"); if (!form) return;
+  e.preventDefault();
+  const id = form.closest(".tr-att").dataset.att, err = form.querySelector(".tr-err"), btn = form.querySelector("button");
+  const decisions = [...form.querySelectorAll("[data-finding]")].map(b => ({id: b.dataset.finding, action: b.querySelector("[name=action]").value,
+    verdict: b.querySelector("[name=verdict]").value, turn: b.querySelector("[name=turn]").value, comment: b.querySelector("[name=comment]").value}));
+  const miss = decisions.find(d => !d.action) ? "Выберите решение по каждому замечанию" : decisions.find(d => d.action !== "confirm" && !d.comment.trim()) ? "Напишите комментарий: почему уточняете или снимаете замечание" : "";
+  if (miss) { err.textContent = miss; return; }
+  btn.disabled = true; err.textContent = "";
+  try {
+    const r = await fetch(`api/training/attempts/${encodeURIComponent(id)}/review`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({decisions})});
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || "Не удалось сохранить");
+    TR.open[id] = true; await loadTraining(); toast("Решение сохранено — сотрудник увидит его в Академии");
+  } catch (x) { err.textContent = x.message; btn.disabled = false; }
+});
+loadTraining();
 function renderHome(){
   $("#home").innerHTML = `<div class="phead"><h2>Разделы</h2><span class="sub">${esc(ME.name.split(" ")[0])}, ${ME.role === "rop" ? "сводка по отделу и решения по тестам" : "разборы звонков вашей группы"} · учебные данные</span></div>` + HOME.map((g, gi) => (gi === 1 ? '<div class="home-cols">' : "") + `<section class="home-group"><h2>${esc(g.group)}</h2><div class="tiles">${g.tiles.map(t => {
     const [n, label, h] = homeNumber(t.view);

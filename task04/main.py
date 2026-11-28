@@ -141,6 +141,32 @@ def send_mail(to: str, subject: str, body: str, sender_name: str = "") -> None:
             s.send_message(msg)
 
 
+TRAINING_URL = os.environ.get("TRAINING_URL", "http://127.0.0.1:8091")
+
+
+def training_scope(u: dict) -> dict:
+    """Кого руководитель видит в обучении: РОП — всех менеджеров, супервайзер — только своего отдела."""
+    accounts = json.loads(auth.ACCOUNTS.read_text("utf-8"))
+    return {a["person"]: {"name": a["name"], "dept": a["dept"]} for a in accounts
+            if a["role"] == "manager" and a.get("person") and (u["role"] == "rop" or a["dept"] == u["dept"])}
+
+
+def training_call(path: str, body: dict | None = None):
+    from urllib.request import Request, urlopen
+    req = Request(TRAINING_URL + path, data=json.dumps(body).encode() if body is not None else None,
+                  headers={"Content-Type": "application/json"} if body is not None else {})
+    with urlopen(req, timeout=5) as r:
+        return json.loads(r.read())
+
+
+def training_summary(u: dict) -> dict:
+    scope = training_scope(u)
+    platform = training_call("/api/platform")
+    attempts = [training_call(f"/api/attempts/{a['id']}") for a in platform["attempts"] if a["person"] in scope]
+    return {"people": scope, "courses": [{k: c.get(k) for k in ("id", "title", "kind")} for c in platform["courses"]], "attempts": attempts,
+            "scope": "все отделы" if u["role"] == "rop" else u["dept"]}
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(WEB), **kw)
@@ -182,6 +208,14 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/me":
             u = auth.user(self.headers)
             return self.send_json(200, u) if u else self.send_json(401, {"error": "нужно войти"})
+        if self.path == "/api/training":
+            u = auth.user(self.headers)
+            if not u or u["role"] == "manager":
+                return self.send_json(401, {"error": "Обучение команды видят супервайзер и РОП"})
+            try:
+                return self.send_json(200, training_summary(u))
+            except OSError:
+                return self.send_json(502, {"error": "Академия не отвечает: запустите python -m training_service"})
         if self.path == "/api/data":
             return self.send_json(200, api_data())
         if self.path == "/api/reviews":
@@ -207,6 +241,25 @@ class Handler(SimpleHTTPRequestHandler):
             if self.path == "/api/logout":
                 auth.logout(self.headers)
                 return self.send_json(200, {"ok": True})
+            t = re.fullmatch(r"/api/training/attempts/([\w-]{1,64})/review", self.path)
+            if t:
+                u = auth.user(self.headers)
+                if not u or u["role"] == "manager":
+                    return self.send_json(401, {"error": "Решение по попытке сохраняет руководитель"})
+                scope = training_scope(u)
+                try:
+                    att = training_call(f"/api/attempts/{t.group(1)}")
+                    if att["person"] not in scope:
+                        return self.send_json(403, {"error": "Сотрудник не из вашего отдела"})
+                    decisions = [{**d, "comment": (d.get("comment") or "").strip()} for d in body.get("decisions", [])]
+                    return self.send_json(200, training_call(f"/api/attempts/{t.group(1)}/review", {"decisions": decisions, "reviewer": u["name"]}))
+                except OSError as e:
+                    code = getattr(e, "code", 502)
+                    try:
+                        msg = json.loads(e.read()).get("error")
+                    except Exception:
+                        msg = "Академия не отвечает"
+                    return self.send_json(code, {"error": msg})
             m = re.fullmatch(r"/api/ab(?:/(AB-\d{3})/(start|finish))?", self.path)
             if m:
                 u = auth.user(self.headers)
