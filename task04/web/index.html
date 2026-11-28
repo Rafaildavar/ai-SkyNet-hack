@@ -64,6 +64,20 @@ textarea{min-height:76px;resize:vertical}
   #sectionItems button[aria-current=true]{color:#fff;background:#26325a}
 }
 .wrap{padding:16px max(4vw,16px) 48px;max-width:1440px;margin:0 auto}
+/* Стартовый экран вместо строки меню: плитки разделов, как на начальной странице 1С */
+.tabs{display:none}
+.crumbs{grid-area:tabs;display:flex;gap:14px;align-items:center;padding-bottom:12px;min-height:44px}
+.crumbs[hidden]{display:none}.crumbs a{color:#fff;font-weight:700;text-decoration:none;border:1px solid #626d93;border-radius:6px;padding:8px 14px;background:#162047}
+.crumbs a:hover{background:#26325a}.crumbs strong{font-size:18px}
+.home-group{margin:0 0 26px}.home-group>h2{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 10px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.tile{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:inherit;border:2px solid var(--line);border-radius:14px;padding:18px;background:var(--card);min-height:150px}
+.tile:hover,.tile:focus-visible{border-color:var(--brand2);background:var(--soft)}
+.tile b{font-size:19px}.tile .big{font-size:34px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:auto}
+.tile .big small{font-size:14px;font-weight:600;color:var(--mute);margin-left:6px}.tile .note{font-size:14px}
+.ab-test>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;padding:14px 0}
+.ab-test>summary::-webkit-details-marker{display:none}.ab-test>summary h3{margin:0;font-size:19px}
+.ab-test>summary::before{content:"▸";color:var(--mute)}.ab-test[open]>summary::before{content:"▾"}
 #queue{margin-block:14px 20px}
 .queue-head,.manager-line{display:grid;grid-template-columns:minmax(10em,2fr) repeat(3,minmax(5em,1fr));gap:8px 16px;align-items:baseline}
 .queue-head{padding:4px 16px;color:var(--mute);font-size:13px}
@@ -510,11 +524,13 @@ button.lnk:hover,button.tag:hover{text-decoration-thickness:2px}
     <button data-view="rules">Чек-лист и тарифы</button>
     </div>
   </nav>
+  <div class="crumbs" id="crumbs" hidden><a href="#home">← Все разделы</a><strong id="crumbName"></strong></div>
   <span class="badge" id="mode"><i></i><span>Офлайн-кэш</span></span>
 </header>
 
 <main class="wrap">
-  <section id="v-dash"><div id="dash"></div></section>
+  <section id="v-home" hidden><div id="home"></div></section>
+  <section id="v-dash" hidden><div id="dash"></div></section>
 
   <section id="v-review" hidden>
     <div class="phead"><h2>Очередь разговоров</h2><button id="addDlg">+ Свой диалог</button></div>
@@ -619,7 +635,7 @@ const withTime = turns => { let sec = 0; return turns.map(t => { const o = {...t
 function fmtT(sec){ return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0"); }
 // Диалоги приходят с сервера уже с номерами реплик, таймкодами и предварительным локальным разбором (pre).
 const dialogs = D.dialogs;
-const S = {filter: "all", op: "", staffZone: "", sel: null, an: {}, active: null, requestedFinding: null, busy: new Set(), reviews: [], view: "dash", dash: {week: "all", dept: "", staffLeft: "", staffRight: ""},
+const S = {filter: "all", op: "", staffZone: "", sel: null, an: {}, active: null, requestedFinding: null, busy: new Set(), reviews: [], view: "home", dash: {week: "all", dept: "", staffLeft: "", staffRight: ""},
   mode: "local", api: true};
 
 function setBadge(){
@@ -867,6 +883,9 @@ function openRoute(){
   const [path, search] = location.hash.slice(1).split("?");
   const [section, id, criterion, ...suffix] = path.split("/");
   const anchor = suffix.join("/");
+  if (!section || section === "home") {
+    S.view = "home"; render(); return;
+  }
   if (section === "analytics") {
     S.view = "analytics"; render();
     const link = Array.from(document.querySelectorAll("#dash .ig h3 a")).find(a => a.hash === location.hash);
@@ -932,9 +951,51 @@ function render(){
     if (current) $("#sectionName").textContent = button.textContent.trim();
   }
   const contentView = tabView === "managers" ? "dash" : tabView;
-  ["dash","review","topics","experiments","saved","goals","rules"].forEach(v => $("#v-" + v).hidden = contentView !== v);
-  if (contentView === "dash") Dashboard.render({team: D.team, dialogs, analyses: S.an, showCharts: S.view === "analytics", showStaff: S.view === "managers", esc, root: $("#dash"), st: S.dash}); else if (S.view === "review") renderReview(); else if (S.view === "topics") renderTopics(); else if (S.view === "experiments") renderExperiments(); else if (S.view === "saved") renderSaved(); else if (S.view === "goals") renderGoals(); else renderRules();
+  ["home","dash","review","topics","experiments","saved","goals","rules"].forEach(v => $("#v-" + v).hidden = contentView !== v);
+  $("#crumbs").hidden = S.view === "home";
+  $("#crumbName").textContent = (HOME.flatMap(g => g.tiles).find(t => t.view === S.view) || {}).title || "";
+  if (contentView === "home") renderHome(); else if (contentView === "dash") Dashboard.render({team: D.team, dialogs, analyses: S.an, showCharts: S.view === "analytics", showStaff: S.view === "managers", esc, root: $("#dash"), st: S.dash}); else if (S.view === "review") renderReview(); else if (S.view === "topics") renderTopics(); else if (S.view === "experiments") renderExperiments(); else if (S.view === "saved") renderSaved(); else if (S.view === "goals") renderGoals(); else renderRules();
   if (filterField && !filterField.isConnected) document.getElementById(filterField.id)?.focus({preventScroll: true});
+}
+
+const HOME = [
+  {group: "Контроль качества", tiles: [
+    {view: "dash", title: "Главное сейчас", text: "Где команда теряет клиентов за период и по отделу; приоритетные проблемы со ссылками на звонки"},
+    {view: "review", title: "Разбор звонка", text: "Очередь разговоров: замечания с репликами, решение руководителя, разбор для оператора"},
+    {view: "saved", title: "Сохранённые разборы", text: "Готовая обратная связь операторам и согласие руководителя с агентом"}]},
+  {group: "Команда", tiles: [
+    {view: "analytics", title: "Аналитика команды", text: "Шаги скрипта, возражения, повтор ошибок после разбора: графики по отделам и неделям"},
+    {view: "managers", title: "Сотрудники", text: "Зоны риска и сравнение двух сотрудников по навыкам и шагам скрипта"}]},
+  {group: "Улучшение работы", tiles: [
+    {view: "topics", title: "Темы обращений", text: "Темы, где разговор чаще ломается, и что обсудить с оператором"},
+    {view: "experiments", title: "A/B-тесты подходов", text: "Проверка фраз по типам клиентов, находки сильных менеджеров, стандарты"}]},
+  {group: "Справочники", tiles: [
+    {view: "goals", title: "Цели и метрики", text: "Главная метрика, цели, рычаги и ориентиры пилота"},
+    {view: "rules", title: "Чек-лист и тарифы", text: "Критерии оценки, чек-лист организаторов, каталог тарифов с источником"}]},
+];
+
+function homeNumber(view){
+  const crit = dialogs.filter(d => d.pre && d.pre.findings.some(f => f.verdict === "miss")).length;
+  const ab = D.abtests?.experiments || [];
+  const managers = new Set(D.team.calls.map(c => c.manager)).size;
+  return {
+    dash: [D.team.calls.length, "звонков в выборке"],
+    review: [dialogs.length, `расшифровок · с нарушениями ${crit}`],
+    saved: [S.reviews.length, "сохранено"],
+    analytics: [D.team.depts.length, "отдела · " + D.team.weeks.length + " недели"],
+    managers: [managers, "сотрудников"],
+    topics: [D.topics.length, "тем"],
+    experiments: [ab.filter(e => e.status === "running").length, `идёт · завершено ${ab.filter(e => e.status === "finished").length} · находок ${D.abtests?.innovations.length || 0}`],
+    goals: [D.business.goals.length, "цели"],
+    rules: [D.criteria.length, `критериев · ${D.catalog.length} тарифа`],
+  }[view] || ["", ""];
+}
+
+function renderHome(){
+  $("#home").innerHTML = `<div class="phead"><h2>Разделы</h2><span class="sub">Выберите раздел · учебные данные</span></div>` + HOME.map(g => `<section class="home-group"><h2>${esc(g.group)}</h2><div class="tiles">${g.tiles.map(t => {
+    const [n, label] = homeNumber(t.view);
+    return `<a class="tile" href="#${t.view}"><b>${esc(t.title)}</b><span class="note">${esc(t.text)}</span><span class="big">${n}<small>${esc(label)}</small></span></a>`;
+  }).join("")}</div></section>`).join("");
 }
 
 function groupBy(items, keyOf){
@@ -1275,8 +1336,7 @@ function abTest(e){
   const A = e.analysis, a = A.arms, sc = e.schedule, ps = e.passportView;
   const row = (t, k, rate) => `<tr><th scope="row">${t}</th><td>${a.A[k]}${rate ? " · " + pct(a.A.rates[k]) : ""}</td><td>${a.B[k]}${rate ? " · " + pct(a.B.rates[k]) : ""}</td></tr>`;
   const chk = e.checks;
-  return `<article class="experiment"><div class="ftop"><span class="pill p-${e.status === "draft" ? "check" : AB_ST[A.status]}">${e.status === "draft" ? "Черновик" : esc(A.verdict)}</span><span class="sub">${esc(e.id)} · ${e.segmentNames.map(esc).join(", ")} · ${AB_EX[e.status]}</span></div>
-    <h3>${esc(e.title)}</h3>
+  return `<details class="experiment ab-test"${e.status === "draft" ? " open" : ""}><summary><h3>${esc(e.title)}</h3><span class="pill p-${e.status === "draft" ? "check" : AB_ST[A.status]}">${e.status === "draft" ? "Черновик" : esc(A.verdict)}</span><span class="sub">${esc(e.id)} · ${e.segmentNames.map(esc).join(", ")} · ${AB_EX[e.status]}${e.status !== "draft" ? " · B − A " + pp(A.itt.diff) : ""}</span></summary>
     ${e.origin ? `<p class="note">Фраза менеджера ${esc(e.origin.manager)}: ${esc(e.origin.eligibility.why)}. Автор в тесте не участвует.</p>` : ""}
     ${e.sim ? `<p class="note">${esc(e.sim.note)}: +${Math.round(e.sim.trueEffect * 100)} п.п. для звонков, где фразу сказали.</p>` : ""}
     <div class="exp-variants"><div><strong>A · контроль</strong><p>${esc(e.variants.A.text)}</p></div><div><strong>B · проверяем</strong><blockquote>${esc(e.variants.B.phrase)}</blockquote></div></div>
@@ -1297,7 +1357,7 @@ function abTest(e){
     ${e.status !== "draft" ? `<details class="review-fold"><summary>По менеджерам</summary><div class="scroll"><table class="experiment-counts"><thead><tr><th>Менеджер</th><th>A: итог</th><th>B: итог</th><th>B: говорит фразу</th></tr></thead><tbody>${A.managers.map(m => `<tr><th scope="row">${esc(m.manager)}</th><td>${pct(m.A.success)} · ${m.A.n}</td><td>${pct(m.B.success)} · ${m.B.n}</td><td class="${m.B.applied != null && m.B.applied < 0.5 ? "ab-err" : ""}">${pct(m.B.applied)}</td></tr>`).join("")}</tbody></table></div><p class="note">Кто редко говорит фразу, тому нужна тренировка. Это не повод считать фразу плохой.</p></details>` : ""}
     ${A.examples.length ? `<details class="review-fold"><summary>Как фразу сказали в звонках · ${A.examples.length}</summary><ul>${A.examples.map(x => `<li><a class="review-link" href="${esc(reviewHash(x.call, x.turn))}">${esc(x.manager)} · ${esc(x.call)}</a> — ${esc(x.quote)}</li>`).join("")}</ul></details>` : ""}
     <details class="review-fold"><summary>Журнал</summary><ul>${(e.log || []).map(l => `<li class="note">${esc(l.at.replace("T", " "))} · ${esc(l.who)}: ${esc(l.action)}</li>`).join("")}</ul></details>
-    ${e.status === "running" ? `<div class="acts"><button data-ab-finish="${esc(e.id)}">Завершить и записать итог</button></div>` : ""}</article>`;
+    ${e.status === "running" ? `<div class="acts"><button data-ab-finish="${esc(e.id)}">Завершить и записать итог</button></div>` : ""}</details>`;
 }
 
 function abForm(AB){

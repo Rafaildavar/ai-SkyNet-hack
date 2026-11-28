@@ -272,6 +272,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    experiments.seed_demo()  # на чистой копии — два учебных A/B-теста
     port = int(os.environ.get("PORT", 8000))
     mode = f"гибрид с {llm.model_name()}" if llm.configured() else "локальный (NLP + ML, без LLM)"
     print(f"SkyNet Signal: http://localhost:{port}  режим: {mode}")
