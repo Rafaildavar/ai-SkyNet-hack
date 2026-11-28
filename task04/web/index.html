@@ -284,6 +284,51 @@ button.lnk:hover,button.tag:hover{text-decoration-thickness:2px}
 .dept>*:not(summary){margin-left:14px;margin-right:14px}.dept>.rings{margin-bottom:6px}
 .subd{border-top:1px solid var(--line);padding:4px 0}.subd>summary{cursor:pointer;list-style:none;padding:8px 0}.subd h4{margin:0;font-size:15px}.cnt{font-size:13px;color:var(--mute);margin-left:6px}
 .mgr{border:1.5px solid var(--line);border-radius:12px;margin:6px 0;background:var(--bg)}.mgr>*:not(summary){margin:0 12px 10px}.mini{font-size:13px;font-weight:700;color:var(--mute)}
+[data-zone="green"]{--zone-bg:var(--grnbg);--zone-ink:var(--status-ok)}
+[data-zone="amber"]{--zone-bg:var(--ambbg);--zone-ink:var(--status-warn)}
+[data-zone="red"]{--zone-bg:var(--redbg);--zone-ink:var(--status-miss)}
+[data-zone="grey"]{--zone-bg:var(--soft);--zone-ink:var(--ink)}
+.mgr>summary[data-zone]{border-radius:10px;background:var(--zone-bg)}
+.mgr>summary .staff-status,.mgr>summary .mname small,.mgr>summary .mini{color:var(--zone-ink)}
+.staff-status{font-size:14px}
+.staff-key{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 16px;margin:16px 0 12px;font-size:14px;line-height:1.6}
+.staff-key span{color:var(--zone-ink);font-weight:650}
+.staff-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:64rem}
+.staff-choice{background:var(--zone-bg);border:1px solid color-mix(in srgb,var(--zone-ink) 35%,var(--zone-bg));border-radius:12px;padding:12px 16px;color:var(--zone-ink)}
+.staff-choice label{display:block;font-size:14px;font-weight:650;margin-bottom:4px}
+.staff-choice p{margin:6px 0 0;font-size:14px}
+.staff-choice small{display:inline-block;margin-top:8px}
+.staff-select,.filters .staff-select{background:var(--zone-bg,var(--card));color:var(--zone-ink,var(--ink));min-height:44px}
+.staff-choice select{border:1px solid var(--zone-ink);border-radius:6px;font-size:16px;font-weight:700;padding:6px 8px;cursor:pointer;width:100%}
+.staff-select optgroup,.staff-select option{background:var(--card);color:var(--ink)}
+.staff-select option[data-zone]{background:var(--zone-bg);color:var(--zone-ink)}
+@supports (appearance:base-select){
+  .staff-select,.staff-select::picker(select){appearance:base-select}
+  .staff-select{align-items:center}
+  .staff-select::picker(select){color:var(--ink);background:var(--card);border:1px solid var(--control-line);border-radius:6px;max-height:55vh}
+  .staff-select option{padding:8px;min-height:40px}
+  .staff-select option:is(:hover,:focus-visible){outline:2px solid var(--ink);outline-offset:-2px}
+}
+.staff-link{display:inline-block;min-height:36px;padding:4px 0;border:0;color:inherit;background:transparent;text-decoration:underline;text-underline-offset:.2em;font-size:14px}
+.staff-link:enabled:hover{color:var(--ink);background:transparent}
+.script-compare{max-width:64rem;margin-top:24px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.script-compare h3{font-size:20px}
+.script-compare p{max-width:75ch;margin:8px 0 0}
+.script-compare table{margin:14px 0;font-variant-numeric:tabular-nums;table-layout:fixed}
+.script-compare th:first-child{width:46%}
+.script-compare :is(td,th:not(:first-child)){text-align:right}
+.script-compare th[scope=row]{font-weight:600}
+.script-compare th small{color:var(--mute);font-weight:500}
+.script-compare td small{color:var(--mute);margin-left:8px;white-space:nowrap}
+@media(max-width:620px){
+  .staff-pair{grid-template-columns:1fr;gap:8px}
+  .staff-choice{padding:10px 12px}
+  .script-compare{padding:14px 10px}
+  .script-compare :is(th,td){padding:7px 4px}
+  .script-compare td small{display:block;margin:0}
+  #filters label:has(#opSel){grid-column:1/-1;grid-row:1}
+  #filters label:last-child{grid-column:auto}
+}
 .rings{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-start}
 .ring,.gauge{margin:0;display:flex;flex-direction:column;align-items:center;width:110px;text-align:center}.ring figcaption,.gauge figcaption{font-size:12px;font-weight:600;line-height:1.25}.ring small{display:block;color:var(--mute);font-weight:400}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -328,6 +373,7 @@ button.lnk:hover,button.tag:hover{text-decoration-thickness:2px}
     <button id="sectionMenu" type="button" aria-expanded="false" aria-controls="sectionItems"><span>Раздел</span><strong id="sectionName">Дашборд</strong></button>
     <div id="sectionItems">
     <button data-view="dash" aria-current="true">Дашборд</button>
+    <button data-view="managers">Сотрудники</button>
     <button data-view="review">Разбор звонка</button>
     <button data-view="topics">Темы</button>
     <button data-view="experiments">Эксперименты</button>
@@ -445,7 +491,7 @@ const withTime = turns => { let sec = 0; return turns.map(t => { const o = {...t
 function fmtT(sec){ return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0"); }
 // Диалоги приходят с сервера уже с номерами реплик, таймкодами и предварительным локальным разбором (pre).
 const dialogs = D.dialogs;
-const S = {filter: "all", op: "", topic: "", sel: dialogs[0]?.id ?? null, an: {}, active: null, requestedFinding: null, busy: new Set(), reviews: [], view: "dash", dash: {week: "all", dept: ""},
+const S = {filter: "all", op: "", staffZone: "", topic: "", sel: dialogs[0]?.id ?? null, an: {}, active: null, requestedFinding: null, busy: new Set(), reviews: [], view: "dash", dash: {week: "all", dept: "", staffLeft: "", staffRight: ""},
   mode: "local", api: true};
 
 function setBadge(){
@@ -635,9 +681,15 @@ function status(d){
   if (S.an[d.id]) return ["work", "На проверке"];
   return ["", "Не разобран"];
 }
+function reviewStaff(){
+  const names = [...new Set(dialogs.map(d => d.operator))];
+  const calls = D.team.calls.filter(c => S.dash.week === "all" || c.week === +S.dash.week);
+  return Dashboard.staffProfiles(names, calls);
+}
 function reviewQueue(){
+  const zoneNames = S.staffZone && new Set(reviewStaff().filter(p => p.zone === S.staffZone).map(p => p.name));
   return dialogs.map(x => ({x, r: dialogRate(x), st: status(x)}))
-    .filter(({x, r, st}) => (!S.op || x.operator === S.op) && (!S.topic || topicOf(x) === S.topic) && (S.filter === "all" || (S.filter === "new" ? st[0] !== "done" : String(r) === S.filter)))
+    .filter(({x, r, st}) => (!zoneNames || zoneNames.has(x.operator)) && (!S.op || x.operator === S.op) && (!S.topic || topicOf(x) === S.topic) && (S.filter === "all" || (S.filter === "new" ? st[0] !== "done" : String(r) === S.filter)))
     .sort((a, b) => (a.r || 9) - (b.r || 9));
 }
 function selectDialog(id){
@@ -647,7 +699,7 @@ function selectDialog(id){
   S.requestedFinding = null;
 }
 function resetFilters(){
-  S.filter = "all"; S.op = ""; S.topic = "";
+  S.filter = "all"; S.op = ""; S.staffZone = ""; S.topic = "";
 }
 function reviewHash(id, criterion, anchor){
   return ["#review", ...[id, criterion, anchor].filter(Boolean).map(encodeURIComponent)].join("/");
@@ -674,7 +726,9 @@ function openRoute(){
   }
   if (section !== "review") {
     const tab = [...document.querySelectorAll(".tabs [data-view]")].find(b => b.dataset.view === section);
-    S.view = tab?.dataset.view || "dash"; render(); return;
+    S.view = tab?.dataset.view || "dash"; render();
+    if (S.view === "managers") focusReviewElement($("#staffTitle"), "nearest");
+    return;
   }
   S.view = "review";
   const d = dialogs.find(x => x.id === id);
@@ -708,7 +762,7 @@ function focusReviewElement(el, block = "center"){
   el.scrollIntoView({block, inline: "nearest"});
 }
 function render(){
-  const filterField = document.activeElement.closest(".filters select");
+  const filterField = document.activeElement.closest(".filters select, .staff-choice select");
   const tabView = S.view === "analytics" ? "dash" : S.view;
   $("#savedN").textContent = S.reviews.length ? "· " + S.reviews.length : "";
   for (const button of document.querySelectorAll("#sectionItems [data-view]")) {
@@ -716,8 +770,9 @@ function render(){
     button.setAttribute("aria-current", current);
     if (current) $("#sectionName").textContent = button.textContent.trim();
   }
-  ["dash","review","topics","experiments","saved","goals","rules"].forEach(v => $("#v-" + v).hidden = tabView !== v);
-  if (tabView === "dash") Dashboard.render({team: D.team, dialogs, analyses: S.an, showCharts: S.view === "analytics", esc, root: $("#dash"), st: S.dash}); else if (S.view === "review") renderReview(); else if (S.view === "topics") renderTopics(); else if (S.view === "experiments") renderExperiments(); else if (S.view === "saved") renderSaved(); else if (S.view === "goals") renderGoals(); else renderRules();
+  const contentView = tabView === "managers" ? "dash" : tabView;
+  ["dash","review","topics","experiments","saved","goals","rules"].forEach(v => $("#v-" + v).hidden = contentView !== v);
+  if (contentView === "dash") Dashboard.render({team: D.team, dialogs, analyses: S.an, showCharts: S.view === "analytics", showStaff: S.view === "managers", esc, root: $("#dash"), st: S.dash}); else if (S.view === "review") renderReview(); else if (S.view === "topics") renderTopics(); else if (S.view === "experiments") renderExperiments(); else if (S.view === "saved") renderSaved(); else if (S.view === "goals") renderGoals(); else renderRules();
   if (filterField && !filterField.isConnected) document.getElementById(filterField.id)?.focus({preventScroll: true});
 }
 
@@ -734,11 +789,16 @@ function renderReview(){
     if (!S.active) toast("Замечание по ссылке не найдено. Открыт разбор звонка.");
   }
   syncReviewHash(changedCall && location.hash.startsWith("#review/"));
-  const ops = [...new Set(dialogs.map(x => x.operator))];
+  const staff = reviewStaff();
+  const zone = S.staffZone || staff.find(p => p.name === S.op)?.zone || "";
+  const scorePeriod = S.dash.week === "all" ? "весь период" : D.team.weeks[+S.dash.week - 1];
   const filters = [["all","Все звонки"],["1","Критично"],["2","Замечания"],["3","Хорошо"],["new","Не проверены"]];
   $("#filters").innerHTML = `<label>Показать<select id="ratingSel">${filters.map(([k, l]) =>
     `<option value="${k}" ${S.filter === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-    <label>Оператор<select id="opSel"><option value="">Все операторы</option>${ops.map(o => `<option ${S.op === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></label>
+    <label>Сотрудник · оценка за ${esc(scorePeriod)}<select id="opSel" class="staff-select" data-zone="${zone}">
+      <option value="">Вся очередь</option>
+      <optgroup label="По среднему баллу">${Dashboard.zoneOptions(S.staffZone)}</optgroup>
+      <optgroup label="По сотруднику">${Dashboard.staffOptions(staff, S.op, esc)}</optgroup></select></label>
     <label>Тема<select id="topSel"><option value="">Все темы</option>${D.topics.map(o => `<option ${S.topic === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`;
   $("#queue").innerHTML = list.length ? list.map(({x, r, st: [c, t]}) => `<button class="qi" data-dlg="${esc(x.id)}" aria-current="${x.id === S.sel}"><b>${esc(x.title)}</b><small>${esc(x.id)} · ${esc(x.operator)} · ${esc(topicOf(x))}${!S.an[x.id] && x.pre && x.pre.topicUncertain ? " (?)" : ""}</small>${x.recorded ? `<span class="pill recpill">запись · голос</span> ` : ""}${r ? `<span class="pill p-${RATE[r][0]}">${RATE[r][1]}</span> ` : ""}<span class="st ${c}">${t}</span></button>`).join("")
     : `<div class="empty" role="status">Нет разговоров под этот фильтр. <button id="resetFilters">Сбросить фильтры</button></div>`;
@@ -1149,6 +1209,16 @@ document.addEventListener("click", async e => {
   if (b.id === "sectionMenu") {
     b.setAttribute("aria-expanded", b.getAttribute("aria-expanded") !== "true"); return;
   }
+  if (b.dataset.staffCompare) {
+    S.dash.staffLeft = b.dataset.staffCompare; S.dash.staffRight = "";
+    location.hash = "managers"; return;
+  }
+  if (b.dataset.staffCalls) {
+    resetFilters(); S.op = b.dataset.staffCalls;
+    selectDialog(reviewQueue()[0]?.x.id ?? null);
+    history.pushState(null, "", reviewHash(S.sel)); openRoute();
+    focusReviewElement($("#opSel"), "start"); return;
+  }
   const an = S.an[S.sel];
   if (b.dataset.view) {
     closeSectionMenu(true);
@@ -1280,8 +1350,13 @@ document.addEventListener("change", e => {
   switch (id) {
     case "dWeek": S.dash.week = value; break;
     case "dDept": S.dash.dept = value; break;
+    case "staffLeft": S.dash.staffLeft = value; break;
+    case "staffRight": S.dash.staffRight = value; break;
     case "ratingSel": S.filter = value; break;
-    case "opSel": S.op = value; break;
+    case "opSel":
+      S.staffZone = e.target.selectedOptions[0].dataset.staffGroup || "";
+      S.op = S.staffZone ? "" : value;
+      break;
     case "topSel": S.topic = value; break;
     case "modeSel": S.mode = value; return;
     default: return;

@@ -35,12 +35,85 @@
   const callCount = n => n + " " + callNoun(n);
   const outOfCalls = n => `из ${n} ${plural.select(n) === "one" ? "звонка" : "звонков"}`;
 
+  const zones = {
+    red: "Зона риска", amber: "Требует внимания", green: "Сильный результат", grey: "Нет оценки"
+  };
+  function scoreZone(score) {
+    if (!Number.isFinite(score)) return "grey";
+    return score >= 5.4 ? "green" : score >= 4.8 ? "amber" : "red";
+  }
+  function checklistScore(calls) {
+    const scores = calls.map(c => c.compAvg).filter(Number.isFinite);
+    return scores.length ? avg(scores) : null;
+  }
+  function staffProfiles(names, calls) {
+    return names.map(name => {
+      const sample = calls.filter(c => c.manager === name);
+      const score = checklistScore(sample);
+      return {name, calls: sample, score, zone: scoreZone(score)};
+    }).sort((a, b) => (a.score ?? Infinity) - (b.score ?? Infinity) || a.name.localeCompare(b.name, "ru"));
+  }
+  function staffOptions(profiles, selected, esc) {
+    return profiles.map(p => `<option value="${esc(p.name)}" data-zone="${p.zone}" ${p.name === selected ? "selected" : ""}>${esc(p.name)} · ${zones[p.zone]}</option>`).join("");
+  }
+  function zoneOptions(selected) {
+    return Object.entries(zones).map(([key, label]) => `<option value="zone:${key}" data-staff-group="${key}" data-zone="${key}" ${selected === key ? "selected" : ""}>${label}</option>`).join("");
+  }
+  function deviations(calls, step) {
+    const applicable = calls.filter(c => [0, 0.5, 1].includes(c.steps?.[step]));
+    const n = applicable.length, missed = applicable.filter(c => c.steps[step] < 1).length;
+    return {n, missed, share: n ? missed / n : null};
+  }
+  function staffComparison(team, cs, st, dialogs, esc) {
+    const roster = team.managers.filter(m => !st.dept || m.dept === st.dept);
+    const profiles = staffProfiles(roster.map(m => m.name), cs);
+    if (!profiles.length) return '<p class="empty">В отделе пока нет сотрудников.</p>';
+    const dept = p => roster.find(m => m.name === p.name).dept;
+    const left = profiles.find(p => p.name === st.staffLeft) || profiles[0];
+    const others = profiles.filter(p => p !== left);
+    const ranked = others.filter(p => p.score !== null)
+      .sort((a, b) => Math.abs(b.score - left.score) - Math.abs(a.score - left.score));
+    const right = others.find(p => p.name === st.staffRight) ||
+      ranked.find(p => dept(p) === dept(left)) || ranked[0] || others[0];
+    const byStep = profile => Object.fromEntries(Object.keys(SN).map(id => [id, deviations(profile.calls, id)]));
+    const leftSteps = byStep(left), rightSteps = right && byStep(right);
+    const chooser = (profile, steps, options, id, label) => {
+      const d = team.depts.find(d => d.id === dept(profile));
+      const examples = dialogs.filter(x => x.operator === profile.name && x.turns.length);
+      const applicable = Object.values(steps).reduce((n, step) => n + step.n, 0);
+      const missed = Object.values(steps).reduce((n, step) => n + step.missed, 0);
+      return `<div class="staff-choice" data-zone="${profile.zone}">
+        <label for="${id}">${label}</label>
+        <select id="${id}" class="staff-select" data-zone="${profile.zone}">${staffOptions(options, profile.name, esc)}</select>
+        <p>${esc(d?.name)} · ${callCount(profile.calls.length)} · ${profile.score === null ? "Нет оценки" : f1(profile.score) + " из 7"}</p>
+        <p>Шаги с отклонением <strong>${applicable ? pct(missed / applicable) + "%" : "—"}</strong>${applicable ? " · " + missed + " из " + applicable : ""}</p>
+        ${examples.length ? `<button type="button" class="staff-link" data-staff-calls="${esc(profile.name)}">Открыть примеры звонков (${examples.length})</button>` : '<small>В подборке нет расшифровок</small>'}
+      </div>`;
+    };
+    const inputs = `<div class="staff-pair">${chooser(left, leftSteps, profiles, "staffLeft", "Сотрудник для разбора")}${right ? chooser(right, rightSteps, others, "staffRight", "Сравнить с") : ""}</div>`;
+    if (!right) return inputs + '<p class="note">Для сравнения нужен второй сотрудник. Выберите другой отдел или все отделы.</p>';
+    const rows = Object.entries(SN).map(([id, name]) => ({id, name, a: leftSteps[id], b: rightSteps[id]}));
+    const comparable = rows.filter(r => r.a.n && r.b.n);
+    const gap = r => Math.abs(pct(r.a.share) - pct(r.b.share));
+    const widest = [...comparable].sort((x, y) => gap(y) - gap(x))[0];
+    const common = comparable.filter(r => r.a.missed >= 2 && r.b.missed >= 2)
+      .sort((x, y) => Math.min(y.a.share, y.b.share) - Math.min(x.a.share, x.b.share))[0];
+    const cell = v => v.n ? `<b>${pct(v.share)}%</b><small>${v.missed} из ${v.n}</small>` : '<span class="note">Нет данных</span>';
+    return inputs + `<section class="script-compare"><h3>Отклонения от скрипта</h3>
+      <p class="note">Доля звонков, где шаг пропущен или выполнен частично. В расчёт входят только звонки, к которым применим шаг.</p>
+      ${widest && gap(widest) > 0 ? `<p><strong>Что разобрать с сотрудником.</strong> Самый большой разрыв на шаге «${widest.name}» — ${gap(widest)} п. п. Чаще отклоняется ${esc(widest.a.share > widest.b.share ? left.name : right.name)}.</p>` : ""}
+      ${common ? `<p><strong>Что проверить в скрипте.</strong> На шаге «${common.name}» отклонения есть у обоих — ${pct(common.a.share)}% и ${pct(common.b.share)}% звонков. Сопоставьте примеры перед изменением формулировки.</p>` : ""}
+      <table aria-label="Отклонения по шагам скрипта"><thead><tr><th scope="col">Шаг скрипта</th><th scope="col">${esc(left.name)}</th><th scope="col">${esc(right.name)}</th></tr></thead>
+      <tbody>${rows.map(r => `<tr><th scope="row"><small>${r.id}</small> ${r.name}</th><td>${cell(r.a)}</td><td>${cell(r.b)}</td></tr>`).join("")}</tbody></table>
+    </section>`;
+  }
+
   function agg(cs) {
     const n = cs.length || 1, sales = cs.filter(c => c.fullPriceBeforeAgree !== null), angry = cs.filter(c => c.angry);
     const objs = cs.flatMap(c => c.objections);
     const comp = {}; for (const k of Object.keys(KN)) { const v = cs.map(c => c.comp[k]).filter(x => x !== undefined); comp[k] = v.length ? avg(v) : null; }
     const steps = {}; for (const s of Object.keys(SN)) { const v = cs.map(c => c.steps[s]).filter(x => x !== null && x !== undefined); steps[s] = v.length ? avg(v) : null; }
-    return {n: cs.length, success: cs.filter(c => c.success).length / n, comp: avg(cs.map(c => c.compAvg)), compK: comp, steps,
+    return {n: cs.length, success: cs.filter(c => c.success).length / n, comp: checklistScore(cs), compK: comp, steps,
       closingFull: cs.filter(c => c.closing === "full").length / n, closingPartial: cs.filter(c => c.closing === "partial").length / n,
       c4: sales.length ? sales.filter(c => c.fullPriceBeforeAgree).length / sales.length : null, engagement: avg(cs.map(c => c.engagement)),
       profit: cs.filter(c => c.profit).length / n, angry: angry.length / n, angryN: angry.length, angryKept: angry.length ? angry.filter(c => c.angryReaction === "kept").length / angry.length : null,
@@ -278,7 +351,7 @@
     const heatRows = managers;
     const heatVal = (m, k) => { const v = cs.filter(c => c.manager === m).map(c => c.comp[k]).filter(x => x !== undefined); return v.length ? avg(v) : null; };
     const lowCell = heatRows.flatMap(m => Object.keys(KN).slice(0, 10).map(k => ({m, k, v: heatVal(m, k)}))).filter(x => x.v !== null).sort((a, b) => a.v - b.v)[0];
-    const best = [...mA].sort((a, b) => b.a.comp - a.a.comp), lostTop = [...mA].sort((a, b) => b.a.lost - a.a.lost);
+    const best = mA.filter(x => x.a.comp !== null).sort((a, b) => b.a.comp - a.a.comp), lostTop = [...mA].sort((a, b) => b.a.lost - a.a.lost);
     const card = (n, title, insight, body, wide) => `<article class="ig${wide ? " wide" : ""}" data-chart="${n}"><h3>${title}</h3><p class="insight">${insight}</p>${body}</article>`;
     const deptAg = team.depts.filter(d => !st.dept || d.id === st.dept).map(d => ({d, a: agg(cs.filter(c => c.dept === d.id))}));
     const groups = [
@@ -303,7 +376,7 @@
       ]],
       ["Кому нужна помощь с навыками?", [
           card(4, "Тепловая карта: менеджер × компетенция", `Самая слабая клетка: ${esc(lowCell.m)}, ${KN[lowCell.k]} — ${f1(lowCell.v)}.`, heat(heatRows, Object.keys(KN).slice(0, 10), heatVal, f1), true),
-          card(6, "Рейтинг менеджеров по чек-листу", `Лидер — ${esc(best[0].m)} (${f1(best[0].a.comp)}), нужна помощь — ${esc(best.at(-1).m)} (${f1(best.at(-1).a.comp)}).`, hbars(best.map(x => ({label: esc(x.m), v: x.a.comp, color: x.a.comp >= 5.4 ? C.green : x.a.comp >= 4.8 ? C.amber : C.red})), {max: 7, fmt: f1})),
+          card(6, "Рейтинг менеджеров по чек-листу", best.length ? `Лидер — ${esc(best[0].m)} (${f1(best[0].a.comp)}), наименьший балл у ${esc(best.at(-1).m)} (${f1(best.at(-1).a.comp)}).` : "В выборке нет оценок.", hbars(best.map(x => ({label: esc(x.m), v: x.a.comp, color: C[scoreZone(x.a.comp)]})), {max: 7, fmt: f1}) + '<a class="example-link" href="#managers">Сравнить сотрудников по скрипту</a>'),
           card(7, "Навык × результат", "Если оба показателя выше среднего, стоит перенять опыт менеджера. Если оба ниже — начать с наставничества.", scatter(mA.map(x => ({x: x.a.comp, y: x.a.success, label: esc(x.m), color: {sales: C.green, support: C.blue, retention: C.violet}[team.managers.find(m => m.name === x.m).dept]})), [3.5, 6.5], [0.3, 1], "средний балл компетенций", "успешные звонки", ["хвалить", "наставничество"]), true),
           card(17, "Распределение баллов 1–7", `Баллов 3 и ниже — ${pct((hist[0] + hist[1] + hist[2]) / hist.reduce((a, b) => a + b, 0))}% всех оценок.`, hbars(hist.map((v, i) => ({label: `${i + 1} ${["не продемонстрировано", "только отрицательные", "отрицательных больше", "есть отрицательные", "в основном положительные", "почти идеально", "в полной мере"][i]}`, v, color: i < 3 ? C.red : i < 4 ? C.amber : C.green}))))
       ]],
@@ -319,7 +392,7 @@
   }
 
   function render(ctx) {
-    const {team, esc, root, st, dialogs, analyses, showCharts} = ctx;
+    const {team, esc, root, st, dialogs, analyses, showCharts, showStaff} = ctx;
     const weeks = team.weeks, last = weeks.length;
     let cs = team.calls.filter(c => (st.week === "all" || c.week === +st.week) && (!st.dept || c.dept === st.dept));
     const prevWeek = st.week === "all" ? last - 1 : +st.week - 1;
@@ -347,8 +420,8 @@
     const filters = `<div class="filters"><label>Период<select id="dWeek"><option value="all" ${st.week === "all" ? "selected" : ""}>Все ${weeks.length} недели</option>${weeks.map((w, i) => `<option value="${i + 1}" ${st.week === String(i + 1) ? "selected" : ""}>Неделя ${w}</option>`).join("")}</select></label>
         <label>Отдел<select id="dDept"><option value="">Все отделы</option>${team.depts.map(d => `<option value="${d.id}" ${st.dept === d.id ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select></label></div>`;
     const heading = `<div class="dhead home-head"><div>${showCharts ? '<a class="example-link" href="#dash">К сводке</a>' : ""}
-      <h2 ${showCharts ? 'id="analytics" tabindex="-1"' : ""}>${showCharts ? "Аналитика команды" : "Главное сейчас"}</h2>
-      <p>Учебная сводка — <b>${sample}</b>.${showCharts ? "" : ` Отдельная подборка примеров — <b>${count(transcripts.length, "расшифровка", "расшифровки", "расшифровок")}</b>.`}</p>
+      <h2 ${showCharts ? 'id="analytics" tabindex="-1"' : showStaff ? 'id="staffTitle" tabindex="-1"' : ""}>${showStaff ? "Сравнение сотрудников" : showCharts ? "Аналитика команды" : "Главное сейчас"}</h2>
+      <p>Учебная сводка — <b>${sample}</b>.${showCharts || showStaff ? "" : ` Отдельная подборка примеров — <b>${count(transcripts.length, "расшифровка", "расшифровки", "расшифровок")}</b>.`}</p>
       </div>${filters}</div>`;
     if (!cs.length) {
       root.innerHTML = heading + '<p class="empty">За выбранный период в этом отделе звонков нет.</p>';
@@ -357,6 +430,10 @@
     if (showCharts) {
       const openGroups = new Set([...root.querySelectorAll(".chart-group[open]")].map(el => el.dataset.group));
       root.innerHTML = heading + analytics(team, cs, st, managers, A, openGroups, esc);
+      return;
+    }
+    if (showStaff) {
+      root.innerHTML = heading + '<div class="staff-key"><strong>Средний балл по чек-листу</strong><span data-zone="red">Зона риска · ниже 4,8</span><span data-zone="amber">Требует внимания · от 4,8</span><span data-zone="green">Сильный результат · от 5,4</span></div>' + staffComparison(team, cs, st, dialogs, esc);
       return;
     }
     const matches = new Map();
@@ -376,13 +453,14 @@
         const mc = dc.filter(c => c.manager === m.name), ma = agg(mc);
         const trend = weeks.map((_, i) => avg(team.calls.filter(c => c.manager === m.name && c.week === i + 1).map(c => c.compAvg)));
         const ks = Object.keys(KN).filter(k => ma.compK[k] !== null).sort((x, y) => ma.compK[y] - ma.compK[x]);
-        return {m, ma, html: `<details class="mgr"><summary><span class="mname"><b>${esc(m.name)}</b><small>${mc.length} звонков · ${f1(ma.comp)} из 7</small></span>${spark(trend, trend.at(-1) >= trend[0] ? C.green : C.red)}<span class="mini">${pct(ma.success)}% успех</span></summary>
+        const zone = scoreZone(ma.comp);
+        return {m, ma, html: `<details class="mgr"><summary data-zone="${zone}"><span class="mname"><b>${esc(m.name)}</b><small>${callCount(mc.length)}${ma.comp === null ? "" : " · " + f1(ma.comp) + " из 7"}</small></span><strong class="staff-status">${zones[zone]}</strong>${spark(trend, trend.at(-1) >= trend[0] ? C.green : C.red)}<span class="mini">${mc.length ? pct(ma.success) + "% успех" : "—"}</span></summary>
           <div class="rings">${ring(ma.success, "Успешные звонки", C.green)}${ring(ma.closingFull, "Полное резюме", C.blue)}${ring(ma.c4, "Цена до согласия", C.navy)}${ring(ma.engagement / 100, "Вовлечённость клиента", C.teal)}${ring(ma.angryKept, "Спокойно с нервными", C.violet, ma.angryN + " звонков")}</div>
           <div class="two"><div><div class="lbl">Сильные стороны</div>${hbars(ks.slice(0, 3).map(k => ({label: KN[k], v: ma.compK[k], color: C.green})), {max: 7, fmt: f1})}</div>
           <div><div class="lbl">Зоны роста</div>${hbars(ks.slice(-3).reverse().map(k => ({label: KN[k], v: ma.compK[k], color: ma.compK[k] < 4 ? C.red : C.amber})), {max: 7, fmt: f1})}</div></div>
           <p class="note">Повтор той же ошибки через 2 недели после разбора: ${pct(team.repeatAfterReview[m.name])}% · упущенная выручка: ${rub(ma.lost)}</p>
-          <div class="acts"><button class="pri" data-letter="${esc(m.name)}">Письмо менеджеру от РОПа</button></div></details>`};
-      }).sort((a, b) => a.ma.comp - b.ma.comp);
+          <div class="acts"><button type="button" data-staff-compare="${esc(m.name)}">Сравнить по скрипту</button><button class="pri" data-letter="${esc(m.name)}">Письмо менеджеру от РОПа</button></div></details>`};
+      }).sort((a, b) => (a.ma.comp ?? Infinity) - (b.ma.comp ?? Infinity));
       return `<details class="dept"><summary><span class="dname"><b>${esc(d.name)}</b><small>${dc.length} звонков · ${team.managers.filter(m => m.dept === d.id).length} менеджеров</small></span>
           <span class="dkpi"><span class="pillk ${da.success >= .7 ? "g" : da.success >= .55 ? "a" : "r"}">${pct(da.success)}% успех</span><span class="pillk">${f1(da.comp)} из 7</span><span class="pillk">${pct(da.closingFull)}% резюме</span></span></summary>
         <div class="rings">${ring(da.success, "Успешные звонки", C.green)}${ring(da.closingFull, "Полное резюме", C.blue)}${ring(da.c4, "Цена до согласия", C.navy)}${ring(da.engagement / 100, "Вовлечённость клиента", C.teal)}${ring(da.objOk, "Возражения по СВАТ", C.amber)}${ring(da.angryKept, "Спокойно с нервными", C.violet, da.angryN + " звонков")}</div>
@@ -407,5 +485,5 @@
       <section><h2 class="sec">Отделы</h2>${deptBlocks}</section>`;
   }
 
-  window.Dashboard = {render, agg, letterForManager, TIP, KN};
+  window.Dashboard = {render, agg, letterForManager, staffProfiles, staffOptions, zoneOptions, TIP, KN};
 })();
