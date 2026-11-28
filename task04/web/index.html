@@ -611,6 +611,50 @@ body[data-role=rop] .me .av{background:linear-gradient(145deg,#a9c8ff,#196dff);c
 .localnote{position:fixed;right:14px;bottom:12px;z-index:4;margin:0;display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:12px;color:rgba(235,240,250,.82);
   background:rgba(14,18,36,.45);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .localnote svg{color:#bff07a}
+
+/* ===== Внутренние экраны в том же стекле: тёмная палитра (цвета-показатели остаются), фото фоном ===== */
+:root{color-scheme:dark;--bg:transparent;--card:rgba(26,32,54,.56);--soft:rgba(255,255,255,.07);--line:rgba(255,255,255,.14);--control-line:rgba(255,255,255,.26);
+  --ink:#eef1f8;--mute:#a9b1c7;--redbg:rgba(235,86,86,.16);--ambbg:rgba(242,161,0,.16);--grnbg:rgba(111,179,22,.18);--bluebg:rgba(25,109,255,.18);--mintsoft:rgba(111,179,22,.18)}
+body:not([data-view=home]):not([data-view=login])::before{content:"";position:fixed;inset:0;z-index:-2;background:#0b1020 var(--home-photo,linear-gradient(160deg,#1c2b55,#0b1020)) center 30%/cover no-repeat}
+body:not([data-view=home]):not([data-view=login])::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(6,10,28,.62),rgba(6,10,28,.78))}
+body .top{background:transparent}
+body .top .sub{color:rgba(255,255,255,.75)}
+.me .who b{color:#fff}
+:where(.card,.f,.final,.blk,.topic-list,.priorities,.chart-group,.dept,.script-compare,.exp-variants,.manager-group,.panel,.timeline,.loop div,.goal-entry,.empty,.tbl,table.stack){
+  -webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%)}
+:where(.card,.f,.final,.blk,.topic-list,.priorities,.chart-group,.dept,.script-compare,.exp-variants,.panel){
+  border:1px solid rgba(255,255,255,.14) !important;border-radius:22px !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 14px 34px rgba(0,0,0,.22)}
+.panel{background:var(--card)}
+button{border-radius:12px;border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.08)}
+button:where(:enabled:hover){background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.4)}
+button.pri{color:#050d33}
+textarea,input{background:rgba(10,14,30,.4);border:1px solid rgba(255,255,255,.2);border-radius:12px;color:var(--ink)}
+dialog{background:rgba(22,28,50,.82);-webkit-backdrop-filter:blur(28px) saturate(170%);backdrop-filter:blur(28px) saturate(170%);border:1px solid rgba(255,255,255,.2);border-radius:24px}
+dialog::backdrop{background:rgba(4,8,22,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+th{color:var(--mute)}
+a{color:var(--link-ink)}
+/* A/B-тесты и раскрывающиеся блоки верхнего уровня — тоже стеклянные карточки */
+#v-experiments :is(.experiment,details:not(details details)),.topic-entry,.goal-entry,.manager-group{background:var(--card);border:1px solid rgba(255,255,255,.14) !important;border-radius:20px;padding:4px 20px;margin:0 0 12px;
+  -webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 12px 30px rgba(0,0,0,.2)}
+#v-experiments .experiment{padding:16px 20px}
+#v-experiments details:not(details details)>summary{padding:14px 0}
+/* выпадающие списки — стекло с мягкой стрелкой */
+select,#modeSel,.filters select{appearance:none;-webkit-appearance:none;color:var(--ink);border:1px solid rgba(255,255,255,.22) !important;border-radius:14px !important;
+  background:rgba(255,255,255,.09) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23dfe6f5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E") right 12px center/12px no-repeat !important;
+  padding-right:34px !important;-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);box-shadow:inset 0 1px 0 rgba(255,255,255,.2);transition:background-color .2s,border-color .2s}
+select:hover{background-color:rgba(255,255,255,.15) !important;border-color:rgba(255,255,255,.38) !important}
+select:focus-visible{outline:none;border-color:#bff07a !important;box-shadow:0 0 0 3px rgba(143,209,58,.3)}
+select option,select optgroup{background:#1a2040;color:#eef1f8}
+@supports (appearance:base-select){
+  select{appearance:base-select}
+  select::picker-icon{display:none}
+  select::picker(select){appearance:base-select;border:1px solid rgba(255,255,255,.2);border-radius:16px;padding:6px;color:#eef1f8;
+    background:rgba(24,30,54,.78);-webkit-backdrop-filter:blur(26px) saturate(170%);backdrop-filter:blur(26px) saturate(170%);box-shadow:0 18px 40px rgba(0,0,0,.4)}
+  select option{background:transparent;border-radius:10px;padding:8px 12px}
+  select option:hover,select option:focus-visible{background:rgba(255,255,255,.12)}
+  select option:checked{background:rgba(143,209,58,.22)}
+  select option::checkmark{color:#bff07a}
+}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){body[data-view=home] .tile{background:rgba(40,46,62,.78)}}
 @media(prefers-reduced-motion:reduce){body[data-view=home] .tile{transition:none}}
 </style>
