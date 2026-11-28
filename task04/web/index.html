@@ -103,6 +103,13 @@ a.pill{color:var(--link-ink);text-decoration:underline}
 .q{display:block;width:100%;text-align:start;font-size:14px;font-weight:400;border:0;border-radius:6px;background:var(--soft);padding:6px 10px;margin:6px 0}
 .q span{color:var(--ink);font-weight:700}.q u{color:var(--link-ink)}.q u,.f a{text-underline-offset:.18em}
 .q:hover u,.f a:hover{text-decoration-thickness:2px}
+.nearby-turn,.open-transcript{display:none}
+@media(max-width:900px){
+  .nearby-turn{display:block;margin:8px 10px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+  .nearby-turn small{display:block;color:var(--mute);font-size:13px;font-weight:600}
+  .q.ev{padding:10px;overflow-wrap:anywhere}
+  .open-transcript{display:block;margin-top:4px;color:var(--link-ink);font-size:13px;text-decoration:underline;text-underline-offset:.18em}
+}
 .turn:focus,.f:focus{outline:3px solid var(--blue);outline-offset:2px}
 .back-to-source{margin-top:6px;font-size:14px}
 .lbl{font-size:13px;color:var(--mute);font-weight:700;margin-top:8px}
@@ -600,7 +607,15 @@ function renderReview(){
 
   const q = (id, ev) => {
     const t = turnTxt(d, id);
-    return t ? `<button type="button" class="q ${ev ? "ev" : ""}" data-turn="${esc(id)}" title="Перейти к реплике ${esc(id)}"><span><u>${esc(id)}</u> · ${t.time} ${WHO[t.role]}:</span> ${esc(t.text)}</button>` : "";
+    return t ? `<button type="button" class="q ${ev ? "ev" : ""}" data-turn="${esc(id)}" title="Перейти к реплике ${esc(id)}"><span><u>${esc(id)}</u> · ${t.time} ${WHO[t.role]}:</span> ${esc(t.text)}${ev ? '<small class="open-transcript">Открыть в расшифровке</small>' : ""}</button>` : "";
+  };
+  const evidenceExcerpt = ids => {
+    const evidence = new Set(ids);
+    return d.turns.map((turn, index, turns) => {
+      if (evidence.has(turn.id)) return q(turn.id, true);
+      if (!evidence.has(turns[index - 1]?.id) && !evidence.has(turns[index + 1]?.id)) return "";
+      return `<div class="nearby-turn"><small>${esc(turn.id)} · ${esc(turn.time)} · ${WHO[turn.role]}</small>${esc(turn.text)}</div>`;
+    }).join("");
   };
   const p = pending(an);
   const remarks = an.findings.filter(needsDecision);
@@ -622,7 +637,7 @@ function renderReview(){
       ${f.noBasis ? `<p class="warn">Агент не привёл реплик-оснований. Вывод переведён в «нужна проверка».</p>` : ""}
       ${f.dropped ? `<p class="note">Отброшено ссылок на несуществующие реплики: ${f.dropped}</p>` : ""}
       <p>${esc(f.reasoning)}</p>
-      ${f.evidence.length ? `<div class="lbl">Основание</div>${[...new Set(f.evidence)].map(id => q(id, true)).join("")}` : ""}
+      ${f.evidence.length ? `<div class="lbl">Основание</div>${evidenceExcerpt(f.evidence)}` : ""}
       ${f.context.length ? `<div class="lbl">Как продолжился разговор</div>${f.context.map(id => q(id, false)).join("")}` : ""}
       ${f.suggestion ? `<div class="lbl">Что могло помочь клиенту</div><p>${esc(f.suggestion)}</p>` : ""}
       ${f.betterPhrase ? `<div class="lbl">Пример фразы</div><p>${esc(f.betterPhrase)}</p>` : ""}
