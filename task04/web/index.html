@@ -50,6 +50,15 @@ textarea{min-height:76px;resize:vertical}
 .st.done{background:var(--grnbg);color:light-dark(#00703f,#5fd39a)}.st.work{background:var(--ambbg)}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;margin-top:16px;align-items:start}
 #reviewDetails[hidden]{display:none}
+.call-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px;margin:18px 0 12px}
+.call-head h2{scroll-margin-top:16px}.call-head p{margin:4px 0 0}
+.analysis-controls summary{cursor:pointer;color:var(--ink);padding:6px 0;font-size:14px}
+.analysis-controls .run{margin-top:6px}
+.review-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:start}
+.review-layout h3.section-title{font-size:18px;margin:0 0 12px}
+#reviewAnalysis{margin-top:20px}
+.passed-findings{margin:12px 0}.passed-findings summary{cursor:pointer;font-weight:600;padding:8px 0}
+@media(max-width:900px){.review-layout{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 .panel{border-top:3px solid var(--brand2);padding-top:12px}
 .phead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline;justify-content:space-between;margin-bottom:10px}
@@ -211,15 +220,22 @@ button.tag{min-height:28px;font-weight:500}
     <div class="phead"><h2>Очередь разговоров</h2><button id="addDlg">+ Свой диалог</button></div>
     <div class="filters" id="filters"></div>
     <div class="queue" id="queue"></div>
-    <div class="grid" id="reviewDetails" hidden>
-      <div class="panel">
-        <div class="phead"><h2 id="dTitle"></h2><span class="sub" id="dMeta"></span></div>
-        <div class="line" id="transcript"></div>
-      </div>
-      <div class="panel">
-        <div class="phead"><h2>Выводы агента</h2><div class="run" id="runBox"></div></div>
-        <div id="findings"></div>
-        <div id="final"></div>
+    <div id="reviewDetails" hidden>
+      <header class="call-head">
+        <div><h2 id="dTitle" tabindex="-1"></h2><p class="sub" id="dMeta"></p></div>
+        <div class="run" id="runBox"></div>
+      </header>
+      <div class="review-layout">
+        <section class="panel" aria-labelledby="reviewProgress">
+          <h3 class="section-title" id="reviewProgress" aria-live="polite" aria-atomic="true"></h3>
+          <div id="findings"></div>
+          <div id="final"></div>
+          <div id="reviewAnalysis"></div>
+        </section>
+        <section class="panel" aria-labelledby="transcriptTitle">
+          <h3 class="section-title" id="transcriptTitle">Расшифровка</h3>
+          <div class="line" id="transcript"></div>
+        </section>
       </div>
     </div>
   </section>
@@ -363,6 +379,8 @@ function dialogRate(d){
   return 0;
 }
 const pending = an => an.findings.filter(f => needsDecision(f) && !f.decision).length;
+const remarkForms = {one: "замечание", few: "замечания", many: "замечаний"};
+const plural = new Intl.PluralRules("ru");
 
 // ---------- storage ----------
 async function loadReviews(){
@@ -428,12 +446,19 @@ function openRoute(){
   S.active = null;
   S.form = null;
   S.requestedCriterion = d && criterion ? criterion : null;
-  if (S.requestedCriterion && !S.an[id] && !S.busy.has(id)) runAgent("local");
+  if (d) openSelectedCall();
   else render();
 }
-function focusReviewElement(el){
+function openSelectedCall(){
+  const d = cur();
+  const criterion = S.requestedCriterion;
+  if ((d.pre || criterion) && !S.an[d.id] && !S.busy.has(d.id)) runAgent("local");
+  else render();
+  if (!criterion) focusReviewElement($("#dTitle"), "start");
+}
+function focusReviewElement(el, block = "center"){
   el.focus({preventScroll: true});
-  el.scrollIntoView({block: "center", inline: "nearest"});
+  el.scrollIntoView({block, inline: "nearest"});
 }
 function render(){
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.view === S.view));
@@ -467,7 +492,7 @@ function renderReview(){
     : `<div class="empty" role="status">Нет разговоров под этот фильтр. <button id="resetFilters">Сбросить фильтры</button></div>`;
   $("#reviewDetails").hidden = !d;
   if (!d) {
-    for (const id of ["dTitle", "dMeta", "transcript", "runBox", "findings", "final"]) document.getElementById(id).replaceChildren();
+    for (const id of ["dTitle", "dMeta", "transcript", "runBox", "reviewProgress", "findings", "final", "reviewAnalysis"]) document.getElementById(id).replaceChildren();
     return;
   }
   $("#dTitle").textContent = d.title;
@@ -485,38 +510,51 @@ function renderReview(){
     return `<div class="${cls}" id="turn-${t.id}" tabindex="-1"><div class="who"><span class="tid">${t.id} · ${t.time}</span>${WHO[t.role]}${chip}</div><div>${esc(t.text)}</div></div>`;
   }).join("");
 
-  $("#runBox").innerHTML = S.busy.has(d.id) ? `<span class="sub" role="status">Субагенты разбирают разговор…</span>`
-    : `<select id="modeSel" aria-label="Режим разбора">${Object.entries(MODES).map(([k, l]) => `<option value="${k}" ${S.mode === k ? "selected" : ""} ${k !== "local" && !D.llm.configured ? "disabled" : ""}>${l}</option>`).join("")}</select><button class="pri" id="runBtn">${an ? "Разобрать заново" : "Запустить разбор"}</button>`;
+  const controls = `<select id="modeSel" aria-label="Режим разбора">${Object.entries(MODES).map(([k, l]) => `<option value="${k}" ${S.mode === k ? "selected" : ""} ${k !== "local" && !D.llm.configured ? "disabled" : ""}>${l}</option>`).join("")}</select><button id="runBtn" class="${an ? "" : "pri"}">${an ? "Разобрать заново" : "Запустить разбор"}</button>`;
+  if (S.busy.has(d.id)) $("#runBox").innerHTML = `<span class="sub" role="status">Субагенты разбирают разговор…</span>`;
+  else $("#runBox").innerHTML = an ? `<details class="analysis-controls"><summary>Параметры разбора</summary><div class="run">${controls}</div></details>` : controls;
 
-  if (!an) { $("#findings").innerHTML = `<div class="empty">Субагенты найдут факты и проверят критерии, мета-агент соберёт вывод с основаниями. Режим «Локально» работает без LLM и без интернета. Вы подтвердите, уточните или снимете вывод, и разбор уйдёт оператору.</div>`; $("#final").innerHTML = ""; return; }
+  if (!an) {
+    $("#reviewProgress").textContent = "Замечания";
+    $("#findings").innerHTML = S.busy.has(d.id) ? "" : `<div class="empty">Запустите разбор, чтобы проверить замечания по репликам звонка.</div>`;
+    $("#final").replaceChildren();
+    $("#reviewAnalysis").replaceChildren();
+    return;
+  }
 
   const q = (id, ev) => {
     const t = turnTxt(d, id);
     return t ? `<button type="button" class="q ${ev ? "ev" : ""}" data-turn="${esc(id)}" title="Перейти к реплике ${esc(id)}"><span><u>${esc(id)}</u> · ${t.time} ${WHO[t.role]}:</span> ${esc(t.text)}</button>` : "";
   };
-  $("#findings").innerHTML = `<div class="sum"><div class="lbl" style="margin-top:0">Итог мета-агента · ${esc(MODES[an.mode])}${an.llmModel ? " (" + esc(an.llmModel) + ")" : ""} · тема: ${esc(an.topic)}${an.topicUncertain ? " (неуверенно, проверьте)" : ""}</div>${esc(an.summary)}${(an.notes || []).map(n => `<p class="note">${esc(n)}</p>`).join("")}</div>` +
-    hintsHtml(an) + clientHtml(an, d) + scriptHtml(an) + compHtml(an) +
-    `<h3 style="margin:16px 0 8px">Обязательные факты: ответ на каждый вопрос, полная цена, достоверность условий — решение руководителя</h3>` +
-    an.findings.map(f => {
-      const c = CRIT[f.criterion] || {id: f.criterion, name: f.criterion}, dec = f.decision, ev = effVerdict(f, true);
-      let decHtml = "";
-      if (dec) decHtml = `<div class="dec"><b>${dec.type === "reject" ? "Снято руководителем" : dec.type === "edit" ? "Уточнено: " + VERD[dec.verdict] : "Подтверждено"}</b>${dec.reason ? ". " + esc(dec.reason) : ""}${dec.comment ? `<br>Для оператора: ${esc(dec.comment)}` : ""}${dec.focus ? `<br>Обсудить реплику ${esc(dec.focus)}` : ""} <button data-undo="${f.id}" style="min-height:32px;padding:2px 10px;margin-left:6px">Отменить</button></div>`;
-      const form = S.form && S.form.id === f.id ? formHtml(f) : "";
-      const acts = needsDecision(f) && !dec && !form ? `<div class="acts">${f.verdict !== "check" ? `<button class="pri" data-dec="confirm" data-f="${f.id}">Подтвердить</button>` : ""}<button data-dec="edit" data-f="${f.id}">${f.verdict === "check" ? "Это нарушение" : "Уточнить"}</button><button data-dec="reject" data-f="${f.id}">Снять</button></div>` : "";
-      return `<article class="f ${S.active === f.id ? "on" : ""}" data-card="${f.id}" tabindex="-1" aria-labelledby="title-${f.id}">
-        <div class="ftop"><span class="pill p-${ev || "check"}">${VERD[ev || "check"]}</span><a class="pill p-crit" href="${esc(reviewHash(d.id, c.id))}">${esc(c.id)} ${esc(c.name)}</a><span class="pill p-crit">уверенность: ${esc(f.confidence)}</span><span class="pill p-crit">${esc(f.source || "")}</span></div>
-        <h3 id="title-${f.id}">${esc(f.title)}</h3>
-        ${f.noBasis ? `<p class="warn">Агент не привёл реплик-оснований. Вывод переведён в «нужна проверка».</p>` : ""}
-        ${f.dropped ? `<p class="note">Отброшено ссылок на несуществующие реплики: ${f.dropped}</p>` : ""}
-        <p>${esc(f.reasoning)}</p>
-        ${f.evidence.length ? `<div class="lbl">Основание</div>${[...new Set(f.evidence)].map(id => q(id, true)).join("")}` : ""}
-        ${f.context.length ? `<div class="lbl">Как продолжился разговор</div>${f.context.map(id => q(id, false)).join("")}` : ""}
-        ${f.suggestion ? `<div class="lbl">Что могло помочь клиенту</div><p>${esc(f.suggestion)}</p>` : ""}
-        ${f.betterPhrase ? `<div class="lbl">Пример фразы</div><p>${esc(f.betterPhrase)}</p>` : ""}
-        ${decHtml}${acts}${form}</article>`;
-    }).join("");
+  const p = pending(an);
+  const remarks = an.findings.filter(needsDecision);
+  const passed = an.findings.filter(f => !needsDecision(f));
+  const progress = p ? `Осталось проверить ${p} ${remarkForms[plural.select(p)]}` : (remarks.length ? "Все замечания проверены" : "Замечаний для проверки нет");
+  if ($("#reviewProgress").textContent !== progress) $("#reviewProgress").textContent = progress;
+  const findingHtml = f => {
+    const c = CRIT[f.criterion] || {id: f.criterion, name: f.criterion}, dec = f.decision, ev = effVerdict(f, true);
+    let decHtml = "";
+    if (dec) decHtml = `<div class="dec"><b>${dec.type === "reject" ? "Снято руководителем" : dec.type === "edit" ? "Уточнено: " + VERD[dec.verdict] : "Подтверждено"}</b>${dec.reason ? ". " + esc(dec.reason) : ""}${dec.comment ? `<br>Для оператора: ${esc(dec.comment)}` : ""}${dec.focus ? `<br>Обсудить реплику ${esc(dec.focus)}` : ""} <button data-undo="${f.id}" style="min-height:32px;padding:2px 10px;margin-left:6px">Отменить</button></div>`;
+    const form = S.form && S.form.id === f.id ? formHtml(f) : "";
+    const acts = needsDecision(f) && !dec && !form ? `<div class="acts">${f.verdict !== "check" ? `<button class="pri" data-dec="confirm" data-f="${f.id}">Подтвердить</button>` : ""}<button data-dec="edit" data-f="${f.id}">${f.verdict === "check" ? "Это нарушение" : "Уточнить"}</button><button data-dec="reject" data-f="${f.id}">Снять</button></div>` : "";
+    return `<article class="f ${S.active === f.id ? "on" : ""}" data-card="${f.id}" tabindex="-1" aria-labelledby="title-${f.id}">
+      <div class="ftop"><span class="pill p-${ev || "check"}">${VERD[ev || "check"]}</span><a class="pill p-crit" href="${esc(reviewHash(d.id, c.id))}">${esc(c.id)} ${esc(c.name)}</a><span class="pill p-crit">уверенность: ${esc(f.confidence)}</span><span class="pill p-crit">${esc(f.source || "")}</span></div>
+      <h3 id="title-${f.id}">${esc(f.title)}</h3>
+      ${f.noBasis ? `<p class="warn">Агент не привёл реплик-оснований. Вывод переведён в «нужна проверка».</p>` : ""}
+      ${f.dropped ? `<p class="note">Отброшено ссылок на несуществующие реплики: ${f.dropped}</p>` : ""}
+      <p>${esc(f.reasoning)}</p>
+      ${f.evidence.length ? `<div class="lbl">Основание</div>${[...new Set(f.evidence)].map(id => q(id, true)).join("")}` : ""}
+      ${f.context.length ? `<div class="lbl">Как продолжился разговор</div>${f.context.map(id => q(id, false)).join("")}` : ""}
+      ${f.suggestion ? `<div class="lbl">Что могло помочь клиенту</div><p>${esc(f.suggestion)}</p>` : ""}
+      ${f.betterPhrase ? `<div class="lbl">Пример фразы</div><p>${esc(f.betterPhrase)}</p>` : ""}
+      ${decHtml}${acts}${form}</article>`;
+  };
+  $("#findings").innerHTML = remarks.map(findingHtml).join("") +
+    (passed.length ? `<details class="passed-findings" ${act && !needsDecision(act) ? "open" : ""}><summary>Выполненные критерии · ${passed.length}</summary>${passed.map(findingHtml).join("")}</details>` : "");
+  $("#reviewAnalysis").innerHTML = `<div class="sum"><div class="lbl" style="margin-top:0">Итог мета-агента · ${esc(MODES[an.mode])}${an.llmModel ? " (" + esc(an.llmModel) + ")" : ""} · тема: ${esc(an.topic)}${an.topicUncertain ? " (неуверенно, проверьте)" : ""}</div>${esc(an.summary)}${(an.notes || []).map(n => `<p class="note">${esc(n)}</p>`).join("")}</div>` +
+    hintsHtml(an) + clientHtml(an) + scriptHtml(an) + compHtml(an);
 
-  const p = pending(an), sA = score(an, false), sF = score(an, true);
+  const sA = score(an, false), sF = score(an, true);
   const rej = an.findings.filter(f => f.decision && f.decision.type === "reject").length;
   $("#final").innerHTML = `<section class="final"><h2>Итоговый разбор для оператора</h2>
     <div class="scores"><div class="score"><b>${sA}</b><small>оценка агента, из 100</small></div><div class="score"><b>${p ? "—" : sF}</b><small>после решения руководителя</small></div><div class="score"><b>${rej}</b><small>замечаний снято</small></div><div class="score"><b>${p ? "—" : rate(an, true)}</b><small>оценка звонка от 1 до 3</small></div>${an.competencies ? `<div class="score"><b>${an.competencies.avg ?? "—"}</b><small>компетенции, из 7</small></div><div class="score"><b>${an.script.done}/${an.script.total}</b><small>шагов скрипта</small></div><div class="score"><b>${an.competencies.profit.value}</b><small>профит</small></div><div class="score"><b>${an.client.engagement ?? "—"}</b><small>вовлечённость клиента</small></div>` : ""}</div>
@@ -687,7 +725,7 @@ function clientHtml(an){
   const dyn = c.dynamics;
   const obj = c.objections.map(o => `<div class="stp"><span class="ic ${o.handled >= 3 ? "done" : o.handled ? "partial" : "missing"}">${o.handled}/4</span><div><b>${esc(o.label)}</b>${links([o.turn, o.reply])}<div class="note">${[["agree", "присоединение"], ["ask", "уточнение"], ["argue", "довод"], ["lead", "направляющий вопрос"]].map(([k, l]) => (o.steps[k] ? "✓ " : "✗ ") + l).join(" · ")}</div></div></div>`).join("");
   const plan = c.persuasion.map(p => `<div class="lbl">Как убедить: ${esc(p.label)} ${links([p.turn])}</div><div class="plan"><span>Согласие</span><div>${esc(p.agree)}</div><span>Вопрос</span><div>${esc(p.ask)}</div><span>Аргумент</span><div>${esc(p.argue)}</div><span>Ток</span><div>${esc(p.lead)}</div></div>`).join("");
-  return `<details class="blk" open><summary><h3>Клиент: что хочет и как его удержать</h3><span class="kpis"><span class="kpi">${esc(c.outcome.label)}</span><span class="kpi">вовлечённость ${c.engagement ?? "—"}/100</span><span class="kpi">${c.byVoice ? "по голосу и тексту" : "только по тексту"}</span><span class="kpi">настрой: ${esc(c.mood)}</span></span></summary>
+  return `<details class="blk"><summary><h3>Клиент: что хочет и как его удержать</h3><span class="kpis"><span class="kpi">${esc(c.outcome.label)}</span><span class="kpi">вовлечённость ${c.engagement ?? "—"}/100</span><span class="kpi">${c.byVoice ? "по голосу и тексту" : "только по тексту"}</span><span class="kpi">настрой: ${esc(c.mood)}</span></span></summary>
     ${c.goalLLM ? `<p><b>Суть запроса (LLM):</b> ${esc(c.goalLLM)}</p>` : ""}
     <div class="lbl">Чего хочет клиент</div><div class="tags">${c.needs.length ? c.needs.map(n => `<button type="button" class="tag" data-turn="${esc(n.turns[0])}" title="${esc(n.turns.join(", "))}">${esc(n.label)}</button>`).join("") : `<span class="note">Потребности явно не прозвучали</span>`}</div>
     <div class="lbl">Вовлечённость и состояние по репликам клиента ${c.byVoice ? "(голос: громкость, тон, темп, паузы + слова)" : "(по словам)"}</div>${spark(c.states)}
@@ -708,7 +746,7 @@ function scriptHtml(an){
 function compHtml(an){
   const cp = an.competencies; if (!cp) return "";
   const li = arr => arr.map(x => `<li>${esc(x.text)}${links(x.turns)}</li>`).join("");
-  return `<details class="blk" open><summary><h3>Компетенции оператора по чек-листу</h3><span class="kpis"><span class="kpi">в среднем ${cp.avg ?? "—"} из 7</span><span class="kpi" title="${esc(cp.profit.reason)}">профит ${cp.profit.value}</span></span></summary>
+  return `<details class="blk"><summary><h3>Компетенции оператора по чек-листу</h3><span class="kpis"><span class="kpi">в среднем ${cp.avg ?? "—"} из 7</span><span class="kpi" title="${esc(cp.profit.reason)}">профит ${cp.profit.value}</span></span></summary>
     ${cp.items.map(c => { const v = c.score, lvl = v === null ? "" : v <= 3 ? "lo" : v <= 5 ? "mid" : "";
       return `<div class="comp"><span>${c.id} ${esc(c.name)}<br><small class="note">${esc(c.basis)}${c.source !== "правила" ? " · " + esc(c.source) : ""}</small></span><span class="meter">${[1,2,3,4,5,6,7].map(i => `<i class="${v !== null && i <= v ? "on " + lvl : ""}"></i>`).join("")}</span><b>${v ?? "н/о"}</b>
       <details><summary>${c.pos.length} положительных, ${c.neg.length} отрицательных индикаторов${c.llmScore ? ` · LLM: ${c.llmScore}` : ""}</summary>${c.pos.length ? `<ul>${li(c.pos.map(x => ({...x, text: "+ " + x.text})))}</ul>` : ""}${c.neg.length ? `<ul>${li(c.neg.map(x => ({...x, text: "− " + x.text})))}</ul>` : ""}${tipHtml(c)}${c.note ? `<p class="note">${esc(c.note)}</p>` : ""}</details></div>`; }).join("")}
@@ -808,9 +846,13 @@ document.addEventListener("click", async e => {
   if (b.id === "resetFilters") { resetFilters(); render(); $("#filters [aria-pressed=true]").focus(); return; }
   if (b.dataset.dlg) {
     if (S.sel !== b.dataset.dlg) history.pushState(null, "", reviewHash(b.dataset.dlg));
-    selectDialog(b.dataset.dlg); render(); $("#queue [aria-current=true]").focus({preventScroll: true}); return;
+    selectDialog(b.dataset.dlg); openSelectedCall(); return;
   }
-  if (b.id === "runBtn") return runAgent();
+  if (b.id === "runBtn") {
+    runAgent();
+    focusReviewElement($("#dTitle"), "start");
+    return;
+  }
   if (b.id === "addDlg") { $("#asrNote").textContent = D.audio.asr && D.audio.ffmpeg ? `Распознавание на этом сервере: ${D.audio.asr}.` : "Распознавание речи не установлено на сервере: можно вставить текст."; $("#addErr").textContent = ""; $("#dlgAdd").showModal(); return; }
   if (b.id === "addCancel") { $("#dlgAdd").close(); return; }
   if (b.id === "addOk") return addDialog();
