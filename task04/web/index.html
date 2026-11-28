@@ -42,14 +42,27 @@ textarea{min-height:76px;resize:vertical}
 .brand{grid-area:brand;display:flex;gap:12px;align-items:center}
 .brand svg{flex:none}
 .sub{color:var(--mute);font-size:14px}
-.tabs{grid-area:tabs;display:flex;flex-wrap:wrap;gap:0 20px}
+.tabs{grid-area:tabs}
+#sectionItems{display:flex;flex-wrap:wrap;gap:0 20px}
+#sectionMenu{display:none}
 .tabs button{padding:8px 2px;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:#bdc7dc;font-size:15px}
 .tabs button:hover{color:#fff;border-bottom-color:#7c87a4}
 .tabs button[aria-current=true]{color:#fff;border-bottom-color:var(--accent);font-weight:750}
 .tabs button:focus-visible{outline-color:#b4d2ff;outline-offset:-3px}
 .badge{grid-area:mode;display:inline-flex;gap:8px;align-items:center;font-size:13px;color:#c7d1e5}
 .badge i{width:10px;height:10px;border-radius:50%;background:var(--amber)}.badge.live i{background:var(--green)}
-@media(max-width:640px){.top{grid-template-columns:1fr;grid-template-areas:"brand" "mode" "tabs"}.tabs{column-gap:14px}.tabs button{font-size:14px}}
+@media(max-width:720px){
+  .top{grid-template-columns:1fr;grid-template-areas:"brand" "mode" "tabs";gap:6px;padding-block:10px}
+  .badge{overflow-wrap:anywhere}
+  #sectionMenu{width:100%;display:flex;align-items:center;gap:10px;min-height:44px;padding:7px 12px;border:1px solid #626d93;border-radius:6px;text-align:start;color:white;background:#162047}
+  #sectionMenu span:first-child{font-weight:500;color:#c7d1e5}
+  #sectionMenu::after{content:"";margin-inline-start:auto;width:.5em;height:.5em;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+  #sectionMenu[aria-expanded=true]::after{transform:rotate(225deg)}
+  #sectionItems{display:none}
+  #sectionMenu[aria-expanded=true]+#sectionItems{display:grid;gap:0;grid-template-columns:repeat(2,minmax(0,1fr));padding-top:6px}
+  #sectionItems button{text-align:start;padding:8px 12px;font-size:14px;border:0;border-radius:5px}
+  #sectionItems button[aria-current=true]{color:#fff;background:#26325a}
+}
 .wrap{padding:16px max(4vw,16px) 48px;max-width:1440px;margin:0 auto}
 .queue{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}
 .filters{display:flex;flex-wrap:wrap;gap:8px 12px;margin-bottom:12px;align-items:end}
@@ -307,9 +320,11 @@ button.lnk:hover,button.tag:hover{text-decoration-thickness:2px}
 <header class="top">
   <div class="brand">
     <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#6fb316"/><g stroke="#050d33" stroke-width="3.2" stroke-linecap="round"><path d="M9 19v3m5-10v17m6-22v24m6-19v14m5-10v5"/></g></svg>
-    <div><h1>SkyNet Signal</h1><div class="sub">Качество звонков: дашборд РОПа, разбор разговора, голос клиента</div></div>
+    <div><h1>SkyNet Signal</h1><div class="sub">Контроль качества звонков</div></div>
   </div>
   <nav class="tabs" aria-label="Разделы">
+    <button id="sectionMenu" type="button" aria-expanded="false" aria-controls="sectionItems"><span>Раздел</span><strong id="sectionName">Дашборд</strong></button>
+    <div id="sectionItems">
     <button data-view="dash" aria-current="true">Дашборд</button>
     <button data-view="review">Разбор звонка</button>
     <button data-view="topics">Темы</button>
@@ -317,6 +332,7 @@ button.lnk:hover,button.tag:hover{text-decoration-thickness:2px}
     <button data-view="saved">Сохранённые <span id="savedN"></span></button>
     <button data-view="goals">Цели и метрики</button>
     <button data-view="rules">Чек-лист и тарифы</button>
+    </div>
   </nav>
   <span class="badge" id="mode"><i></i><span>Офлайн-кэш</span></span>
 </header>
@@ -648,6 +664,7 @@ function syncReviewHash(push = false){
   }
 }
 function openRoute(){
+  closeSectionMenu();
   const [section, id, criterion, ...suffix] = location.hash.slice(1).split("/");
   const anchor = suffix.join("/");
   if (section === "analytics") {
@@ -691,9 +708,13 @@ function focusReviewElement(el, block = "center"){
 function render(){
   const filterField = document.activeElement.closest(".filters select");
   const tabView = S.view === "analytics" ? "dash" : S.view;
-  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.view === tabView));
-  ["dash","review","topics","experiments","saved","goals","rules"].forEach(v => $("#v-" + v).hidden = tabView !== v);
   $("#savedN").textContent = S.reviews.length ? "· " + S.reviews.length : "";
+  for (const button of document.querySelectorAll("#sectionItems [data-view]")) {
+    const current = button.dataset.view === tabView;
+    button.setAttribute("aria-current", current);
+    if (current) $("#sectionName").textContent = button.textContent.trim();
+  }
+  ["dash","review","topics","experiments","saved","goals","rules"].forEach(v => $("#v-" + v).hidden = tabView !== v);
   if (tabView === "dash") Dashboard.render({team: D.team, dialogs, analyses: S.an, showCharts: S.view === "analytics", esc, root: $("#dash"), st: S.dash}); else if (S.view === "review") renderReview(); else if (S.view === "topics") renderTopics(); else if (S.view === "experiments") renderExperiments(); else if (S.view === "saved") renderSaved(); else if (S.view === "goals") renderGoals(); else renderRules();
   if (filterField && !filterField.isConnected) document.getElementById(filterField.id)?.focus({preventScroll: true});
 }
@@ -1109,10 +1130,29 @@ function callLetter(r){
 let tt; function toast(m){ const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("show"), 3200); }
 
 // ---------- events ----------
+function closeSectionMenu(returnFocus = false){
+  const menu = $("#sectionMenu");
+  if (menu.getAttribute("aria-expanded") !== "true") return;
+  menu.setAttribute("aria-expanded", "false");
+  if (returnFocus && menu.getClientRects().length) menu.focus();
+}
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && $("#sectionMenu").getAttribute("aria-expanded") === "true") {
+    e.preventDefault(); closeSectionMenu(true);
+  }
+});
+document.querySelector(".tabs").addEventListener("focusout", e => {
+  if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) closeSectionMenu();
+});
 document.addEventListener("click", async e => {
+  if (!e.target.closest(".tabs")) closeSectionMenu();
   const b = e.target.closest("button, a, [data-card], [data-turn]"); if (!b) return;
+  if (b.id === "sectionMenu") {
+    b.setAttribute("aria-expanded", b.getAttribute("aria-expanded") !== "true"); return;
+  }
   const an = S.an[S.sel];
   if (b.dataset.view) {
+    closeSectionMenu(true);
     if (S.view !== b.dataset.view) history.pushState(null, "", "#" + b.dataset.view);
     S.view = b.dataset.view; render(); return;
   }
