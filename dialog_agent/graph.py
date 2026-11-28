@@ -87,6 +87,15 @@ def plan(s):
     local = dict(tool=tool, query=query[-480:], mode="local", reason="")
     if s["private"] or not s["model"].key:
         return local | {"reason": "Закрытый контекст звонка" if s["private"] else "Модель отключена"}
+    question = s["question"].lower()
+    if tool == "result" and not (s["attempt"] or s["skill"]) and re.search("у меня|мо[йяиюе]|почему.{0,15}пропуск", question):
+        return local | {"reason": "Нужна открытая попытка"}
+    if tool == "exercise" and re.search("что.{0,24}(сделать|спрашивает|заполнить|требуется)", question):
+        return local | {"reason": "Текущий вопрос из задания"}
+    # Для однозначного запроса хватает одного обращения к LLM: источник определяется приложением.
+    scoring = tool == "guide" and re.search("рассчит|рассчиты|считает|считают|начисл", question)
+    if scoring or (tool == "criteria" and CRITERION.search(question)):
+        return local | {"mode": "llm"}
     try:
         raw = s["model"].chat(prompts.PLAN, conversation(s))
         if not isinstance(raw.get("tool"), str) or raw["tool"] not in TOOLS or not isinstance(raw.get("query"), str):

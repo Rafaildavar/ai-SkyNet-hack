@@ -128,3 +128,17 @@ class ChatTests(TestCase):
             reply = self.chat(model, thread=str(uuid4()))
             self.assertEqual((reply["tool"], reply["mode"]), ("result", "local"))
             self.assertEqual(reply["sources"][0]["id"], "F2")
+
+    def test_known_scoring_source_needs_one_model_call(self):
+        model = Model(dict(answer="Учитываются веса критериев и худший вердикт.", sources=["grading"]))
+        r = self.chat(model, page="home", target="", message="Как рассчитывается общая оценка?")
+        self.assertEqual((r["tool"], r["mode"]), ("guide", "llm"))
+        self.assertEqual(len(model.calls), 1)
+
+    def test_selected_task_is_quoted_and_missing_attempt_is_requested(self):
+        model = Model()
+        reply = self.chat(model, page="run", target="support", run=str(uuid4()), message="Что здесь спрашивает клиент?")
+        self.assertIn("пропал интернет", reply["answer"].lower())
+        reply = self.chat(model, page="home", target="", message="Почему у меня пропуск в ответе?")
+        self.assertEqual((reply["tool"], reply["sources"]), ("result", []))
+        self.assertEqual(model.calls, [])
