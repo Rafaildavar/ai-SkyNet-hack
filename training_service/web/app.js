@@ -26,14 +26,18 @@ const kind = c => c.kind === "quiz" ? "Тест" : "Тренажёр";
 const fmt = iso => new Intl.DateTimeFormat("ru", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 const areas = { home: ["Обзор", "grid"], trainer: ["Тренажёр", "headset"], quiz: ["Тесты", "list"], history: ["Мои попытки", "clock"], journal: ["Журнал команды", "journal"] };
 const tones = { price: "sage", support: "blue", retention: "lilac", conditions: "amber", contact: "blue" };
-let model, courses, person = localStorage.getItem("signal.person") || "anna";
+let model, courses, me = null, person = null;
 let run = JSON.parse(sessionStorage.getItem("signal.run") || "null");
 let currentHash = "", generation = 0, saving = false;
 let filters = { person: "all", status: "all" };
 const main = $("#main");
 
+const leader = () => me && me.role !== "manager";
 async function api(path, data) {
-    const options = data ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) } : {};
+    const headers = data ? { "Content-Type": "application/json" } : {};
+    const token = sessionStorage.getItem("signal.academy");
+    if (token) headers.Authorization = "Bearer " + token;
+    const options = data ? { method: "POST", headers, body: JSON.stringify(data) } : { headers };
     const res = await fetch(path, options);
     const value = await res.json();
     if (!res.ok)
@@ -44,11 +48,10 @@ async function api(path, data) {
 async function refresh() {
     model = await api("/api/platform");
     courses = Object.fromEntries(model.courses.map(c => [c.id, c]));
-    if (!model.people[person])
-        person = "anna";
-    $("#person").innerHTML = Object.entries(model.people).map(([id, n]) => '<option value="' + id + '">' + esc(n) + '</option>').join("");
-    $("#person").value = person;
-    $("#initials").textContent = model.people[person].split(" ").map(n => n[0]).join("");
+    $("#initials").textContent = me.name.split(" ").map(n => n[0]).join("").slice(0, 2);
+    $("#meName").textContent = me.name;
+    $("#meTitle").textContent = me.title;
+    $("#profile").hidden = false;
 }
 
 function head(title, sub, side = "") {
@@ -58,7 +61,7 @@ function head(title, sub, side = "") {
 
 function navigation(section) {
     $("#crumb").textContent = areas[section][0];
-    $("#nav").innerHTML = '<p class="nav-title">Обучение</p>' + Object.entries(areas).map(([key, [label, img]]) => (key === "journal" ? '<p class="nav-title second">Руководителю</p>' : '') + '<a class="navlink ' + (key === section ? 'active' : '') + '" ' + (key === section ? 'aria-current="page"' : '') + ' href="#' + key + '">' + icon(img) + label + '</a>').join("");
+    $("#nav").innerHTML = (leader() ? '' : '<p class="nav-title">Обучение</p>') + Object.entries(areas).filter(([key]) => leader() ? key === "journal" : key !== "journal").map(([key, [label, img]]) => (key === "journal" ? '<p class="nav-title second">Команда</p>' : '') + '<a class="navlink ' + (key === section ? 'active' : '') + '" ' + (key === section ? 'aria-current="page"' : '') + ' href="#' + key + '">' + icon(img) + label + '</a>').join("");
     $("#sidebar").classList.remove("open");
     $("#menu").setAttribute("aria-expanded", "false");
 }
@@ -366,6 +369,10 @@ async function render(reloadList = false) {
     currentHash = location.hash || "#home";
     const [page, key, origin = null] = currentHash.slice(1).split("/");
     const team = page === "review";
+    if (leader() ? !["journal", "review"].includes(page) : ["journal", "review"].includes(page)) {
+        location.replace(leader() ? "#journal" : "#home");
+        return;
+    }
     const sectionKey = areas[page] ? page : team ? "journal" : page === "result" ? "history" : page === "run" && courses[key] ? courses[key].kind : "home";
     navigation(sectionKey);
     if (reloadList && ["home", "history", "journal"].includes(page)) {
@@ -516,18 +523,13 @@ window.addEventListener("hashchange", async () => {
     window.scrollTo(0, 0);
 });
 $("#menu").onclick = () => $("#menu").setAttribute("aria-expanded", String($("#sidebar").classList.toggle("open")));
-$("#person").onchange = async (e) => {
-    const next = e.target.value;
-    e.target.value = person;
+$("#logout").onclick = async () => {
     if (saving || !await allowLeave())
         return;
-    person = next;
-    localStorage.setItem("signal.person", person);
-    await refresh();
-    if (location.hash !== "#home")
-        location.hash = "home";
-    else
-        await render();
+    await api("/api/logout", {}).catch(() => {});
+    sessionStorage.removeItem("signal.academy");
+    location.hash = "";
+    location.reload();
 };
 main.addEventListener("submit", e => { if (e.target.id === "answer")
     submitAnswer(e); });
@@ -557,8 +559,43 @@ main.addEventListener("change", e => {
         main.innerHTML = journal(true);
     }
 });
+async function signIn() {
+    if (sessionStorage.getItem("signal.academy")) {
+        try { return await api("/api/me"); } catch (e) { sessionStorage.removeItem("signal.academy"); }
+    }
+    document.body.classList.add("signed-out");
+    $("#login").hidden = false;
+    $(".login-tabs").onclick = e => {
+        const b = e.target.closest("[data-mode]");
+        if (!b) return;
+        $(".login-tabs").querySelectorAll("button").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+        $("#codeForm").hidden = b.dataset.mode !== "code";
+        $("#passForm").hidden = b.dataset.mode !== "pass";
+        $("#loginErr").textContent = "";
+    };
+    return new Promise(resolve => {
+        const go = body => async e => {
+            e.preventDefault();
+            $("#loginErr").textContent = "";
+            try {
+                const j = await api("/api/login", body(e.target));
+                sessionStorage.setItem("signal.academy", j.token);
+                $("#login").hidden = true;
+                document.body.classList.remove("signed-out");
+                resolve(j.user);
+            } catch (x) { $("#loginErr").textContent = x.message; }
+        };
+        $("#codeForm").onsubmit = go(f => ({ code: f.code.value }));
+        $("#passForm").onsubmit = go(f => ({ login: f.username.value, password: f.password.value }));
+    });
+}
 (async () => {
     try {
+        me = await signIn();
+        person = me.person;
+        document.body.dataset.role = me.role;
+        if (leader() && !location.hash.startsWith("#journal") && !location.hash.startsWith("#review"))
+            history.replaceState(null, "", "#journal");
         await refresh();
         await render();
     }

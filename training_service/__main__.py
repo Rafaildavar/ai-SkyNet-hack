@@ -7,12 +7,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from . import auth
 from .analysis import public_course
 from .courses import COURSES, PEOPLE
 from .store import Store, Conflict
 
 WEB = Path(__file__).parent / "web"
-ASSETS = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css", "/logo.svg": "logo.svg"}
+ASSETS = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css", "/glass.css": "glass.css", "/logo.svg": "logo.svg", "/bg.jpg": "../../task04/web/bg.jpg"}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -33,6 +34,9 @@ class Handler(BaseHTTPRequestHandler):
         if path in ASSETS:
             target = WEB / ASSETS[path]
             self.send_content(200, target.read_bytes(), mimetypes.guess_type(target.name)[0] or "text/plain")
+        elif path == "/api/me":
+            u = auth.user(self.headers)
+            self.json(200, u) if u else self.json(401, {"error": "Нужно войти."})
         elif path == "/api/platform":
             self.json(200, dict(people=PEOPLE, courses=[public_course(c) for c in COURSES.values()],
                                 attempts=self.server.store.list()))
@@ -56,6 +60,23 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
                 raise ValueError("Ожидается объект JSON.")
+            if path == ["api", "login"]:
+                got = auth.login_code(data.get("code", "")) if data.get("code") else auth.login(data.get("login", ""), data.get("password", ""))
+                if got:
+                    self.json(200, {"token": got[0], "user": got[1]})
+                else:
+                    self.json(401, {"error": "Неверный код или пароль."})
+                return
+            if path == ["api", "logout"]:
+                auth.logout(self.headers)
+                self.json(200, {"ok": True})
+                return
+            u = auth.user(self.headers)
+            if u and u["role"] == "manager":
+                data["person"] = u["person"]  # менеджер проходит обучение только под своим профилем
+                if path[-1:] == ["review"]:
+                    self.json(403, {"error": "Разбор попыток сохраняет руководитель."})
+                    return
             if path == ["api", "cases"]:
                 self.json(200, self.server.store.start_quiz(data))
             elif len(path) == 4 and path[:2] == ["api", "cases"] and path[-1] == "answers":

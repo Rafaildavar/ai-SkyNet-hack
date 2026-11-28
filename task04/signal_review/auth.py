@@ -34,6 +34,19 @@ def login(name: str, password: str) -> tuple[str, dict] | None:
     return token, _sessions[token]
 
 
+def login_code(code: str) -> tuple[str, dict] | None:
+    """Личный код сотрудника для входа в Академию: без логина, только для менеджеров."""
+    code = str(code).strip()
+    for acc in json.loads(ACCOUNTS.read_text("utf-8")):
+        if acc.get("code"):
+            salt, _ = acc["code"].split("$", 1)
+            if hmac.compare_digest(hash_password(code, salt), acc["code"]):
+                token = secrets.token_urlsafe(24)
+                _sessions[token] = public(acc)
+                return token, _sessions[token]
+    return None
+
+
 def user(headers) -> dict | None:
     token = (headers.get("Authorization") or "").removeprefix("Bearer ").strip()
     return _sessions.get(token)

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0c4843"><title>Моё обучение · Signal Академия</title>
-  <link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/glass.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -11,15 +11,26 @@
     <aside class="side" id="sidebar">
       <a class="brand" href="#home"><img width="42" height="42" src="/logo.svg" alt=""><span>Signal<small>Академия SkyNet</small></span></a>
       <nav aria-label="Основная навигация" id="nav"></nav>
-      <div class="demo"><i></i><span>Демо-режим<small>Учебные данные</small></span></div>
+      <div class="demo"><i></i><span>Локальные модели<small>Ответы и звонки не уходят наружу</small></span></div>
     </aside>
     <div class="workspace">
       <header class="top">
         <button class="mobile-icon" id="menu" aria-label="Открыть меню" aria-expanded="false">☰</button>
         <div class="crumb"><span>Академия</span><b>/</b><strong id="crumb">Обзор</strong></div>
-        <label class="profile"><span class="avatar" id="initials"></span><span><small>Учебный профиль</small><select id="person" aria-label="Учебный профиль"></select></span></label>
+        <div class="profile" id="profile" hidden><span class="avatar" id="initials"></span><span><b id="meName"></b><small id="meTitle"></small></span><button type="button" class="btn quiet" id="logout">Выйти</button></div>
       </header>
       <main id="main" tabindex="-1"><p>Загрузка учебной платформы…</p></main>
+    </div>
+  </div>
+  <div class="login" id="login" hidden>
+    <div class="login-card">
+      <img width="52" height="52" src="/logo.svg" alt="">
+      <h1>Signal Академия</h1><p class="sub">Обучение по итогам разборов звонков</p>
+      <div class="login-tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-mode="code">Сотрудник</button><button type="button" role="tab" aria-selected="false" data-mode="pass">Руководитель</button></div>
+      <form id="codeForm"><label>Личный код<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 цифр" required></label><button class="btn dark">Войти</button></form>
+      <form id="passForm" hidden><label>Логин<input name="username" autocomplete="username" required></label><label>Пароль<input name="password" type="password" autocomplete="current-password" required></label><button class="btn dark">Войти</button></form>
+      <p class="error" id="loginErr" role="alert"></p>
+      <p class="hint">Код выдаёт руководитель. Супервайзер и РОП видят прохождение команды</p>
     </div>
   </div>
   <dialog id="leave"><form method="dialog"><h2>Выйти из задания?</h2><p>В журнал попадают завершённые попытки. При следующем запуске откроется новая попытка.</p><div class="actions"><button value="stay" class="btn">Продолжить задание</button><button value="leave" class="btn dark">Выйти</button></div></form></dialog>

@@ -21,7 +21,8 @@
     "role": "manager",
     "dept": "Продажи (заявки с сайта)",
     "person": "anna",
-    "password": "588f0b83b251fa9c$2ecca1182fdb4f83c1afdd83205945cd8a932b2b515bcc8cc5ab2496194f27fa"
+    "password": "588f0b83b251fa9c$2ecca1182fdb4f83c1afdd83205945cd8a932b2b515bcc8cc5ab2496194f27fa",
+    "code": "d9e9dfc9ec0a83d3$5b399d78f3a508ed3841db4ad8dce5581bec3983769e504376c4ecd052e5394d"
   },
   {
     "login": "volkov",
@@ -29,6 +30,7 @@
     "role": "manager",
     "dept": "Продажи (заявки с сайта)",
     "person": "max",
-    "password": "158f61a3356f5289$422315c939ff9e0dec5ee5d599426f4e576d40f3f2cdf0937bf4a32d2bcf6d50"
+    "password": "158f61a3356f5289$422315c939ff9e0dec5ee5d599426f4e576d40f3f2cdf0937bf4a32d2bcf6d50",
+    "code": "5a600b86ef50742b$1f94d48ca95496936c9c892e405b93c6cd44f0da5c2bfba051514e50fbaef08c"
   }
 ]
