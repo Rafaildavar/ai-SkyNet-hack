@@ -51,6 +51,42 @@ def transcript_c4(dialogs: list[dict]) -> dict:
             "passed": sum(c["verdict"] == "ok" for c in calls), "calls": calls}
 
 
+def problem_turns(analysis: dict, turns: list[dict]) -> dict:
+    """Для каждой проблемы сохраняем одну реплику, найденную разбором в этом звонке."""
+    valid = {t["id"] for t in turns}
+    examples = {}
+
+    def record(key, references):
+        turn = next((ref for ref in references if ref in valid), None)
+        if turn:
+            examples.setdefault(key, turn)
+
+    for step in analysis["script"]["steps"]:
+        if step["id"] == "S9" and step["status"] in {"partial", "missing"}:
+            record("closing", step["evidence"])
+    for finding in analysis["findings"]:
+        if finding["criterion"] == "C4" and finding["verdict"] in {"partial", "miss"}:
+            record("c4", finding["evidence"])
+    client = analysis["client"]
+    for objection in client["objections"]:
+        if objection["type"] != "anger" and objection["handled"] < 3:
+            record("obj", [objection["turn"]])
+    for monologue in client["dynamics"]["monologues"]:
+        record("mono", [monologue["turn"]])
+    for state in client["states"]:
+        if state["state"] == "соглашается без энтузиазма":
+            record("quiet", [state["turn"]])
+    for item in analysis["competencies"]["items"]:
+        negative_turns = [turn for indicator in item["neg"] for turn in indicator["turns"]]
+        if item["id"] == "K11":
+            record("anger", negative_turns)
+        elif item["score"] is not None and item["score"] <= 3:
+            record(item["id"], negative_turns)
+            # Оценка за звонок бывает без отдельной реплики (например, вопрос не задан).
+            examples.setdefault(item["id"], None)
+    return examples
+
+
 def api_data() -> dict:
     cat, tw = data.catalog(), data.topics_week()
     ds = []
@@ -59,6 +95,7 @@ def api_data() -> dict:
         ds.append({k: d[k] for k in ("id", "title", "operator", "date", "channel", "turns")} |
                   {"recorded": bool(d.get("audio")),
                    "pre": {"topic": pre["topic"], "topicUncertain": pre["topicUncertain"], "findings": pre["findings"],
+                           "problemTurns": problem_turns(pre, d["turns"]),
                            "engagement": pre["client"]["engagement"], "outcome": pre["client"]["outcome"]["label"],
                            "comp": pre["competencies"]["avg"], "script": pre["script"]["pct"]}})
     return {
@@ -168,7 +205,9 @@ class Handler(SimpleHTTPRequestHandler):
                     au = body.get("audio")
                     if isinstance(au, dict) and len(au.get("features", [])) == len(turns):
                         d["audio"] = au
-                return self.send_json(200, graph.run(d, mode))  # граф LangGraph (+Langfuse); без него — meta.analyze
+                analysis = graph.run(d, mode)
+                analysis["problemTurns"] = problem_turns(analysis, d["turns"])
+                return self.send_json(200, analysis)
             if self.path == "/api/send-mail":
                 if not self.mail_allowed():
                     return self.send_json(403, {"error": "Отправка писем разрешена только с компьютера, где запущен сервер"})

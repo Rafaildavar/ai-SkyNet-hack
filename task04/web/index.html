@@ -152,17 +152,58 @@ button.tag{min-height:28px;font-weight:500}
 .tip{background:var(--soft);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px}
 .vrow{display:grid;gap:4px;font-size:14px;margin:4px 0 8px}
 /* дашборд */
+.home-head{align-items:center;gap:12px 24px;padding-block:8px}
+.home-head h2{font-size:clamp(24px,2.5vw,34px);margin:0}
+.home-head p{margin:6px 0 0;color:var(--mute);font-size:14px}
+.home-head p b{color:var(--ink)}
+.home-head .filters label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
+.priorities{background:var(--card);border:1px solid var(--line);border-radius:14px;padding-inline:20px}
+.issue{display:grid;grid-template-columns:minmax(80px,105px) minmax(0,1fr) minmax(140px,auto);gap:0 20px;padding:16px 0;align-items:start}
+.issue+.issue{border-top:1px solid var(--line)}
+.issue-volume{grid-row:span 2;display:grid;align-content:start;font-variant-numeric:tabular-nums}
+.issue-volume strong{font-size:28px;line-height:1.15}
+.issue-volume span,.issue-text p,.issue-details summary,.issue-example .note{font-size:13px;color:var(--mute)}
+.issue-text h3{font-size:18px;line-height:1.35;margin:0}
+.issue-text p{margin:4px 0}
+.issue-example{align-self:start}
+.example-link{display:inline-block;padding-block:5px;color:var(--ink);font-size:14px;font-weight:650;text-decoration:underline;text-underline-offset:4px}
+.example-link:hover{color:var(--brand2)}
+.issue-details{grid-column:2 / -1}
+.issue-details summary,.other-issues>summary,.chart-group>summary{cursor:pointer}
+.issue-details summary{width:fit-content;padding-block:4px}
+.issue-details .lbl{margin-top:12px}
+.issue-details p{max-width:70ch}
+.example-list{display:flex;flex-wrap:wrap;gap:4px 16px}
+.other-issues{margin-top:8px}
+.other-issues>summary{padding-block:8px;font-weight:600}
+.summary-head,.chart-group>summary{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px 16px}
+.summary-head{margin-top:20px}
+.summary-head h2{margin:0}
+.chart-group{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-block:10px}
+.chart-group>summary{padding:16px;align-items:center;flex-wrap:nowrap;list-style:none}
+.chart-group>summary::-webkit-details-marker{display:none}
+.chart-group>summary strong{flex:1;font-size:17px}
+.chart-group>summary span{font-size:13px;color:var(--mute);white-space:nowrap}
+.chart-group>summary::after{content:"";width:8px;height:8px;flex:none;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 4px 4px}
+.chart-group[open]>summary::after{transform:rotate(225deg);margin:4px 4px 0}
+.chart-group .igrid{padding:0 16px 16px;grid-auto-flow:row}
+@media(max-width:660px){
+  .home-head .filters{display:grid;grid-template-columns:4fr 5fr;width:100%}
+  .home-head .filters :is(label,select){width:100%;min-width:0}
+  .priorities{padding-inline:14px}
+  .issue{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
+  .issue-text{grid-area:1/1}.issue-volume{grid-area:1/2;text-align:right}
+  .issue-volume strong{font-size:24px}.issue-volume span{font-size:12px}
+  .issue-example,.issue-details{grid-column:1/-1}
+  .issue-text h3{font-size:16px}.issue-text p{margin-block:4px}
+}
+
 .dhead{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:flex-end;margin-bottom:12px}.dhead .filters{margin:0}
 .kpis6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}@media(min-width:1200px){.kpis6{grid-template-columns:repeat(6,minmax(0,1fr))}}@media(max-width:560px){.kpis6{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.kpit{background:var(--card);border-radius:14px;padding:12px 14px;border-left:6px solid var(--accent);box-shadow:0 1px 0 var(--line)}
+.kpit{padding:10px 12px;border-top:1px solid var(--line)}
 .kpit small{display:block;color:var(--mute);font-size:13px;font-weight:600}.kpit b{display:block;font-size:clamp(24px,3vw,32px);line-height:1.15;font-variant-numeric:tabular-nums}.kpit b small{display:inline;font-size:14px}
 .kpit em{font-style:normal;font-size:12px;font-weight:700;color:var(--mute)}.kpit em.up{color:var(--green)}.kpit em.down{color:var(--red)}
-.top3{background:var(--brand);color:#fff;border-radius:18px;padding:16px;margin-bottom:18px}.top3 .note{color:#aeb4d0}.top3 h2{color:#fff}
-.prob{background:var(--card);color:var(--ink);border-radius:12px;margin:8px 0;border:2px solid var(--line)}
-.prob>summary{display:flex;gap:12px;align-items:center;padding:10px 12px;cursor:pointer;list-style:none}.prob>summary::-webkit-details-marker{display:none}
-.pnum{flex:none;width:34px;height:34px;border-radius:50%;background:var(--accent);color:#050d33;display:grid;place-items:center;font-weight:800}
-.ptxt b{display:block}.ptxt small{display:block;color:var(--mute);font-size:13px}
-.pbody{padding:0 14px 12px 58px}.phrase{background:var(--mintsoft);border-radius:10px;padding:8px 10px}
+.phrase{background:var(--mintsoft);border-radius:10px;padding:8px 10px}
 .sec{margin:18px 0 10px}
 .dept{background:var(--card);border-radius:16px;border:2px solid var(--line);margin-bottom:10px}
 .dept>summary,.mgr>summary{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:12px 14px;cursor:pointer;list-style:none}
@@ -186,10 +227,9 @@ button.tag{min-height:28px;font-weight:500}
 .heat{border-collapse:separate;border-spacing:2px;font-size:12px}.heat th{font-weight:600;white-space:nowrap;text-align:left;padding:2px 6px}.heat td{min-width:34px;text-align:center;border-radius:4px;color:#050d33;font-weight:700;padding:5px 2px;border:0}
 .igrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));grid-auto-flow:dense;gap:12px}
 .ig{background:var(--card);border-radius:16px;border:2px solid var(--line);padding:14px;position:relative}.ig.wide{grid-column:span 2}
-.ig h3{padding-right:36px}.ign{position:absolute;right:12px;top:12px;width:26px;height:26px;border-radius:50%;background:var(--brand);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center}
 .insight{font-size:14px;color:var(--mute);margin:4px 0 10px}
 .letter textarea{min-height:300px;font-size:14px;line-height:1.5}
-@media(max-width:800px){.ig.wide{grid-column:auto}.two{grid-template-columns:1fr}.pbody{padding-left:14px}.hbr{grid-template-columns:minmax(0,8em) minmax(0,1fr) auto}}
+@media(max-width:800px){.ig.wide{grid-column:auto}.two{grid-template-columns:1fr}.hbr{grid-template-columns:minmax(0,8em) minmax(0,1fr) auto}}
 @media(prefers-reduced-motion:reduce){.turn,.toast{transition:none}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.bar{grid-template-columns:minmax(0,1fr) 4em}.bar div{grid-column:1/-1;order:3}}
 </style>
@@ -427,11 +467,15 @@ function reviewHash(id, criterion){
 }
 function syncReviewHash(){
   const active = S.an[S.sel]?.findings.find(f => f.id === S.active);
+  if (!S.requestedCriterion && !active && cur()?.turns.some(t => location.hash === reviewHash(S.sel, t.id))) return;
   const hash = reviewHash(S.sel, S.requestedCriterion || active?.criterion);
   if (location.hash !== hash) history.replaceState(null, "", hash);
 }
 function openRoute(){
   const [section, id, criterion] = location.hash.slice(1).split("/");
+  if (section === "analytics") {
+    S.view = "analytics"; render(); $("#analytics").focus(); return;
+  }
   if (section !== "review") {
     const tab = [...document.querySelectorAll(".tabs [data-view]")].find(b => b.dataset.view === section);
     S.view = tab?.dataset.view || "dash"; render(); return;
@@ -446,6 +490,13 @@ function openRoute(){
   }
   S.active = null;
   S.form = null;
+  if (d && turnTxt(d, criterion)) {
+    S.requestedCriterion = null;
+    if (!S.an[id] && !S.busy.has(id)) runAgent("local");
+    else render();
+    focusReviewElement(document.getElementById("turn-" + criterion));
+    return;
+  }
   S.requestedCriterion = d && criterion ? criterion : null;
   if (d) openSelectedCall();
   else render();
@@ -462,10 +513,11 @@ function focusReviewElement(el, block = "center"){
   el.scrollIntoView({block, inline: "nearest"});
 }
 function render(){
-  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.view === S.view));
-  ["dash","review","topics","experiments","saved","goals","rules"].forEach(v => $("#v-" + v).hidden = S.view !== v);
+  const tabView = S.view === "analytics" ? "dash" : S.view;
+  document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.view === tabView));
+  ["dash","review","topics","experiments","saved","goals","rules"].forEach(v => $("#v-" + v).hidden = tabView !== v);
   $("#savedN").textContent = S.reviews.length ? "· " + S.reviews.length : "";
-  if (S.view === "dash") Dashboard.render({team: D.team, esc, root: $("#dash"), st: S.dash}); else if (S.view === "review") renderReview(); else if (S.view === "topics") renderTopics(); else if (S.view === "experiments") renderExperiments(); else if (S.view === "saved") renderSaved(); else if (S.view === "goals") renderGoals(); else renderRules();
+  if (tabView === "dash") Dashboard.render({team: D.team, dialogs, analyses: S.an, showCharts: S.view === "analytics", esc, root: $("#dash"), st: S.dash}); else if (S.view === "review") renderReview(); else if (S.view === "topics") renderTopics(); else if (S.view === "experiments") renderExperiments(); else if (S.view === "saved") renderSaved(); else if (S.view === "goals") renderGoals(); else renderRules();
 }
 
 function renderReview(){
@@ -502,6 +554,7 @@ function renderReview(){
   const act = an && an.findings.find(f => f.id === S.active);
   const mark = {};
   if (an) for (const f of an.findings) { const v = effVerdict(f, true) || "check"; for (const id of f.evidence) { const prev = mark[id]; if (!prev || VAL[v] < (VAL[prev] ?? 2)) mark[id] = v === null ? "check" : v; } }
+  const focusedTurn = document.activeElement.closest("#transcript .turn")?.id;
   const cst = an && an.client ? Object.fromEntries(an.client.states.map(x => [x.turn, x])) : {};
   $("#transcript").innerHTML = (d.channel && d.recorded ? `<p class="note" style="margin:0 0 6px -34px">${esc(d.channel)}</p>` : "") + timeline(d, an) + d.turns.map(t => {
     const cls = ["turn", t.role, mark[t.id] ? "v-" + mark[t.id] : ""].join(" ");
@@ -510,6 +563,8 @@ function renderReview(){
     const chip = st ? `<span class="pill p-${STATE_CLS[st.state] || "crit"}" title="${esc(st.why.join("; "))}">${esc(st.state)} · ${st.engagement}${db}</span>` : "";
     return `<div class="${cls}" id="turn-${t.id}" tabindex="-1"><div class="who"><span class="tid">${t.id} · ${t.time}</span>${WHO[t.role]}${chip}</div><div>${esc(t.text)}</div></div>`;
   }).join("");
+  if (focusedTurn && location.hash === reviewHash(d.id, focusedTurn.slice(5)))
+    focusReviewElement(document.getElementById(focusedTurn));
 
   const controls = `<select id="modeSel" aria-label="Режим разбора">${Object.entries(MODES).map(([k, l]) => `<option value="${k}" ${S.mode === k ? "selected" : ""} ${k !== "local" && !D.llm.configured ? "disabled" : ""}>${l}</option>`).join("")}</select><button id="runBtn" class="${an ? "" : "pri"}">${an ? "Разобрать заново" : "Запустить разбор"}</button>`;
   if (S.busy.has(d.id)) $("#runBox").innerHTML = `<span class="sub" role="status">Субагенты разбирают разговор…</span>`;
