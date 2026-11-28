@@ -124,3 +124,6 @@ body[data-role=rop] .avatar { background: linear-gradient(145deg,#a9c8ff,#196dff
 #chat-open[aria-expanded="true"] { background: rgba(26,32,54,.9); color: #bff07a; }
 #academy-chat { inset: auto 1.25rem calc(1.25rem + 70px) auto; height: min(640px, calc(100dvh - 8rem)); }
 @media (max-width: 650px) { #academy-chat { inset: auto 0 0; height: min(680px, 94dvh); } #chat-open { right: 1rem; bottom: 1rem; } }
+#chat-expand { border-color: rgba(255,255,255,.28); border-radius: 12px; }
+#academy-chat.chat-full { inset: 1.25rem; height: auto; }
+body:has(#academy-chat.chat-full[open]) #chat-open { display: none; }

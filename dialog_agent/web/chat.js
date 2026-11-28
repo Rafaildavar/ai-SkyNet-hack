@@ -133,6 +133,19 @@
         load();
     };
     byId("chat-close").onclick = () => panel.close();
+    // Разворот на всё окно: длинные разборы и списки удобнее читать широко. Выбор запоминается до закрытия вкладки.
+    const expand = byId("chat-expand");
+    const setFull = on => {
+        panel.classList.toggle("chat-full", on);
+        if (expand) {
+            expand.setAttribute("aria-pressed", String(on));
+            expand.setAttribute("aria-label", on ? "Свернуть помощник" : "Развернуть помощник на всё окно");
+            expand.title = on ? "Свернуть" : "На всё окно";
+        }
+        sessionStorage.setItem("signal.chat.full", on ? "1" : "");
+    };
+    if (expand) expand.onclick = () => setFull(!panel.classList.contains("chat-full"));
+    setFull(sessionStorage.getItem("signal.chat.full") === "1");
     panel.addEventListener("close", () => {
         generation++;
         open.setAttribute("aria-expanded", "false");

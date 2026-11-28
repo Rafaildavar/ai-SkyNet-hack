@@ -40,7 +40,8 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 1-8 8H8l-5 2 1.6-5A8 8 0 1 1 20 11Z"/><path d="M8 9h8m-8 4h5"/></svg></button>
   <dialog id="academy-chat" aria-labelledby="chat-title" aria-describedby="chat-context">
     <header class="chat-head"><div><h2 id="chat-title">Учебный помощник</h2><span id="chat-context"></span></div>
-      <button id="chat-close" type="button" aria-label="Закрыть помощник"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <div class="chat-tools"><button id="chat-expand" type="button" aria-label="Развернуть помощник на всё окно" aria-pressed="false" title="На всё окно"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-grow" d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/><path class="i-shrink" d="M4 14h6v6M20 10h-6V4M10 14l-7 7M14 10l7-7"/></svg></button>
+      <button id="chat-close" type="button" aria-label="Закрыть помощник"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     </header>
     <div id="chat-start"><p>Спросите о задании или откройте результат, чтобы разобрать свой ответ.</p><div id="chat-choices"></div></div>
     <div id="chat-feed" role="log" aria-label="Переписка" aria-live="polite" tabindex="0"></div>

@@ -93,7 +93,7 @@ def scope_for(store, data):
             q = chosen["question"]
             exercise = Source("exercise", chosen["title"], q["context"] + " " + q["prompt"], route)
             scope = route
-    elif page == "material" and target in ("script", "checklist", "playbook"):
+    elif page == "material" and target in ("script", "checklist", "playbook", "literature"):
         route += "/" + target
     return dict(person=person, page=route, attempt=attempt, skill=skill, route=route,
                 exercise=exercise, private=private or bool(attempt and "callSource" in attempt["analysis"])), (person, scope, uuid_field(data, "thread"))

@@ -35,7 +35,7 @@ def rank(sources, query):
 
 def guide(query):
     files = [("guide", ROOT / "training_service/README.md", "home")]
-    for key, filename in [("script", "simplified-call-script.md"), ("checklist", "call-quality-checklist.md"), ("playbook", "sales-playbook.md")]:
+    for key, filename in [("script", "simplified-call-script.md"), ("checklist", "call-quality-checklist.md"), ("playbook", "sales-playbook.md"), ("literature", "sales-literature.md")]:
         path = ROOT / "materials" / filename
         if path.is_file():
             files.append((key, path, "material/" + key))
@@ -59,7 +59,11 @@ def guide(query):
     # В открытой методике точное название компетенции важнее общих слов вопроса.
     matching_sections = [s for s in sources if not s.id.startswith("guide.") and s.id != "grading"
                          and words(s.title) and words(s.title) <= words(query)]
-    return (rank(matching_sections, query) + [s for s in rank(sources, query) if s not in matching_sections])[:5]
+    ordered = rank(matching_sections, query) + [s for s in rank(sources, query) if s not in matching_sections]
+    # Просят книги — сначала список литературы, затем остальная методика по теме вопроса.
+    if re.search(r"книг|литератур|почитать", query, re.I):
+        ordered = [s for s in ordered if s.id.startswith("literature.")] + [s for s in ordered if not s.id.startswith("literature.")]
+    return ordered[:5]
 
 
 def courses(query):

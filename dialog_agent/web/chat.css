@@ -48,3 +48,15 @@
   #chat-open { font-size: .8rem; }
   .workspace > .top:has(#chat-open) { flex-wrap: wrap; gap: 8px; }
 }
+
+/* Помощник на всё окно */
+#academy-chat .chat-tools { display: flex; gap: 8px; }
+#chat-expand { width: 40px; height: 40px; display: grid; place-items: center; color: white;
+  border: 1px solid #ffffff63; border-radius: 8px; background: transparent; }
+#chat-expand .i-shrink, #academy-chat.chat-full #chat-expand .i-grow { display: none; }
+#academy-chat.chat-full #chat-expand .i-shrink { display: inline; }
+#academy-chat.chat-full { inset: 1.25rem; width: auto; height: auto; max-width: 1100px; margin: auto; }
+#academy-chat.chat-full #chat-feed, #academy-chat.chat-full #chat-form, #academy-chat.chat-full #chat-start { padding-inline: max(20px, 6%); }
+#academy-chat.chat-full .chat-answer, #academy-chat.chat-full #chat-start p { max-width: 72ch; font-size: 1.05rem; }
+#academy-chat.chat-full #chat-question { font-size: 1rem; }
+body:has(#academy-chat.chat-full[open]) #chat-open { display: none; }
