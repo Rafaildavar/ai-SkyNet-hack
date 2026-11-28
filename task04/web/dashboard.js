@@ -327,8 +327,19 @@
     const A = agg(cs), Ac = agg(cur), Ap = agg(prev);
     const managers = team.managers.filter(m => !st.dept || m.dept === st.dept).map(m => m.name);
 
-    const delta = (x, y, unit = "pp") => { if (y === null || x === null || !prev.length) return ""; const raw = unit === "pp" ? (x - y) * 100 : x - y; const v = unit === "pt" ? Math.round(raw * 10) / 10 : Math.round(raw);
-      const txt = unit === "pp" ? `${Math.abs(v)} п.п.` : unit === "pt" ? f1(Math.abs(v)) : Math.abs(v); return v ? `<em class="${v > 0 ? "up" : "down"}">${v > 0 ? "▲" : "▼"} ${txt}</em>` : `<em>без изменений</em>`; };
+    const currentWeek = weeks[prevWeek];
+    const period = st.week === "all" ? `весь период (${count(last, "неделя", "недели", "недель")})` : currentWeek;
+    const comparison = prev.length && cur.length
+      ? `Изменения за ${currentWeek} по сравнению с ${weeks[prevWeek - 1]}.`
+      : "Для сравнения нужны данные за обе недели.";
+    const delta = (x, y, unit = "pp") => {
+      if (y === null || x === null || !prev.length || !cur.length) return "";
+      const raw = unit === "pp" ? (x - y) * 100 : x - y;
+      const v = unit === "pt" ? Math.round(raw * 10) / 10 : Math.round(raw);
+      if (!v) return "<em>без изменений</em>";
+      const amount = unit === "pp" ? `${Math.abs(v)} п. п.` : f1(Math.abs(v));
+      return `<em class="${v > 0 ? "up" : "down"}">${v > 0 ? "+" : "−"}${amount}</em>`;
+    };
     const kpi = (label, val, d, hint) => `<div class="kpit" title="${esc(hint)}"><small>${label}</small><b>${val}</b>${d}</div>`;
     const transcripts = dialogs.filter(d => d.turns.length);
     const sample = cs.length === team.calls.length ? callCount(cs.length) : `${cs.length} ${outOfCalls(team.calls.length)}`;
@@ -387,7 +398,7 @@
       <section class="priorities" aria-label="Приоритетные проблемы">${P.slice(0, 3).map(p => problemCard(p, cs.length, matches, esc)).join("") || '<p>В выбранной сводке проблем нет.</p>'}</section>
       ${rest.length ? `<details class="other-issues"><summary>Все остальные проблемы · ${rest.length}</summary>${catBlocks}</details>` : ""}
       <div class="summary-head"><h2>Показатели команды</h2><a class="example-link" href="#analytics">Аналитика · 19 графиков</a></div>
-      <p class="note">Изменения показаны относительно предыдущей недели.</p>
+      <p class="note">Показатели за ${esc(period)}. ${esc(comparison)}</p>
       <div class="kpis6">${kpi("Успешные звонки", pct(A.success) + "%", delta(Ac.success, Ap.success), "Подключение, решённый вопрос или удержанный клиент")}${kpi("Средний балл", f1(A.comp) + "<small> / 7</small>", delta(Ac.comp, Ap.comp, "pt"), "Компетенции по чек-листу организаторов")}
         ${kpi("Правильное завершение", pct(A.closingFull) + "%", delta(Ac.closingFull, Ap.closingFull), "Полное резюме: тариф, цена, дата, адрес, оборудование")}${kpi("Цена до согласия в сводке", A.c4 === null ? "—" : pct(A.c4) + "%", delta(Ac.c4, Ap.c4), "Полная стоимость названа до «да»")}
         ${kpi("Вовлечённость клиента", Math.round(A.engagement) + "<small> / 100</small>", delta(Ac.engagement, Ap.engagement, "n"), "По голосу и словам клиента")}${kpi("Упущенная выручка", rubShort(A.lost), "<em>оценка за период</em>", "Оценка выручки по неудачным звонкам и непроданным допам")}</div>
