@@ -378,7 +378,8 @@ function dialogRate(d){
   if (d.pre) return rate(d.pre, false);
   return 0;
 }
-const pending = an => an.findings.filter(f => needsDecision(f) && !f.decision).length;
+const awaitsDecision = f => needsDecision(f) && !f.decision;
+const pending = an => an.findings.filter(awaitsDecision).length;
 const remarkForms = {one: "замечание", few: "замечания", many: "замечаний"};
 const plural = new Intl.PluralRules("ru");
 
@@ -534,7 +535,10 @@ function renderReview(){
   const findingHtml = f => {
     const c = CRIT[f.criterion] || {id: f.criterion, name: f.criterion}, dec = f.decision, ev = effVerdict(f, true);
     let decHtml = "";
-    if (dec) decHtml = `<div class="dec"><b>${dec.type === "reject" ? "Снято руководителем" : dec.type === "edit" ? "Уточнено: " + VERD[dec.verdict] : "Подтверждено"}</b>${dec.reason ? ". " + esc(dec.reason) : ""}${dec.comment ? `<br>Для оператора: ${esc(dec.comment)}` : ""}${dec.focus ? `<br>Обсудить реплику ${esc(dec.focus)}` : ""} <button data-undo="${f.id}" style="min-height:32px;padding:2px 10px;margin-left:6px">Отменить</button></div>`;
+    if (dec) decHtml = `<div class="dec" role="group" tabindex="-1" aria-labelledby="decision-${f.id}" aria-describedby="reviewProgress">
+      <b id="decision-${f.id}">${dec.type === "reject" ? "Снято руководителем" : dec.type === "edit" ? "Уточнено: " + VERD[dec.verdict] : "Подтверждено"}</b>${dec.reason ? ". " + esc(dec.reason) : ""}${dec.comment ? `<br>Для оператора: ${esc(dec.comment)}` : ""}${dec.focus ? `<br>Обсудить реплику ${esc(dec.focus)}` : ""}
+      <div class="acts"><button data-undo="${f.id}">Отменить</button><button data-next="${f.id}">${p ? "Следующее замечание" : "К итоговому разбору"}</button></div>
+    </div>`;
     const form = S.form && S.form.id === f.id ? formHtml(f) : "";
     const acts = needsDecision(f) && !dec && !form ? `<div class="acts">${f.verdict !== "check" ? `<button class="pri" data-dec="confirm" data-f="${f.id}">Подтвердить</button>` : ""}<button data-dec="edit" data-f="${f.id}">${f.verdict === "check" ? "Это нарушение" : "Уточнить"}</button><button data-dec="reject" data-f="${f.id}">Снять</button></div>` : "";
     return `<article class="f ${S.active === f.id ? "on" : ""}" data-card="${f.id}" tabindex="-1" aria-labelledby="title-${f.id}">
@@ -857,21 +861,47 @@ document.addEventListener("click", async e => {
   if (b.id === "addCancel") { $("#dlgAdd").close(); return; }
   if (b.id === "addOk") return addDialog();
   if (b.dataset.turn) { e.preventDefault(); jumpToTurn(b); return; }
+  if (b.dataset.next) {
+    const index = an.findings.findIndex(f => f.id === b.dataset.next);
+    const next = an.findings.slice(index + 1).find(awaitsDecision) || an.findings.find(awaitsDecision);
+    if (next) {
+      highlightFinding(next);
+      focusReviewElement($("#findings .f.on"), "start");
+    } else focusReviewElement($("#svNote"));
+    return;
+  }
   if (b.dataset.dec) {
-    const f = an.findings.find(x => x.id === b.dataset.f); S.active = f.id;
+    const f = an.findings.find(x => x.id === b.dataset.f);
     if (b.dataset.dec === "confirm") { f.decision = {type: "confirm", verdict: f.verdict}; S.form = null; }
     else S.form = {id: f.id, type: b.dataset.dec};
-    keepNote(); render(); return;
+    renderDecision(f.id, S.form ? ".form select, .form textarea" : ".dec"); return;
   }
   if (b.dataset.fsave) {
     const f = an.findings.find(x => x.id === b.dataset.fsave);
-    if (S.form.type === "reject") { const reason = $("#fReason").value.trim(); if (!reason) { toast("Укажите, почему вывод неверен"); return; } f.decision = {type: "reject", reason, focus: $("#fFocus").value}; }
+    if (S.form.type === "reject") { const reason = $("#fReason").value.trim(); if (!reason) { toast("Укажите, почему вывод неверен"); $("#fReason").focus(); return; } f.decision = {type: "reject", reason, focus: $("#fFocus").value}; }
     else f.decision = {type: "edit", verdict: $("#fVerdict").value, focus: $("#fFocus").value, comment: $("#fComment").value.trim()};
-    S.form = null; keepNote(); render(); return;
+    S.form = null; renderDecision(f.id, ".dec"); return;
   }
-  if (b.hasAttribute("data-fcancel")) { S.form = null; keepNote(); render(); return; }
-  if (b.dataset.undo) { an.findings.find(x => x.id === b.dataset.undo).decision = null; keepNote(); render(); return; }
-  if (b.id === "saveBtn") { const rv = buildReview(); const where = await saveReview(rv); toast("Разбор сохранён " + where); render(); return; }
+  if (b.hasAttribute("data-fcancel")) {
+    const {id, type} = S.form;
+    S.form = null; renderDecision(id, `[data-dec="${type}"]`); return;
+  }
+  if (b.dataset.undo) {
+    const f = an.findings.find(x => x.id === b.dataset.undo), type = f.decision.type;
+    f.decision = null; renderDecision(f.id, `[data-dec="${type}"]`); return;
+  }
+  if (b.id === "saveBtn") {
+    const rv = buildReview();
+    b.disabled = true;
+    const where = await saveReview(rv);
+    toast("Разбор сохранён " + where);
+    if (S.view === "review" && S.sel === rv.dialogId) {
+      render();
+      const target = S.sel === rv.dialogId ? $("#saveBtn") : (S.sel ? $("#dTitle") : $("#resetFilters"));
+      focusReviewElement(target);
+    }
+    return;
+  }
   if (b.dataset.copy) { const r = S.reviews.find(x => x.id === b.dataset.copy); try { await navigator.clipboard.writeText(reviewText(r)); toast("Текст скопирован"); } catch(err) { toast("Не удалось скопировать: выделите текст вручную"); } return; }
   if (b.dataset.card && !e.target.closest("button,textarea,select,input,label")) {
     highlightFinding(S.active === b.dataset.card ? null : an.findings.find(f => f.id === b.dataset.card));
@@ -880,6 +910,18 @@ document.addEventListener("click", async e => {
 document.addEventListener("input", e => { if (e.target.id === "svNote") keepNote(); });
 document.addEventListener("change", e => { if (e.target.id === "dWeek") { S.dash.week = e.target.value; render(); } if (e.target.id === "dDept") { S.dash.dept = e.target.value; render(); } if (e.target.id === "modeSel") { S.mode = e.target.value; } if (e.target.id === "opSel") { S.op = e.target.value; render(); } if (e.target.id === "topSel") { S.topic = e.target.value; render(); } });
 function keepNote(){ const n = $("#svNote"), an = S.an[S.sel]; if (n && an) an.note = n.value; }
+
+function renderDecision(id, nextControl){
+  const dialogId = S.sel;
+  S.active = id;
+  keepNote();
+  render();
+  if (S.sel !== dialogId) {
+    focusReviewElement(S.sel ? $("#dTitle") : $("#resetFilters"), "start");
+    return;
+  }
+  focusReviewElement($("#findings .f.on").querySelector(nextControl));
+}
 
 async function addDialog(){
   const file = $("#addFile").files[0];
