@@ -96,10 +96,12 @@ python tools/e2e.py звонок.mp3            # → e2e_out/review.json, repor
 
 ```bash
 git clone https://github.com/Rafaildavar/ai-SkyNet-hack.git
-cd ai-SkyNet-hack
-pip install scikit-learn        # или: uv sync
-python main.py
-# открыть http://localhost:8000
+cd ai-SkyNet-hack/task04
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+PORT=8101 python main.py
+# открыть http://127.0.0.1:8101/
 ```
 
 Без LLM работает локальный режим: NLP-факты, правила по критериям и ML-классификатор тем. Без scikit-learn тема определяется запасным способом по ключевым словам, остальное работает.
