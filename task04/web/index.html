@@ -18,36 +18,52 @@
 --bg:light-dark(#f2f2f2,#0a0d1c);--card:light-dark(#fff,#121732);--ink:light-dark(#212326,#e8eaf2);--mute:light-dark(#6b6e76,#9aa0b8);--line:light-dark(#d6d6d6,#272d4d);--soft:light-dark(#f2f5fa,#1a2040);
 --red:#eb5656;--blue:#196dff;--amber:#f2a100;--green:#5c9c12;--redbg:light-dark(#fdeaea,#3a1717);--bluebg:light-dark(#e6efff,#13234a);--ambbg:light-dark(#fff3d6,#3a2c08);--grnbg:light-dark(#eaf6dc,#1d2f12)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{
+  --control-line:light-dark(#808691,#717b92);
+  --link-ink:light-dark(#174b9c,#a5c7ff);
+  --status-ok:light-dark(#216542,#83d7a8);--status-warn:light-dark(#784d07,#edc277);
+  --status-miss:light-dark(#992c32,#f5a5a8);
+}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
 h1,h2,h3{font-weight:800;line-height:1.1;margin:0;text-wrap:balance}
 h1{font-size:clamp(22px,3vw,30px)}h2{font-size:20px}h3{font-size:16px}
 button,select,textarea,input{font:inherit;color:inherit}
-button{cursor:pointer;border:2px solid var(--accent);background:var(--card);border-radius:999px;padding:8px 16px;min-height:44px;font-weight:700}
-button.pri{background:var(--accent);border-color:var(--accent);color:#050d33}button:disabled{opacity:.4;cursor:default}
+button{cursor:pointer;border:1px solid var(--control-line);background:var(--card);border-radius:6px;padding:8px 14px;min-height:44px;font-weight:600}
+button:where(:enabled:hover){background:var(--soft);border-color:var(--ink)}
+button.pri{background:var(--accent);border-color:var(--accent);color:var(--brand);font-weight:700}
+button.pri:enabled:hover{background:#82c52a;border-color:#82c52a}
+button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 textarea,select,input{width:100%;font-size:16px;border:1.5px solid var(--line);border-radius:10px;padding:10px;background:var(--card)}
 textarea{min-height:76px;resize:vertical}
-.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding:16px max(4vw,16px);background:var(--brand);color:#fff;border-bottom:6px solid var(--accent)}
+.top{display:grid;grid-template-columns:1fr auto;grid-template-areas:"brand mode" "tabs tabs";gap:8px 20px;align-items:center;padding:14px max(4vw,16px) 0;background:var(--brand);color:#fff}
 .top .sub{color:#aeb4d0}
-.brand{display:flex;gap:12px;align-items:center}
+.brand{grid-area:brand;display:flex;gap:12px;align-items:center}
 .brand svg{flex:none}
 .sub{color:var(--mute);font-size:14px}
-.tabs{display:flex;gap:6px;flex-wrap:wrap}
-.tabs button{border-color:#2a3366;background:transparent;color:#fff}.tabs button[aria-current=true]{border-color:var(--accent);background:var(--accent);color:#050d33}
-.badge{display:inline-flex;gap:6px;align-items:center;font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:#ffffff1a;color:#fff}
+.tabs{grid-area:tabs;display:flex;flex-wrap:wrap;gap:0 20px}
+.tabs button{padding:8px 2px;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:#bdc7dc;font-size:15px}
+.tabs button:hover{color:#fff;border-bottom-color:#7c87a4}
+.tabs button[aria-current=true]{color:#fff;border-bottom-color:var(--accent);font-weight:750}
+.tabs button:focus-visible{outline-color:#b4d2ff;outline-offset:-3px}
+.badge{grid-area:mode;display:inline-flex;gap:8px;align-items:center;font-size:13px;color:#c7d1e5}
 .badge i{width:10px;height:10px;border-radius:50%;background:var(--amber)}.badge.live i{background:var(--green)}
+@media(max-width:640px){.top{grid-template-columns:1fr;grid-template-areas:"brand" "mode" "tabs"}.tabs{column-gap:14px}.tabs button{font-size:14px}}
 .wrap{padding:16px max(4vw,16px) 48px;max-width:1440px;margin:0 auto}
 .queue{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;scroll-snap-type:x mandatory}
-.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
-.chip{min-height:36px;padding:4px 14px;border-color:var(--line);font-weight:500}.chip[aria-pressed=true]{border-color:var(--accent);background:var(--accent);color:#050d33}
-#modeSel,.filters select{max-width:220px;width:auto;min-height:36px;padding:4px 10px}
-.qi .pill{display:inline-block;margin-top:6px}
+.filters{display:flex;flex-wrap:wrap;gap:8px 12px;margin-bottom:12px;align-items:end}
+.filters label{display:grid;gap:2px;max-width:100%;color:var(--mute);font-size:13px;font-weight:600}
+#modeSel,.filters select{width:auto;max-width:100%;min-height:36px;padding:4px 8px;border:1px solid var(--control-line);border-radius:5px;background:var(--card);color:var(--ink);font-size:14px;font-weight:500;cursor:pointer}
+.filters select:hover,#modeSel:hover{border-color:var(--ink)}
+.filters select{max-width:min(100%,18rem)}
+@media(max-width:560px){#filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#filters label:last-child{grid-column:1/-1}#filters select{width:100%;max-width:100%}.filters select,#modeSel{font-size:16px}}
+.qi .pill{display:inline-block;margin:6px 6px 0 0}
 .qi{flex:none;width:250px;text-align:left;border:2px solid var(--line);border-radius:14px;padding:10px 12px;scroll-snap-align:start;font-weight:500;background:var(--card)}
 .qi[aria-current=true]{border-color:var(--brand2);box-shadow:0 0 0 3px var(--mintsoft)}
 .qi b{display:block;font-size:15px;line-height:1.25}.qi small{color:var(--mute);display:block;font-size:13px}
-.st{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;margin-top:6px;background:var(--soft)}
-.st.done{background:var(--grnbg);color:light-dark(#00703f,#5fd39a)}.st.work{background:var(--ambbg)}
+.st{display:inline-block;font-size:13px;color:var(--mute);margin-top:6px}
+.st.done{color:var(--status-ok)}.st.work{color:var(--status-warn)}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;margin-top:16px;align-items:start}
 #reviewDetails[hidden]{display:none}
 .call-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px;margin:18px 0 12px}
@@ -77,11 +93,12 @@ textarea{min-height:76px;resize:vertical}
 .sum{background:var(--soft);border-radius:12px;padding:12px 14px;margin-bottom:12px}
 .f{border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:var(--card)}
 .f.on{border-color:var(--brand2)}
-.ftop{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
-.pill{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap}
-.p-miss{background:var(--redbg);color:light-dark(#b3150f,#ff8a84)}.p-partial{background:var(--ambbg);color:light-dark(#7a5600,#ffd166)}
-.p-check{background:var(--bluebg);color:light-dark(#0a47c4,#8fb2ff)}.p-ok{background:var(--grnbg);color:light-dark(#00703f,#5fd39a)}
-.p-crit{background:var(--soft);color:var(--mute)}
+.ftop{display:flex;flex-wrap:wrap;gap:3px 14px;align-items:baseline;margin-bottom:8px}
+.pill{font-size:13px;font-weight:700;overflow-wrap:anywhere}
+.p-miss{color:var(--status-miss)}.p-partial{color:var(--status-warn)}
+.p-check{color:var(--link-ink)}.p-ok{color:var(--status-ok)}
+.p-crit{color:var(--mute);font-weight:500}
+a.pill{color:var(--link-ink);text-decoration:underline}
 .f p{margin:4px 0}
 .q{display:block;width:100%;text-align:start;font-size:14px;font-weight:400;border:0;border-radius:6px;background:var(--soft);padding:6px 10px;margin:6px 0}
 .q.ev{background:var(--mintsoft)}.q span{color:var(--ink);font-weight:700}.q u,.f a{text-underline-offset:.18em}
@@ -91,6 +108,10 @@ textarea{min-height:76px;resize:vertical}
 .lbl{font-size:13px;color:var(--mute);font-weight:700;margin-top:8px}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .acts button{padding:6px 14px}
+.acts .action-quiet{padding-inline:6px;border-color:transparent;background:transparent;color:var(--status-miss);text-decoration:underline;text-underline-offset:.2em}
+.acts .action-quiet:hover{background:var(--redbg);text-decoration-thickness:2px}
+.acts .action-reject{color:var(--status-miss);border-color:currentColor}
+.acts .action-reject:hover{background:var(--redbg)}
 .dec{margin-top:10px;padding:10px;border-radius:10px;background:var(--soft);font-size:14px}
 .form{display:grid;gap:8px;margin-top:10px}
 .final{margin-top:20px;border:3px solid var(--brand2);border-radius:16px;padding:14px 16px;background:var(--card)}
@@ -110,7 +131,7 @@ td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .scroll{overflow-x:auto}
 dialog{border:3px solid var(--brand2);border-radius:16px;background:var(--card);color:var(--ink);max-width:640px;width:calc(100% - 24px);padding:18px}
 dialog::backdrop{background:#0008}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--brand);color:#fff;padding:10px 18px;border-radius:999px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s;z-index:9}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--brand);color:#fff;padding:10px 18px;border-radius:6px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s;z-index:9}
 .toast.show{opacity:1}
 
 /* новые блоки: клиент, скрипт, компетенции, цели */
@@ -118,17 +139,18 @@ dialog::backdrop{background:#0008}
 .blk>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;justify-content:space-between}
 .blk>summary::-webkit-details-marker{display:none}
 .blk>summary h3::before{content:"▸ ";color:var(--brand2)}.blk[open]>summary h3::before{content:"▾ "}
-.kpis{display:flex;flex-wrap:wrap;gap:6px}
-.kpi{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--mintsoft);color:light-dark(var(--brand),var(--mint))}
-.tags{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
-.tag{font-size:13px;padding:3px 10px;border-radius:999px;border:1.5px solid var(--line);cursor:pointer}
+.kpis,.dkpi,.tags{display:flex;flex-wrap:wrap;gap:3px 14px;align-items:baseline}
+.kpi,.tag{font-size:13px;color:var(--mute)}
+.tags{margin:6px 0}
 .steps{display:grid;gap:6px;margin-top:8px}
 .stp{display:grid;grid-template-columns:2em minmax(0,1fr);gap:4px 8px;align-items:start;font-size:14px}
-.stp b{font-weight:700}.stp .ic{font-weight:800;text-align:center;border-radius:8px;padding:1px 0}
-.ic.done{background:var(--grnbg);color:light-dark(#0b7a5c,#5fd3a8)}.ic.partial{background:var(--ambbg);color:light-dark(#7a5600,#ffd166)}.ic.missing{background:var(--redbg);color:light-dark(#b3150f,#ff8a84)}.ic.na{background:var(--soft);color:var(--mute)}
-.lnk{color:var(--brand2);font-weight:700;cursor:pointer;text-decoration:underline dotted;margin-left:4px}
-button.lnk{font-size:inherit;min-height:24px;padding:0 2px;background:transparent;border:0;border-radius:3px}
-button.tag{min-height:28px;font-weight:500}
+.stp b{font-weight:700}.stp .ic{font-weight:700;text-align:center}
+.script-steps .stp{grid-template-columns:6.5em minmax(0,1fr)}
+.script-steps .ic{text-align:start}
+.ic.done{color:var(--status-ok)}.ic.partial{color:var(--status-warn)}.ic.missing{color:var(--status-miss)}.ic.na{color:var(--mute)}
+button.lnk,button.tag{min-height:28px;padding:0 2px;background:transparent;border:0;color:var(--link-ink);text-decoration:underline;text-underline-offset:.18em}
+button.lnk{font-size:inherit;margin-left:4px}
+button.lnk:hover,button.tag:hover{text-decoration-thickness:2px}
 .comp{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 3.2em;gap:4px 10px;align-items:center;font-size:14px;padding:4px 0;border-bottom:1px solid var(--line)}
 .comp .meter{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}.comp .meter i{height:10px;border-radius:3px;background:var(--soft)}
 .comp .meter i.on{background:var(--brand2)}.comp .meter i.on.lo{background:var(--red)}.comp .meter i.on.mid{background:var(--amber)}
@@ -145,7 +167,7 @@ button.tag{min-height:28px;font-weight:500}
 .loop div b::before{content:counter(s) ". ";color:var(--brand2)}
 .hero{background:var(--brand);color:#fff;border-radius:16px;padding:16px 18px;margin-bottom:14px}
 .hero b{color:var(--accent)}
-.recpill{background:var(--mintsoft);color:light-dark(var(--brand),var(--mint))}
+.recpill{color:var(--mute);font-weight:500}
 @media(max-width:600px){.comp{grid-template-columns:minmax(0,1fr) 3em}.comp .meter{grid-column:1/-1;order:3}.plan{grid-template-columns:minmax(0,1fr)}}
 
 .hints{background:var(--mintsoft);border-radius:14px;padding:12px 14px;margin-bottom:12px;border-left:6px solid var(--accent)}.hints ol{margin:6px 0 0;padding-left:20px}.hints li{margin:6px 0}.hints.ok{border-left-color:var(--green)}
@@ -211,9 +233,9 @@ button.tag{min-height:28px;font-weight:500}
 .dept>summary::before,.mgr>summary::before,.subd>summary h4::before{content:"▸";color:var(--brand2);font-weight:800;margin-right:2px}
 .dept[open]>summary::before,.mgr[open]>summary::before,.subd[open]>summary h4::before{content:"▾"}
 .dname,.mname{flex:1 1 200px}.dname b,.mname b{display:block;font-size:17px;color:var(--ink)}.dname small,.mname small{color:var(--mute);font-size:13px}
-.dkpi{display:flex;flex-wrap:wrap;gap:6px}.pillk{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--soft)}.pillk.g{background:var(--grnbg);color:var(--green)}.pillk.a{background:var(--ambbg)}.pillk.r{background:var(--redbg);color:var(--red)}
+.pillk{font-size:13px;font-weight:600}.pillk.g{color:var(--status-ok)}.pillk.a{color:var(--status-warn)}.pillk.r{color:var(--status-miss)}
 .dept>*:not(summary){margin-left:14px;margin-right:14px}.dept>.rings{margin-bottom:6px}
-.subd{border-top:1px solid var(--line);padding:4px 0}.subd>summary{cursor:pointer;list-style:none;padding:8px 0}.subd h4{margin:0;font-size:15px}.cnt{font-size:12px;background:var(--soft);border-radius:999px;padding:1px 8px;margin-left:4px}
+.subd{border-top:1px solid var(--line);padding:4px 0}.subd>summary{cursor:pointer;list-style:none;padding:8px 0}.subd h4{margin:0;font-size:15px}.cnt{font-size:13px;color:var(--mute);margin-left:6px}
 .mgr{border:1.5px solid var(--line);border-radius:12px;margin:6px 0;background:var(--bg)}.mgr>*:not(summary){margin:0 12px 10px}.mini{font-size:13px;font-weight:700;color:var(--mute)}
 .rings{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:flex-start}
 .ring,.gauge{margin:0;display:flex;flex-direction:column;align-items:center;width:110px;text-align:center}.ring figcaption,.gauge figcaption{font-size:12px;font-weight:600;line-height:1.25}.ring small{display:block;color:var(--mute);font-weight:400}
@@ -513,11 +535,13 @@ function focusReviewElement(el, block = "center"){
   el.scrollIntoView({block, inline: "nearest"});
 }
 function render(){
+  const filterField = document.activeElement.closest(".filters select");
   const tabView = S.view === "analytics" ? "dash" : S.view;
   document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.view === tabView));
   ["dash","review","topics","experiments","saved","goals","rules"].forEach(v => $("#v-" + v).hidden = tabView !== v);
   $("#savedN").textContent = S.reviews.length ? "· " + S.reviews.length : "";
   if (tabView === "dash") Dashboard.render({team: D.team, dialogs, analyses: S.an, showCharts: S.view === "analytics", esc, root: $("#dash"), st: S.dash}); else if (S.view === "review") renderReview(); else if (S.view === "topics") renderTopics(); else if (S.view === "experiments") renderExperiments(); else if (S.view === "saved") renderSaved(); else if (S.view === "goals") renderGoals(); else renderRules();
+  if (filterField && !filterField.isConnected) document.getElementById(filterField.id)?.focus({preventScroll: true});
 }
 
 function renderReview(){
@@ -531,16 +555,12 @@ function renderReview(){
     if (!S.active) toast("У этого звонка нет вывода по указанному критерию.");
   }
   syncReviewHash();
-  const filterFocus = document.activeElement.closest("#filters select, #filters button");
   const ops = [...new Set(dialogs.map(x => x.operator))];
-  const F = [["all","Все"],["1","Критично"],["2","Замечания"],["3","Хорошо"],["new","Не проверены"]];
-  $("#filters").innerHTML = F.map(([k, l]) => `<button class="chip" data-filter="${k}" aria-pressed="${S.filter === k}">${l}</button>`).join("") +
-    `<select id="opSel" aria-label="Оператор"><option value="">Все операторы</option>${ops.map(o => `<option ${S.op === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>` +
-    `<select id="topSel" aria-label="Тема"><option value="">Все темы</option>${D.topics.map(o => `<option ${S.topic === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
-  if (filterFocus) {
-    const next = filterFocus.id ? document.getElementById(filterFocus.id) : $("#filters [aria-pressed=true]");
-    next.focus({preventScroll: true});
-  }
+  const filters = [["all","Все звонки"],["1","Критично"],["2","Замечания"],["3","Хорошо"],["new","Не проверены"]];
+  $("#filters").innerHTML = `<label>Показать<select id="ratingSel">${filters.map(([k, l]) =>
+    `<option value="${k}" ${S.filter === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <label>Оператор<select id="opSel"><option value="">Все операторы</option>${ops.map(o => `<option ${S.op === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></label>
+    <label>Тема<select id="topSel"><option value="">Все темы</option>${D.topics.map(o => `<option ${S.topic === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></label>`;
   $("#queue").innerHTML = list.length ? list.map(({x, r, st: [c, t]}) => `<button class="qi" data-dlg="${esc(x.id)}" aria-current="${x.id === S.sel}"><b>${esc(x.title)}</b><small>${esc(x.id)} · ${esc(x.operator)} · ${esc(topicOf(x))}${!S.an[x.id] && x.pre && x.pre.topicUncertain ? " (?)" : ""}</small>${x.recorded ? `<span class="pill recpill">запись · голос</span> ` : ""}${r ? `<span class="pill p-${RATE[r][0]}">${RATE[r][1]}</span> ` : ""}<span class="st ${c}">${t}</span></button>`).join("")
     : `<div class="empty" role="status">Нет разговоров под этот фильтр. <button id="resetFilters">Сбросить фильтры</button></div>`;
   $("#reviewDetails").hidden = !d;
@@ -595,7 +615,7 @@ function renderReview(){
       <div class="acts"><button data-undo="${f.id}">Отменить</button><button data-next="${f.id}">${p ? "Следующее замечание" : "К итоговому разбору"}</button></div>
     </div>`;
     const form = S.form && S.form.id === f.id ? formHtml(f) : "";
-    const acts = needsDecision(f) && !dec && !form ? `<div class="acts">${f.verdict !== "check" ? `<button class="pri" data-dec="confirm" data-f="${f.id}">Подтвердить</button>` : ""}<button data-dec="edit" data-f="${f.id}">${f.verdict === "check" ? "Это нарушение" : "Уточнить"}</button><button data-dec="reject" data-f="${f.id}">Снять</button></div>` : "";
+    const acts = needsDecision(f) && !dec && !form ? `<div class="acts">${f.verdict !== "check" ? `<button class="pri" data-dec="confirm" data-f="${f.id}">Подтвердить</button>` : ""}<button data-dec="edit" data-f="${f.id}">${f.verdict === "check" ? "Это нарушение" : "Уточнить"}</button><button class="action-quiet" data-dec="reject" data-f="${f.id}">Снять</button></div>` : "";
     return `<article class="f ${S.active === f.id ? "on" : ""}" data-card="${f.id}" tabindex="-1" aria-labelledby="title-${f.id}">
       <div class="ftop"><span class="pill p-${ev || "check"}">${VERD[ev || "check"]}</span><a class="pill p-crit" href="${esc(reviewHash(d.id, c.id))}">${esc(c.id)} ${esc(c.name)}</a><span class="pill p-crit">уверенность: ${esc(f.confidence)}</span><span class="pill p-crit">${esc(f.source || "")}</span></div>
       <h3 id="title-${f.id}">${esc(f.title)}</h3>
@@ -658,9 +678,9 @@ function jumpToTurn(source){
 function formHtml(f){
   const d = cur(), turns = [...f.evidence, ...f.context];
   const opts = d.turns.map(t => `<option value="${t.id}" ${turns[0] === t.id ? "selected" : ""}>${t.id} ${WHO[t.role]}: ${esc(t.text.slice(0, 60))}</option>`).join("");
-  if (S.form.type === "reject") return `<div class="form"><label class="lbl">Почему вывод неверен (обязательно)<textarea id="fReason" placeholder="Например: адрес подтверждён в T3–T4"></textarea></label>
+  if (S.form.type === "reject") return `<div class="form"><label class="lbl">Почему вывод неверен (обязательно)<textarea id="fReason" required placeholder="Например: адрес подтверждён в T3–T4"></textarea></label>
     <label class="lbl">Реплика, которая снимает замечание<select id="fFocus"><option value="">Не указывать</option>${opts}</select></label>
-    <div class="acts"><button class="pri" data-fsave="${f.id}">Снять замечание</button><button data-fcancel>Отмена</button></div></div>`;
+    <div class="acts"><button class="action-reject" data-fsave="${f.id}">Снять замечание</button><button data-fcancel>Отмена</button></div></div>`;
   return `<div class="form"><label class="lbl">Оценка<select id="fVerdict"><option value="miss" ${f.verdict === "miss" ? "selected" : ""}>Нарушение</option><option value="partial" ${f.verdict !== "miss" ? "selected" : ""}>Частично</option></select></label>
     <label class="lbl">Какую реплику обсудить<select id="fFocus">${opts}</select></label>
     <label class="lbl">Комментарий для оператора<textarea id="fComment">${esc(f.suggestion)}</textarea></label>
@@ -758,7 +778,7 @@ function renderRules(){
 // ---------- клиент, скрипт, компетенции ----------
 const STATE_CLS = {"заинтересован": "ok", "спокоен": "crit", "сомневается": "partial", "соглашается без энтузиазма": "partial", "подавлен, неуверен": "check", "возражает": "partial", "раздражён": "miss", "отстранён": "check"};
 const SCRIPT = Object.fromEntries(D.checklist.script.map(x => [x.id, x.name]));
-const STEP = {done: ["✓", "выполнен"], partial: ["½", "частично"], missing: ["✗", "пропущен"], na: ["—", "не требовался"]};
+const STEP = {done:"Выполнен", partial:"Частично", missing:"Пропущен", na:"Не требовался"};
 const links = ids => (ids || []).filter(Boolean).map(id => `<button type="button" class="lnk" data-turn="${esc(id)}" aria-label="Перейти к реплике ${esc(id)}">${esc(id)}</button>`).join("");
 
 function timeline(d, an){
@@ -799,7 +819,7 @@ function clientHtml(an){
 
 function scriptHtml(an){
   const sc = an.script; if (!sc) return "";
-  return `<details class="blk"><summary><h3>Скрипт разговора</h3><span class="kpis"><span class="kpi">${sc.done} из ${sc.total} шагов</span><span class="kpi">${sc.pct}%</span></span></summary><div class="steps">${sc.steps.map(x => `<div class="stp"><span class="ic ${x.status}" title="${STEP[x.status][1]}">${STEP[x.status][0]}</span><div><b>${x.id} ${esc(SCRIPT[x.id])}</b>${links(x.evidence)}<div class="note">${esc(x.note)}</div></div></div>`).join("")}</div></details>`;
+  return `<details class="blk"><summary><h3>Скрипт разговора</h3><span class="kpis"><span class="kpi">${sc.done} из ${sc.total} шагов</span><span class="kpi">${sc.pct}%</span></span></summary><div class="steps script-steps">${sc.steps.map(x => `<div class="stp"><span class="ic ${x.status}">${STEP[x.status]}</span><div><b>${x.id} ${esc(SCRIPT[x.id])}</b>${links(x.evidence)}<div class="note">${esc(x.note)}</div></div></div>`).join("")}</div></details>`;
 }
 
 function compHtml(an){
@@ -901,8 +921,7 @@ document.addEventListener("click", async e => {
   if (b.id === "mOpen") { saveRop(); location.href = "mailto:" + encodeURIComponent($("#mTo").value) + "?subject=" + encodeURIComponent($("#mSubj").value) + "&body=" + encodeURIComponent(withSign($("#mBody").value)); return; }
   if (b.id === "mSend") { return sendLetter(); }
   if (b.dataset.topic) { S.topic = b.dataset.topic; S.filter = "all"; history.pushState(null, "", "#review"); S.view = "review"; render(); return; }
-  if (b.dataset.filter) { S.filter = b.dataset.filter; render(); return; }
-  if (b.id === "resetFilters") { resetFilters(); render(); $("#filters [aria-pressed=true]").focus(); return; }
+  if (b.id === "resetFilters") { resetFilters(); render(); $("#ratingSel").focus(); return; }
   if (b.dataset.dlg) {
     if (S.sel !== b.dataset.dlg) history.pushState(null, "", reviewHash(b.dataset.dlg));
     selectDialog(b.dataset.dlg); openSelectedCall(); return;
@@ -963,9 +982,20 @@ document.addEventListener("click", async e => {
   }
 });
 document.addEventListener("input", e => { if (e.target.id === "svNote") keepNote(); });
-document.addEventListener("change", e => { if (e.target.id === "dWeek") { S.dash.week = e.target.value; render(); } if (e.target.id === "dDept") { S.dash.dept = e.target.value; render(); } if (e.target.id === "modeSel") { S.mode = e.target.value; } if (e.target.id === "opSel") { S.op = e.target.value; render(); } if (e.target.id === "topSel") { S.topic = e.target.value; render(); } });
+document.addEventListener("change", e => {
+  const {id, value} = e.target;
+  switch (id) {
+    case "dWeek": S.dash.week = value; break;
+    case "dDept": S.dash.dept = value; break;
+    case "ratingSel": S.filter = value; break;
+    case "opSel": S.op = value; break;
+    case "topSel": S.topic = value; break;
+    case "modeSel": S.mode = value; return;
+    default: return;
+  }
+  render();
+});
 function keepNote(){ const n = $("#svNote"), an = S.an[S.sel]; if (n && an) an.note = n.value; }
-
 function renderDecision(id, nextControl){
   const dialogId = S.sel;
   S.active = id;
