@@ -67,25 +67,71 @@
       return `<div class="hbr"><span title="${r.label}">${r.label}</span><div class="stk">${r.parts.map((v, i) => `<i style="width:${(v / t * 100).toFixed(1)}%;background:${colors[i]}" title="${legend[i]}: ${pct(v / t)}%"></i>`).join("")}</div><b>${pct(r.parts[0] / t)}%</b></div>`; }).join("")}</div>`;
   }
   function lines(series, xl, opt = {}) {
-    const W = 520, H = 190, P = 34, all = series.flatMap(s => s.pts), lo = opt.min ?? Math.min(...all), hi = opt.max ?? Math.max(...all);
-    const x = i => P + i * (W - P * 2) / Math.max(1, xl.length - 1), y = v => H - 26 - (v - lo) / (hi - lo || 1) * (H - 50);
-    return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img">${[0, .5, 1].map(t => { const v = lo + (hi - lo) * t; return `<line x1="${P}" x2="${W - P}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="4" y="${y(v) + 4}" font-size="11" fill="var(--mute)">${opt.fmt ? opt.fmt(v) : f1(v)}</text>`; }).join("")}
-      ${xl.map((l, i) => `<text x="${x(i)}" y="${H - 6}" font-size="11" text-anchor="middle" fill="var(--mute)">${l}</text>`).join("")}
-      ${series.map(s => `<polyline fill="none" stroke="${s.color}" stroke-width="3" points="${s.pts.map((v, i) => x(i) + "," + y(v)).join(" ")}"/>${s.pts.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4.5" fill="${s.color}"><title>${s.name} · ${xl[i]}: ${opt.fmt ? opt.fmt(v) : f1(v)}</title></circle>`).join("")}`).join("")}</svg>
-      <ul class="legend inline">${series.map(s => `<li><i style="background:${s.color}"></i>${s.name}</li>`).join("")}</ul>`;
+    const values = series.flatMap(s => s.pts);
+    const lo = Math.min(opt.min ?? Infinity, Math.floor(Math.min(...values) / 10) * 10);
+    const hi = Math.max(opt.max ?? -Infinity, Math.ceil(Math.max(...values) / 10) * 10);
+    const x = i => (i + .5) * 100 / xl.length;
+    const y = v => 94 - (v - lo) * 88 / (hi - lo || 1);
+    const format = opt.fmt ?? f1;
+    const ticks = [hi, (hi + lo) / 2, lo];
+    return `<div class="trend" style="--ticks:${xl.length}">
+      <svg class="trend-scale" aria-hidden="true">${ticks.map(v => `<text x="100%" y="${y(v)}%" dy=".35em" text-anchor="end">${format(v)}</text>`).join("")}</svg>
+      <svg class="chart trend-plot" role="img" aria-label="${series.map(s => s.name).join(", ")}">
+        ${ticks.map(v => `<line x1="0" x2="100%" y1="${y(v)}%" y2="${y(v)}%" stroke="var(--line)"/>`).join("")}
+        ${series.map(s => `<g fill="${s.color}">${s.pts.slice(1).map((v, i) => `<line x1="${x(i)}%" y1="${y(s.pts[i])}%" x2="${x(i + 1)}%" y2="${y(v)}%" stroke="${s.color}" stroke-width="2.5"/>`).join("")}
+        ${s.pts.map((v, i) => `<circle cx="${x(i)}%" cy="${y(v)}%" r="3.5"><title>${s.name} · ${xl[i] || i + 1}: ${format(v)}</title></circle>`).join("")}</g>`).join("")}
+      </svg>
+      <div class="trend-labels">${xl.map(l => `<span>${l}</span>`).join("")}</div>
+    </div><ul class="legend inline">${series.map(s => `<li><i style="background:${s.color}"></i>${s.name}</li>`).join("")}</ul>`;
   }
   function heat(rows, cols, val, fmt) {
     const col = v => v === null ? "var(--soft)" : v >= 6 ? "#5c9c12" : v >= 5 ? "#9fd45a" : v >= 4 ? "#f7d774" : v >= 3 ? "#f5a35c" : "#eb5656";
     return `<div class="scroll"><table class="heat"><thead><tr><th></th>${cols.map(c => `<th title="${KN[c] || c}">${c}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr><th>${r}</th>${cols.map(c => { const v = val(r, c); return `<td style="background:${col(v)}" title="${r} · ${KN[c] || c}: ${v === null ? "—" : f1(v)}">${v === null ? "" : fmt(v)}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>`;
   }
   function scatter(pts, xr, yr, xl, yl, quad) {
-    const W = 520, H = 300, P = 40, x = v => P + (v - xr[0]) / (xr[1] - xr[0]) * (W - P - 12), y = v => H - P + 8 - (v - yr[0]) / (yr[1] - yr[0]) * (H - P - 18);
     const mx = avg(pts.map(p => p.x)), my = avg(pts.map(p => p.y));
-    return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img"><rect x="${x(mx)}" y="${y(yr[1])}" width="${x(xr[1]) - x(mx)}" height="${y(my) - y(yr[1])}" fill="${C.green}" opacity=".08"/><rect x="${x(xr[0])}" y="${y(my)}" width="${x(mx) - x(xr[0])}" height="${y(yr[0]) - y(my)}" fill="${C.red}" opacity=".08"/>
-      <line x1="${x(mx)}" x2="${x(mx)}" y1="${y(yr[0])}" y2="${y(yr[1])}" stroke="var(--line)" stroke-dasharray="4 4"/><line x1="${x(xr[0])}" x2="${x(xr[1])}" y1="${y(my)}" y2="${y(my)}" stroke="var(--line)" stroke-dasharray="4 4"/>
-      <text x="${W - 14}" y="${y(yr[1]) + 14}" font-size="11" text-anchor="end" fill="var(--mute)">${quad[0]}</text><text x="${P + 4}" y="${y(yr[0]) - 6}" font-size="11" fill="var(--mute)">${quad[1]}</text>
-      <text x="${W / 2}" y="${H - 4}" font-size="11" text-anchor="middle" fill="var(--mute)">${xl}</text><text x="12" y="${H / 2}" font-size="11" fill="var(--mute)" transform="rotate(-90 12 ${H / 2})" text-anchor="middle">${yl}</text>
-      ${pts.map(p => `<circle cx="${x(p.x)}" cy="${y(p.y)}" r="7" fill="${p.color}" opacity=".85"><title>${p.label}: ${f1(p.x)} · ${pct(p.y)}%</title></circle><text x="${x(p.x) + 9}" y="${y(p.y) + 4}" font-size="11" fill="var(--ink)">${p.label.split(" ")[0]}</text>`).join("")}</svg>`;
+    const left = 132, right = 588, top = 31;
+    const sides = [pts.filter(p => p.x < mx), pts.filter(p => p.x >= mx)];
+    const bottom = top + Math.max(230, ...sides.map(side => side.length * 20));
+    const xmin = Math.min(xr[0], ...pts.map(p => p.x)), xmax = Math.max(xr[1], ...pts.map(p => p.x));
+    const ymin = Math.min(yr[0], ...pts.map(p => p.y)), ymax = Math.max(yr[1], ...pts.map(p => p.y));
+    const x = v => left + (v - xmin) / (xmax - xmin) * (right - left);
+    const y = v => bottom - (v - ymin) / (ymax - ymin) * (bottom - top);
+    const leaders = sides.map((side, i) => {
+      const edge = i ? right + 7 : left - 7;
+      let lastY = top - 20;
+      return side.sort((a, b) => b.y - a.y).map((p, j) => {
+        const labelY = Math.max(lastY + 20, Math.min(y(p.y), bottom - (side.length - 1 - j) * 20));
+        lastY = labelY;
+        return `<line x1="${x(p.x)}" y1="${y(p.y)}" x2="${edge}" y2="${labelY}" stroke="var(--control-line)" stroke-opacity=".65"/>
+          <text x="${edge + (i ? 4 : -4)}" y="${labelY}" dy=".35em" text-anchor="${i ? "start" : "end"}" fill="var(--ink)">${p.label}</text>`;
+      }).join("");
+    }).join("");
+    const groups = [
+      [quad[0], pts.filter(p => p.x >= mx && p.y >= my)],
+      ["Балл выше, успех ниже среднего", pts.filter(p => p.x >= mx && p.y < my)],
+      ["Балл ниже, успех выше среднего", pts.filter(p => p.x < mx && p.y >= my)],
+      [quad[1], pts.filter(p => p.x < mx && p.y < my)]
+    ];
+    return `<div class="scatter">
+      <svg viewBox="0 0 720 ${bottom + 55}" class="chart scatter-plot" role="img" aria-label="${xl}, ${yl}">
+        <rect x="${x(mx)}" y="${top}" width="${right - x(mx)}" height="${y(my) - top}" fill="${C.green}" opacity=".08"/>
+        <rect x="${left}" y="${y(my)}" width="${x(mx) - left}" height="${bottom - y(my)}" fill="${C.red}" opacity=".08"/>
+        <path d="M ${x(mx)} ${top} V ${bottom} M ${left} ${y(my)} H ${right}" fill="none" stroke="var(--control-line)" stroke-dasharray="4 4"/>
+        <g fill="var(--mute)"><text x="${right}" y="${top - 12}" text-anchor="end">${quad[0]}</text>
+          <text x="${left}" y="${bottom + 19}">${quad[1]}</text>
+          <text x="360" y="${bottom + 46}" text-anchor="middle">${xl}</text>
+          <text transform="translate(14 ${(top + bottom) / 2}) rotate(-90)" text-anchor="middle">${yl}</text></g>
+        ${leaders}
+        ${pts.map(p => `<circle cx="${x(p.x)}" cy="${y(p.y)}" r="5" fill="${p.color}"><title>${p.label}: ${f1(p.x)} · ${pct(p.y)}%</title></circle>`).join("")}
+      </svg>
+      <table class="scatter-values" aria-label="Навык и результат по менеджерам">
+        <thead><tr><th scope="col">Менеджер</th><th scope="col">Балл</th><th scope="col">Успешные звонки</th></tr></thead>
+        ${groups.filter(([, members]) => members.length).map(([name, members]) => `<tbody><tr><th class="scatter-zone" scope="rowgroup" colspan="3">${name}</th></tr>
+          ${members.map(p => `<tr><th scope="row">${p.label}</th><td>${f1(p.x)}</td><td>${pct(p.y)}%</td></tr>`).join("")}</tbody>`).join("")}
+      </table>
+      <p class="note">Среднее по менеджерам в выборке — ${f1(mx)} из 7 и ${pct(my)}% успешных звонков.</p>
+    </div>`;
   }
   function funnel(rows) {
     return `<div class="funnel">${rows.map((r, i) => `<div style="width:${Math.max(28, r.v * 100)}%;background:color-mix(in srgb, ${r.v >= .75 ? C.green : r.v >= .55 ? C.amber : C.red} ${85 - i * 3}%, transparent)" title="${r.label}: ${pct(r.v)}%"><span>${r.label}</span><b>${pct(r.v)}%</b></div>`).join("")}</div>`;
@@ -257,7 +303,7 @@
       ["Кому нужна помощь с навыками?", [
           card(4, "Тепловая карта: менеджер × компетенция", `Самая слабая клетка: ${esc(lowCell.m)}, ${KN[lowCell.k]} — ${f1(lowCell.v)}.`, heat(heatRows, Object.keys(KN).slice(0, 10), heatVal, f1), true),
           card(6, "Рейтинг менеджеров по чек-листу", `Лидер — ${esc(best[0].m)} (${f1(best[0].a.comp)}), нужна помощь — ${esc(best.at(-1).m)} (${f1(best.at(-1).a.comp)}).`, hbars(best.map(x => ({label: esc(x.m), v: x.a.comp, color: x.a.comp >= 5.4 ? C.green : x.a.comp >= 4.8 ? C.amber : C.red})), {max: 7, fmt: f1})),
-          card(7, "Навык × результат", "Справа сверху — хвалить и тиражировать; слева снизу — наставничество в первую очередь.", scatter(mA.map(x => ({x: x.a.comp, y: x.a.success, label: x.m, color: {sales: C.green, support: C.blue, retention: C.violet}[team.managers.find(m => m.name === x.m).dept]})), [3.5, 6.5], [0.3, 1], "средний балл компетенций", "успешные звонки", ["хвалить", "наставничество"]), true),
+          card(7, "Навык × результат", "Если оба показателя выше среднего, стоит перенять опыт менеджера. Если оба ниже — начать с наставничества.", scatter(mA.map(x => ({x: x.a.comp, y: x.a.success, label: esc(x.m), color: {sales: C.green, support: C.blue, retention: C.violet}[team.managers.find(m => m.name === x.m).dept]})), [3.5, 6.5], [0.3, 1], "средний балл компетенций", "успешные звонки", ["хвалить", "наставничество"]), true),
           card(17, "Распределение баллов 1–7", `Баллов 3 и ниже — ${pct((hist[0] + hist[1] + hist[2]) / hist.reduce((a, b) => a + b, 0))}% всех оценок.`, hbars(hist.map((v, i) => ({label: `${i + 1} ${["не продемонстрировано", "только отрицательные", "отрицательных больше", "есть отрицательные", "в основном положительные", "почти идеально", "в полной мере"][i]}`, v, color: i < 3 ? C.red : i < 4 ? C.amber : C.green}))))
       ]],
       ["Помогают ли разборы исправлять ошибки?", [
