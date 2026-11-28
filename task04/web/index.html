@@ -92,7 +92,7 @@ textarea{min-height:76px;resize:vertical}
 .run{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .sum{background:var(--soft);border-radius:12px;padding:12px 14px;margin-bottom:12px}
 .f{border:2px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:var(--card)}
-.f.on{border-color:var(--brand2)}
+.f.on{border-color:var(--control-line)}
 .ftop{display:flex;flex-wrap:wrap;gap:3px 14px;align-items:baseline;margin-bottom:8px}
 .pill{font-size:13px;font-weight:700;overflow-wrap:anywhere}
 .p-miss{color:var(--status-miss)}.p-partial{color:var(--status-warn)}
@@ -101,20 +101,20 @@ textarea{min-height:76px;resize:vertical}
 a.pill{color:var(--link-ink);text-decoration:underline}
 .f p{margin:4px 0}
 .q{display:block;width:100%;text-align:start;font-size:14px;font-weight:400;border:0;border-radius:6px;background:var(--soft);padding:6px 10px;margin:6px 0}
-.q.ev{background:var(--mintsoft)}.q span{color:var(--ink);font-weight:700}.q u,.f a{text-underline-offset:.18em}
+.q span{color:var(--ink);font-weight:700}.q u{color:var(--link-ink)}.q u,.f a{text-underline-offset:.18em}
 .q:hover u,.f a:hover{text-decoration-thickness:2px}
 .turn:focus,.f:focus{outline:3px solid var(--blue);outline-offset:2px}
 .back-to-source{margin-top:6px;font-size:14px}
 .lbl{font-size:13px;color:var(--mute);font-weight:700;margin-top:8px}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .acts button{padding:6px 14px}
-.acts .action-quiet{padding-inline:6px;border-color:transparent;background:transparent;color:var(--status-miss);text-decoration:underline;text-underline-offset:.2em}
-.acts .action-quiet:hover{background:var(--redbg);text-decoration-thickness:2px}
-.acts .action-reject{color:var(--status-miss);border-color:currentColor}
-.acts .action-reject:hover{background:var(--redbg)}
+.decision-actions{max-width:25rem}
+.decision-actions button{flex:1 1 0;min-width:max-content;padding-inline:10px}
+@media(max-width:360px){.decision-actions{display:grid;grid-template-columns:1fr}}
 .dec{margin-top:10px;padding:10px;border-radius:10px;background:var(--soft);font-size:14px}
 .form{display:grid;gap:8px;margin-top:10px}
-.final{margin-top:20px;border:3px solid var(--brand2);border-radius:16px;padding:14px 16px;background:var(--card)}
+.final{margin-top:20px;border:2px solid var(--line);border-radius:16px;padding:14px 16px;background:var(--card)}
+#saveBtn:disabled{background:var(--soft);border-color:var(--line);color:var(--mute);opacity:1}
 .scores{display:flex;flex-wrap:wrap;gap:16px 32px;margin:8px 0 12px}
 .score b{display:block;font-size:clamp(28px,5vw,40px);line-height:1;font-variant-numeric:tabular-nums}
 .score small{color:var(--mute);font-size:13px}
@@ -615,7 +615,7 @@ function renderReview(){
       <div class="acts"><button data-undo="${f.id}">Отменить</button><button data-next="${f.id}">${p ? "Следующее замечание" : "К итоговому разбору"}</button></div>
     </div>`;
     const form = S.form && S.form.id === f.id ? formHtml(f) : "";
-    const acts = needsDecision(f) && !dec && !form ? `<div class="acts">${f.verdict !== "check" ? `<button class="pri" data-dec="confirm" data-f="${f.id}">Подтвердить</button>` : ""}<button data-dec="edit" data-f="${f.id}">${f.verdict === "check" ? "Это нарушение" : "Уточнить"}</button><button class="action-quiet" data-dec="reject" data-f="${f.id}">Снять</button></div>` : "";
+    const acts = needsDecision(f) && !dec && !form ? `<div class="acts decision-actions" role="group" aria-label="Решение руководителя">${f.verdict !== "check" ? `<button data-dec="confirm" data-f="${f.id}">Подтвердить</button>` : ""}<button data-dec="edit" data-f="${f.id}">${f.verdict === "check" ? "Это нарушение" : "Уточнить"}</button><button data-dec="reject" data-f="${f.id}">Снять</button></div>` : "";
     return `<article class="f ${S.active === f.id ? "on" : ""}" data-card="${f.id}" tabindex="-1" aria-labelledby="title-${f.id}">
       <div class="ftop"><span class="pill p-${ev || "check"}">${VERD[ev || "check"]}</span><a class="pill p-crit" href="${esc(reviewHash(d.id, c.id))}">${esc(c.id)} ${esc(c.name)}</a><span class="pill p-crit">уверенность: ${esc(f.confidence)}</span><span class="pill p-crit">${esc(f.source || "")}</span></div>
       <h3 id="title-${f.id}">${esc(f.title)}</h3>
@@ -639,7 +639,7 @@ function renderReview(){
     <div class="scores"><div class="score"><b>${sA}</b><small>оценка агента, из 100</small></div><div class="score"><b>${p ? "—" : sF}</b><small>после решения руководителя</small></div><div class="score"><b>${rej}</b><small>замечаний снято</small></div><div class="score"><b>${p ? "—" : rate(an, true)}</b><small>оценка звонка от 1 до 3</small></div>${an.competencies ? `<div class="score"><b>${an.competencies.avg ?? "—"}</b><small>компетенции, из 7</small></div><div class="score"><b>${an.script.done}/${an.script.total}</b><small>шагов скрипта</small></div><div class="score"><b>${an.competencies.profit.value}</b><small>профит</small></div><div class="score"><b>${an.client.engagement ?? "—"}</b><small>вовлечённость клиента</small></div>` : ""}</div>
     ${p ? `<p class="warn">Осталось решить по выводам: ${p}</p>` : `<p class="note">Снятые замечания не попадут оператору как ошибки и не снижают оценку.</p>`}
     <label class="lbl" for="svNote">Комментарий руководителя</label><textarea id="svNote" placeholder="Что обсудить на встрече один на один">${esc(an.note || "")}</textarea>
-    <div class="acts"><button class="pri" id="saveBtn" ${p ? "disabled" : ""}>Сохранить разбор</button><button id="callLetter" ${p ? "disabled" : ""}>Письмо менеджеру</button></div></section>`;
+    <div class="acts"><button id="saveBtn" ${p ? "disabled" : 'class="pri"'}>Сохранить разбор</button><button id="callLetter" ${p ? "disabled" : ""}>Письмо менеджеру</button></div></section>`;
   if (act) highlightFinding(act);
   if (requested && act) focusReviewElement($("#findings .f.on .q.ev") || $("#findings .f.on"));
 }
@@ -680,11 +680,11 @@ function formHtml(f){
   const opts = d.turns.map(t => `<option value="${t.id}" ${turns[0] === t.id ? "selected" : ""}>${t.id} ${WHO[t.role]}: ${esc(t.text.slice(0, 60))}</option>`).join("");
   if (S.form.type === "reject") return `<div class="form"><label class="lbl">Почему вывод неверен (обязательно)<textarea id="fReason" required placeholder="Например: адрес подтверждён в T3–T4"></textarea></label>
     <label class="lbl">Реплика, которая снимает замечание<select id="fFocus"><option value="">Не указывать</option>${opts}</select></label>
-    <div class="acts"><button class="action-reject" data-fsave="${f.id}">Снять замечание</button><button data-fcancel>Отмена</button></div></div>`;
+    <div class="acts"><button data-fsave="${f.id}">Снять замечание</button><button data-fcancel>Отмена</button></div></div>`;
   return `<div class="form"><label class="lbl">Оценка<select id="fVerdict"><option value="miss" ${f.verdict === "miss" ? "selected" : ""}>Нарушение</option><option value="partial" ${f.verdict !== "miss" ? "selected" : ""}>Частично</option></select></label>
     <label class="lbl">Какую реплику обсудить<select id="fFocus">${opts}</select></label>
     <label class="lbl">Комментарий для оператора<textarea id="fComment">${esc(f.suggestion)}</textarea></label>
-    <div class="acts"><button class="pri" data-fsave="${f.id}">Сохранить уточнение</button><button data-fcancel>Отмена</button></div></div>`;
+    <div class="acts"><button data-fsave="${f.id}">Сохранить уточнение</button><button data-fcancel>Отмена</button></div></div>`;
 }
 
 function buildReview(){
