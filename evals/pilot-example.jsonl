@@ -1,0 +1,15 @@
+{"release": "demo-v1", "event_id": "demo-r1", "kind": "review", "arm": "manual", "duration_ms": 240000, "flagged": true, "gold": true}
+{"release": "demo-v1", "event_id": "demo-r2", "kind": "review", "arm": "manual", "duration_ms": 180000, "flagged": false, "gold": false}
+{"release": "demo-v1", "event_id": "demo-r3", "kind": "review", "arm": "assisted", "duration_ms": 140000, "flagged": true, "gold": true}
+{"release": "demo-v1", "event_id": "demo-r4", "kind": "review", "arm": "assisted", "duration_ms": 160000, "flagged": false, "gold": null}
+{"release": "demo-v1", "event_id": "demo-t1", "kind": "training", "before": 50, "after": 75}
+{"release": "demo-v1", "event_id": "demo-t2", "kind": "training", "before": 65, "after": null}
+{"release": "demo-v1", "event_id": "demo-a1", "kind": "request", "platform": "analytics", "elapsed_ms": 98, "ok": true, "fallback": true}
+{"release": "demo-v1", "event_id": "demo-s1", "kind": "request", "platform": "training", "elapsed_ms": 34, "ok": true, "fallback": false}
+{"release": "demo-v1", "event_id": "demo-ml1", "kind": "topic", "prediction": null, "gold": "Пропал интернет"}
+{"release": "demo-v1", "event_id": "demo-agent1", "kind": "agent", "platform": "analytics", "decision": "confirm", "grounded": true}
+{"release": "demo-v1", "event_id": "demo-agent2", "kind": "agent", "platform": "training", "decision": null, "grounded": null}
+{"release": "demo-v1", "event_id": "demo-call1", "kind": "call", "arm": "manual", "reviewed": false}
+{"release": "demo-v1", "event_id": "demo-call2", "kind": "call", "arm": "assisted", "reviewed": true}
+{"release": "demo-v1", "event_id": "demo-follow1", "kind": "followup", "arm": "manual", "repeated_14d": true}
+{"release": "demo-v1", "event_id": "demo-follow2", "kind": "followup", "arm": "assisted", "repeated_14d": null}
