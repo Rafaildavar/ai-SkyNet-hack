@@ -1,43 +1,46 @@
 """ML-субагент: тема обращения по первым репликам клиента.
 
-TF-IDF по символьным n-граммам (устойчив к русским окончаниям без лемматизатора) +
-логистическая регрессия. Без scikit-learn работает запасной вариант: ближайший пример по общим основам слов.
+Классификатор — textclf.TextClassifier: TF-IDF по символам и словам + логистическая регрессия,
+без scikit-learn — наивный Байес на тех же признаках. Обучается на data/topics_train.json.
 """
+import re
 from functools import lru_cache
 
 from . import nlp
 from .data import load
+from .textclf import TextClassifier
 
 FIRST_CLIENT_TURNS = 2
 
 
+GREETING = re.compile(r"^(алло|ало|да|добрый( день| вечер)?|здравствуйте|привет|доброе утро|слушаю|все|всё|хорошо|угу|ага)[\s,.!?]*")
+SUBSTANTIVE_WORDS = 3
+
+
+def substantive(text: str) -> bool:
+    """Реплика по делу: без приветствий и «да, все» остаётся хотя бы три слова."""
+    rest = nlp.norm(text)
+    while (m := GREETING.match(rest)) and m.end():
+        rest = rest[m.end():]
+    return len(rest.split()) >= SUBSTANTIVE_WORDS
+
+
 def opener(turns: list[dict]) -> str:
-    return " ".join([t["text"] for t in turns if t["role"] == "c"][:FIRST_CLIENT_TURNS])
+    """Первые реплики клиента по делу. «Алло», «Да, здравствуйте» в записях звонков пропускаются."""
+    client = [t["text"] for t in turns if t["role"] == "c"]
+    useful = [x for x in client if substantive(x)] or client
+    return " ".join(useful[:FIRST_CLIENT_TURNS])
 
 
 @lru_cache
-def _model():
-    ex = load("topics_train.json")["examples"]
-    labels, texts = [e[0] for e in ex], [nlp.norm(e[1]) for e in ex]
-    try:
-        from sklearn.feature_extraction.text import TfidfVectorizer
-        from sklearn.linear_model import LogisticRegression
-        from sklearn.pipeline import make_pipeline
-    except ImportError:
-        return ("fallback", list(zip(labels, [nlp.stems(t) for t in texts])))
-    clf = make_pipeline(TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True),
-                        LogisticRegression(max_iter=2000, C=5))
-    clf.fit(texts, labels)
-    return ("sklearn", clf)
+def _model() -> TextClassifier:
+    return TextClassifier(load("topics_train.json")["examples"], C=10.0)
 
 
 def predict(turns: list[dict]) -> dict:
-    kind, m = _model()
-    text = nlp.norm(opener(turns))
-    if kind == "sklearn":
-        probs = m.predict_proba([text])[0]
-        best = probs.argmax()
-        return {"topic": str(m.classes_[best]), "confidence": round(float(probs[best]), 2), "model": "TF-IDF + LogReg"}
-    s = nlp.stems(text)
-    label, score = max(((lab, len(s & st)) for lab, st in m), key=lambda x: x[1])
-    return {"topic": label if score else "Другое", "confidence": None, "model": "ключевые слова (без scikit-learn)"}
+    m = _model()
+    text = opener(turns)
+    if not text.strip():
+        return {"topic": "Другое", "confidence": None, "model": m.name}
+    label, conf, _ = m.predict(text)
+    return {"topic": label, "confidence": round(conf, 2), "model": m.name}

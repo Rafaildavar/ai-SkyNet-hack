@@ -8,6 +8,7 @@
 import re
 
 from . import nlp
+from . import sentiment as sentiment_mod
 from . import voice as voice_mod
 from .data import catalog, load
 
@@ -223,6 +224,13 @@ def analyze(turns: list[dict], audio: dict | None = None) -> dict:
     weak = [o for o in objs if o["handled"] < 3]
     if weak:
         risks.append("Возражения отработаны не полностью: " + ", ".join(f"{o['label']} ({o['turn']})" for o in weak) + ".")
+    tone = sentiment_mod.analyze(turns)
+    by_turn = {r["turn"]: r for r in tone["turns"]}
+    for st in states:
+        if st["turn"] in by_turn:
+            st["tone"] = {k: by_turn[st["turn"]][k] for k in ("label", "score", "confidence")}
+    if tone["trend"] == "ухудшилось" and tone["worst"]:
+        risks.append(f"Настрой клиента по словам ухудшился к концу разговора, самый негативный момент — {tone['worst']['turn']}.")
     goal = "; ".join(n["label"].lower() for n in found) or "не прозвучало явно"
     feats = (audio or {}).get("features") or []
     op = voice_mod.operator_evenness(feats, voice_mod.deltas(feats), None) if len(feats) == len(turns) else {"observed": False}
@@ -230,6 +238,6 @@ def analyze(turns: list[dict], audio: dict | None = None) -> dict:
         op["spikeTurns"] = [turns[i]["id"] for i in op["spikes"]]
         op["dropTurns"] = [turns[i]["id"] for i in op["drops"]]
         op["angryTurns"] = [turns[i]["id"] for i in op.get("angry", [])]
-    return {"engagement": idx, "states": states, "mood": voice_mod.dialog_mood(states), "operatorVoice": op, "needs": found, "goal": goal, "objections": objs,
+    return {"engagement": idx, "states": states, "mood": voice_mod.dialog_mood(states), "sentiment": tone, "operatorVoice": op, "needs": found, "goal": goal, "objections": objs,
             "persuasion": persuasion(found, objs, turns), "dynamics": dyn, "outcome": out,
             "risks": risks, "actions": actions, "byVoice": bool(audio and audio.get("features"))}

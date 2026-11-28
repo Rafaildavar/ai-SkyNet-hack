@@ -705,6 +705,11 @@ select option,select optgroup{background:#1a2040;color:#eef1f8}
 .fin-answer{margin-top:12px}.fin-answer h3{margin:0;font-size:16px}
 .fin-text{white-space:pre-line;font-size:15px;line-height:1.5}
 @media(max-width:800px){#finance .tr-kpi{grid-template-columns:1fr 1fr}.fin-bar{grid-template-columns:1fr auto}.fin-bar i{grid-column:1/-1;order:3}}
+/* Тональность клиента по тексту */
+.pill.tone{margin-left:6px;font-weight:650}
+.tone.t-neg{background:rgba(235,86,86,.2);color:#ff9f9f}.tone.t-neu{background:rgba(255,255,255,.1);color:#cfd6e6}.tone.t-pos{background:rgba(111,179,22,.22);color:#bff07a}
+.tone-bar{display:flex;height:10px;border-radius:6px;overflow:hidden;margin:6px 0 4px;background:rgba(255,255,255,.08)}
+.tone-bar i.t-neg{background:#e56a6a}.tone-bar i.t-neu{background:rgba(255,255,255,.28)}.tone-bar i.t-pos{background:#8fd13a}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -1542,7 +1547,8 @@ function renderReview(){
     const cls = ["turn", t.role, mark[t.id] ? "v-" + mark[t.id] : ""].join(" ");
     const st = cst[t.id];
     const db = st && st.byVoice && st.voice && st.voice.dDb !== null && st.voice.dDb !== undefined ? ` · ${st.voice.dDb > 0 ? "+" : ""}${Math.round(st.voice.dDb)} дБ` : "";
-    const chip = st ? `<span class="pill p-${STATE_CLS[st.state] || "crit"}" title="${esc(st.why.join("; "))}">${esc(st.state)} · ${st.engagement}${db}</span>` : "";
+    const tone = st && st.tone ? `<span class="pill tone t-${TONE_CLS[st.tone.label]}" title="Тональность по словам: ${esc(st.tone.label)}, уверенность ${st.tone.confidence}">${TONE_ICON[st.tone.label]} ${esc(st.tone.label)}</span>` : "";
+    const chip = st ? `<span class="pill p-${STATE_CLS[st.state] || "crit"}" title="${esc(st.why.join("; "))}">${esc(st.state)} · ${st.engagement}${db}</span>${tone}` : "";
     return `<div class="${cls}" id="turn-${t.id}" tabindex="-1"><div class="who"><span class="tid">${t.id} · ${t.time}</span>${WHO[t.role]}${chip}</div><div>${esc(t.text)}</div></div>`;
   }).join("");
   if (focusedTurn && location.hash === reviewHash(d.id, focusedTurn.slice(5)))
@@ -1916,6 +1922,15 @@ function renderRules(){
 }
 
 // ---------- клиент, скрипт, компетенции ----------
+const TONE_CLS = {"негатив": "neg", "нейтрально": "neu", "позитив": "pos"}, TONE_ICON = {"негатив": "▼", "нейтрально": "•", "позитив": "▲"};
+function toneHtml(t){
+  if (!t || !t.turns || !t.turns.length) return "";
+  const pct = v => Math.round((v || 0) * 100) + "%";
+  const sign = v => v == null ? "—" : (v > 0 ? "+" : "") + v.toFixed(2);
+  return `<div class="lbl">Тональность клиента по словам <span class="note">· ${esc(t.model)}</span></div>
+    <div class="tone-bar" role="img" aria-label="Негатив ${pct(t.shares["негатив"])}, нейтрально ${pct(t.shares["нейтрально"])}, позитив ${pct(t.shares["позитив"])}"><i class="t-neg" style="flex:${t.shares["негатив"]}"></i><i class="t-neu" style="flex:${t.shares["нейтрально"]}"></i><i class="t-pos" style="flex:${t.shares["позитив"]}"></i></div>
+    <p class="note">Итог: <b>${esc(t.overallLabel)}</b> (${sign(t.overall)}). Начало ${sign(t.start)} → конец ${sign(t.end)}: ${esc(t.trend)}.${t.worst ? ` Самый негативный момент — <button type="button" class="tag" data-turn="${esc(t.worst.turn)}">${esc(t.worst.turn)}</button>.` : ""} Негатив ${pct(t.shares["негатив"])} · нейтрально ${pct(t.shares["нейтрально"])} · позитив ${pct(t.shares["позитив"])} реплик.</p>`;
+}
 const STATE_CLS = {"заинтересован": "ok", "спокоен": "crit", "сомневается": "partial", "соглашается без энтузиазма": "partial", "подавлен, неуверен": "check", "возражает": "partial", "раздражён": "miss", "отстранён": "check"};
 const SCRIPT = Object.fromEntries(D.checklist.script.map(x => [x.id, x.name]));
 const STEP = {done:"Выполнен", partial:"Частично", missing:"Пропущен", na:"Не требовался"};
@@ -1944,11 +1959,12 @@ function clientHtml(an){
   const dyn = c.dynamics;
   const obj = c.objections.map(o => `<div class="stp"><span class="ic ${o.handled >= 3 ? "done" : o.handled ? "partial" : "missing"}">${o.handled}/4</span><div><b>${esc(o.label)}</b>${links([o.turn, o.reply])}<div class="note">${[["agree", "присоединение"], ["ask", "уточнение"], ["argue", "довод"], ["lead", "направляющий вопрос"]].map(([k, l]) => (o.steps[k] ? "✓ " : "✗ ") + l).join(" · ")}</div></div></div>`).join("");
   const plan = c.persuasion.map(p => `<div class="lbl">Как убедить: ${esc(p.label)} ${links([p.turn])}</div><div class="plan"><span>Согласие</span><div>${esc(p.agree)}</div><span>Вопрос</span><div>${esc(p.ask)}</div><span>Аргумент</span><div>${esc(p.argue)}</div><span>Ток</span><div>${esc(p.lead)}</div></div>`).join("");
-  return `<details class="blk"><summary><h3>Клиент: что хочет и как его удержать</h3><span class="kpis"><span class="kpi">${esc(c.outcome.label)}</span><span class="kpi">вовлечённость ${c.engagement ?? "—"}/100</span><span class="kpi">${c.byVoice ? "по голосу и тексту" : "только по тексту"}</span><span class="kpi">настрой: ${esc(c.mood)}</span></span></summary>
+  return `<details class="blk"><summary><h3>Клиент: что хочет и как его удержать</h3><span class="kpis"><span class="kpi">${esc(c.outcome.label)}</span><span class="kpi">вовлечённость ${c.engagement ?? "—"}/100</span><span class="kpi">${c.byVoice ? "по голосу и тексту" : "только по тексту"}</span><span class="kpi">настрой: ${esc(c.mood)}</span>${c.sentiment && c.sentiment.overallLabel ? `<span class="kpi">тональность: ${esc(c.sentiment.overallLabel)}</span>` : ""}</span></summary>
     ${c.goalLLM ? `<p><b>Суть запроса (LLM):</b> ${esc(c.goalLLM)}</p>` : ""}
     <div class="lbl">Чего хочет клиент</div><div class="tags">${c.needs.length ? c.needs.map(n => `<button type="button" class="tag" data-turn="${esc(n.turns[0])}" title="${esc(n.turns.join(", "))}">${esc(n.label)}</button>`).join("") : `<span class="note">Потребности явно не прозвучали</span>`}</div>
     <div class="lbl">Вовлечённость и состояние по репликам клиента ${c.byVoice ? "(голос: громкость, тон, темп, паузы + слова)" : "(по словам)"}</div>${spark(c.states)}
     <p class="note">Клиент говорит ${dyn.clientShare}% времени${dyn.trend ? `, к концу вовлечённость ${dyn.trend > 0 ? "растёт" : "падает"} на ${Math.abs(dyn.trend)}` : ""}${dyn.backchannels ? `, поддакиваний: ${dyn.backchannels}` : ""}.${dyn.monologues.length ? ` Монологи оператора: ${dyn.monologues.map(m => m.turn + " — " + m.sec + " с").join(", ")}.` : ""}</p>
+    ${toneHtml(c.sentiment)}
     ${c.byVoice ? voiceHtml(c) : ""}
     ${obj ? `<div class="lbl">Возражения и как их отработали (СВАТ)</div><div class="steps">${obj}</div>` : `<p class="note">Возражений не было.</p>`}
     ${plan}
