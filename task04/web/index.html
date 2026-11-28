@@ -537,7 +537,7 @@ body[data-view=home] .top{background:transparent}
 body[data-view=home] .top .sub{color:rgba(255,255,255,.8)}
 body[data-view=home] .brand svg rect{fill:rgba(255,255,255,.16)}body[data-view=home] .brand svg g{stroke:#bff07a}
 body[data-view=home] .badge{color:rgba(255,255,255,.85)}
-body[data-view=home] .wrap{color:#fff;max-width:1180px}
+body[data-view=home] .wrap{color:#fff;max-width:1320px}
 body[data-view=home] .phead{justify-content:center;align-items:center;text-align:center;flex-direction:column;gap:4px;margin:10px 0 26px}body[data-view=home] .phead>*{margin-inline:auto;text-align:center}
 body[data-view=home] .phead h2{color:#fff;font-size:clamp(32px,3.4vw,46px);font-weight:750;letter-spacing:-.02em;text-shadow:0 2px 24px rgba(0,0,0,.35)}
 body[data-view=home] .phead .sub{color:rgba(255,255,255,.78)}
@@ -545,7 +545,7 @@ body[data-view=home] .home-group{margin:0 0 30px}
 body[data-view=home] .home-group>h2{text-align:center;color:rgba(255,255,255,.78);font-size:13px;letter-spacing:.14em;margin-bottom:14px}
 /* пирамида: ряды центрируются — 3 сверху, по 2 ниже */
 body[data-view=home] .tiles{display:flex;flex-wrap:wrap;justify-content:center;gap:20px}
-body[data-view=home] .tile{flex:0 1 340px;min-height:190px;padding:24px 26px;gap:8px;position:relative;isolation:isolate;overflow:hidden;color:#fff;border-radius:30px;border:0;
+body[data-view=home] .tile{flex:0 1 376px;min-height:190px;padding:24px 26px;gap:8px;position:relative;isolation:isolate;overflow:hidden;color:#fff;border-radius:30px;border:0;
   background:linear-gradient(155deg,rgba(150,160,180,.26),rgba(90,98,118,.16) 55%,rgba(70,78,96,.20));
   -webkit-backdrop-filter:blur(26px) saturate(185%) brightness(1.05);backdrop-filter:blur(26px) saturate(185%) brightness(1.05);
   box-shadow:inset 0 1.5px 1px rgba(255,255,255,.45),inset 0 -1px 1px rgba(255,255,255,.10),inset 0 0 22px rgba(255,255,255,.06),0 18px 40px rgba(0,0,0,.28);
@@ -565,6 +565,24 @@ body[data-view=home] .tile b{font-size:21px;font-weight:700;letter-spacing:-.01e
 body[data-view=home] .tile .note{font-size:14.5px;line-height:1.5;color:rgba(255,255,255,.8)}
 body[data-view=home] .tile .big{font-size:42px;font-weight:780;letter-spacing:-.02em}
 body[data-view=home] .tile .big small{font-size:14px;color:rgba(255,255,255,.75)}
+
+/* плитка: иконка · название и описание · цифра сбоку · стрелка — сразу видно, что нажимается и что главное */
+body[data-view=home] .tile{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"ic tt stat" "note note note" "go go go";column-gap:14px;row-gap:12px;align-items:center;min-height:0;padding:22px 22px 20px}
+body[data-view=home] .tile .ic{grid-area:ic;display:grid;place-items:center;width:46px;height:46px;border-radius:15px;color:#d8f7ae;
+  background:linear-gradient(145deg,rgba(143,209,58,.34),rgba(111,179,22,.14));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 0 0 1px rgba(191,240,122,.22)}
+body[data-view=home] .tile .tt{display:contents}body[data-view=home] .tile .tt b{grid-area:tt;min-width:0}body[data-view=home] .tile .tt .note{grid-area:note}
+body[data-view=home] .tile .tt b{font-size:22px;font-weight:720;line-height:1.2;color:#fff}
+body[data-view=home] .tile .tt .note{font-size:13.5px;line-height:1.45;color:rgba(226,232,244,.66)}
+body[data-view=home] .tile .stat{grid-area:stat;display:flex;flex-direction:column;align-items:flex-end;text-align:right;min-width:64px;max-width:104px;padding:8px 11px;border-radius:14px;
+  background:rgba(10,14,28,.28);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+body[data-view=home] .tile .stat .n{font-size:22px;font-weight:760;line-height:1.1;color:#cdf59a;font-variant-numeric:tabular-nums}
+body[data-view=home] .tile .stat small{font-size:11.5px;line-height:1.3;color:rgba(226,232,244,.62);margin:2px 0 0}
+body[data-view=home] .tile .go{grid-area:go;justify-self:end;align-self:end;width:32px;height:32px;border-radius:50%;
+  background:rgba(255,255,255,.14) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 3 5 5-5 5'/%3E%3C/svg%3E") center no-repeat;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);transition:transform .2s,background-color .2s}
+body[data-view=home] .tile:hover .go,body[data-view=home] .tile:focus-visible .go{transform:translateX(3px);background-color:rgba(143,209,58,.55)}
+body[data-view=home] .tile:hover .tt b{text-decoration:underline;text-decoration-color:rgba(205,245,154,.6);text-underline-offset:4px}
+@media(max-width:560px){body[data-view=home] .tile .tt b{font-size:19px}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){body[data-view=home] .tile{background:rgba(40,46,62,.78)}}
 @media(prefers-reduced-motion:reduce){body[data-view=home] .tile{transition:none}}
 </style>
@@ -1132,10 +1150,24 @@ function homeNumber(view){
   }[view] || ["", ""];
 }
 
+const TILE_ICONS = (() => {
+  const i = d => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  return {
+    dash: i('<path d="M3 13h4v8H3zM10 8h4v13h-4zM17 3h4v18h-4z"/>'),
+    review: i('<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/>'),
+    saved: i('<path d="M6 3h12v18l-6-4-6 4z"/>'),
+    analytics: i('<path d="M3 20h18"/><path d="M5 16l4-5 4 3 6-8"/>'),
+    managers: i('<circle cx="9" cy="8" r="3.2"/><path d="M3 20c.8-3.5 3.2-5 6-5s5.2 1.5 6 5"/><path d="M16 4.5a3 3 0 0 1 0 6M18 15c1.6.6 2.6 2.2 3 5"/>'),
+    topics: i('<path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="16" r="3"/><path d="m20.2 18.2 1.8 1.8"/>'),
+    experiments: i('<path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3"/><path d="M7 15h10"/>'),
+    goals: i('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>'),
+    rules: i('<path d="M9 5h11M9 12h11M9 19h11"/><path d="m3.5 5 1.2 1.2L7 4M3.5 12l1.2 1.2L7 11M3.5 19l1.2 1.2L7 18"/>'),
+  };
+})();
 function renderHome(){
   $("#home").innerHTML = `<div class="phead"><h2>Разделы</h2><span class="sub">Выберите раздел · учебные данные</span></div>` + HOME.map(g => `<section class="home-group"><h2>${esc(g.group)}</h2><div class="tiles">${g.tiles.map(t => {
     const [n, label] = homeNumber(t.view);
-    return `<a class="tile" href="#${t.view}"><b>${esc(t.title)}</b><span class="note">${esc(t.text)}</span><span class="big">${n}<small>${esc(label)}</small></span></a>`;
+    return `<a class="tile" href="#${t.view}"><span class="ic" aria-hidden="true">${TILE_ICONS[t.view] || ""}</span><span class="tt"><b>${esc(t.title)}</b><span class="note">${esc(t.text)}</span></span><span class="stat"><span class="n">${n}</span><small>${esc(label)}</small></span><span class="go" aria-hidden="true"></span></a>`;
   }).join("")}</div></section>`).join("");
 }
 
