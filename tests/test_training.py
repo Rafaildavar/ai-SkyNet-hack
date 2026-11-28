@@ -9,6 +9,7 @@ from http.client import HTTPResponse
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
+from unittest.mock import patch
 
 from training_service.__main__ import ASSETS, Handler
 from training_service.analysis import public_course
@@ -58,6 +59,22 @@ class TrainingTest(unittest.TestCase):
             answer = next(opt for opt in step["options"] if opt["text"] == source["options"][key])
             answers.append(answer["id"])
         return dict(id=str(uuid4()), person="anna", course=cid, answers=answers, **more)
+
+    def test_dialog_api_and_assets(self):
+        for url in ("/dialog/chat.js", "/dialog/chat.css"):
+            self.assertEqual(self.request(url)[0], 200)
+        data = dict(person="max", thread=str(uuid4()), request=str(uuid4()), revision=0,
+                    message="Как лучше ответить в T4?", page="result", target="demo-2")
+        with patch.dict("os.environ", NEURALDEEP_API_KEY=""):
+            status, reply = self.request("/api/dialog/message", data)
+            self.assertEqual((status, reply["mode"], reply["revision"]), (200, "local", 1))
+            self.assertIn("T4", reply["sources"][0]["turns"])
+            self.assertEqual(self.request("/api/dialog/message", data)[1], reply)
+            status, history = self.request("/api/dialog/history", data)
+            self.assertEqual((status, history["messages"][0]["answer"]), (200, reply["answer"]))
+            self.assertEqual(self.request("/api/dialog/message", data | {"target": "demo-1"})[0], 404)
+            self.assertEqual(self.request("/api/dialog/message", data | {"message": " "})[0], 400)
+            self.assertEqual(self.request("/api/dialog/message", data | {"request": str(uuid4())})[0], 409)
 
     def test_entry_points(self):
         for asset in ASSETS:
