@@ -1,0 +1,219 @@
+{
+  "schemaVersion": 1,
+  "kind": "model_estimate",
+  "currency": "RUB",
+  "sources": [
+    "docs/finance/params.py",
+    "docs/finance/build_model.py",
+    "docs/business-case.md"
+  ],
+  "overrides": null,
+  "paybackHorizonMonths": 24,
+  "metricDefinitions": {
+    "E1": {
+      "label": "E1. Время супервайзеров (в деньгах)",
+      "unit": "RUB/year"
+    },
+    "E2": {
+      "label": "E2. Подключения через менеджеров (маржа)",
+      "unit": "RUB/year"
+    },
+    "E3": {
+      "label": "E3. Полная цена до согласия (маржа)",
+      "unit": "RUB/year"
+    },
+    "E4": {
+      "label": "E4. Удержание при отключении (маржа)",
+      "unit": "RUB/year"
+    },
+    "E5": {
+      "label": "E5. Повторные обращения (в деньгах)",
+      "unit": "RUB/year"
+    },
+    "E_tot": {
+      "label": "Эффект всего, ₽/год",
+      "unit": "RUB/year"
+    },
+    "E_cash": {
+      "label": "из них маржа с выручки (E2–E4)",
+      "unit": "RUB/year"
+    },
+    "rev_tot": {
+      "label": "Справочно: дополнительная и сохранённая выручка",
+      "unit": "RUB/year"
+    },
+    "qa_cost": {
+      "label": "Справочно: стоимость ручной проверки 100%, ₽/год",
+      "unit": "RUB/year"
+    },
+    "team_E": {
+      "label": "Эффект одной команды, ₽/год",
+      "unit": "RUB/year"
+    },
+    "C_infra": {
+      "label": "Инфраструктура в год",
+      "unit": "RUB/year"
+    },
+    "C_ops": {
+      "label": "Сопровождение в год",
+      "unit": "RUB/year"
+    },
+    "C_run": {
+      "label": "Затраты в год",
+      "unit": "RUB/year"
+    },
+    "C_impl": {
+      "label": "Внедрение (разово)",
+      "unit": "RUB"
+    },
+    "C_y1": {
+      "label": "Затраты первого года",
+      "unit": "RUB"
+    },
+    "cost_min": {
+      "label": "Наша стоимость минуты анализа, ₽",
+      "unit": "RUB/min"
+    },
+    "be_conn": {
+      "label": "Безубыточность: доп. подключений в месяц",
+      "unit": "connections/month"
+    },
+    "be_conn_mgr": {
+      "label": "Дополнительные подключения на менеджера в месяц для безубыточности",
+      "unit": "connections/manager/month"
+    },
+    "be_uplift": {
+      "label": "Безубыточность: прирост подключений через менеджеров",
+      "unit": "fraction"
+    },
+    "e2_mgr": {
+      "label": "Прогноз дополнительных подключений на менеджера в месяц",
+      "unit": "connections/manager/month"
+    },
+    "e_share_profit": {
+      "label": "Эффект к чистой прибыли SkyNet",
+      "unit": "fraction"
+    },
+    "e_share_rev": {
+      "label": "Эффект к выручке SkyNet",
+      "unit": "fraction"
+    },
+    "net12": {
+      "label": "Чистый эффект первого года с пилотом и разгоном",
+      "unit": "RUB"
+    },
+    "roi12": {
+      "label": "ROI первого года с пилотом и разгоном",
+      "unit": "ratio"
+    },
+    "pb": {
+      "label": "Первый месяц с неотрицательным накопленным эффектом",
+      "unit": "month"
+    }
+  },
+  "scenarios": {
+    "conservative": {
+      "E1": 0.0,
+      "E2": 2879432.68,
+      "E3": 221494.82,
+      "E4": 1099419.75,
+      "E5": 0.0,
+      "E_tot": 4200347.25,
+      "E_cash": 4200347.25,
+      "rev_tot": 7636995.0,
+      "qa_cost": 148755285.6,
+      "team_E": 748440.0,
+      "C_infra": 1440000,
+      "C_ops": 2577960.0,
+      "C_run": 4017960.0,
+      "C_impl": 1500000,
+      "C_y1": 5517960.0,
+      "cost_min": 0.94,
+      "be_conn": 78.048951,
+      "be_conn_mgr": 1.569825,
+      "be_uplift": 0.020931,
+      "e2_mgr": 1.125,
+      "e_share_profit": 0.011201,
+      "e_share_rev": 0.001254,
+      "net12": -2017670.62,
+      "roi12": -0.365655,
+      "pb": null
+    },
+    "base": {
+      "E1": 787220.76,
+      "E2": 7678487.14,
+      "E3": 1744271.72,
+      "E4": 2931786.0,
+      "E5": 297018.75,
+      "E_tot": 13438784.37,
+      "E_cash": 12354544.86,
+      "rev_tot": 22462808.84,
+      "qa_cost": 148755285.6,
+      "team_E": 2377395.9,
+      "C_infra": 1080000,
+      "C_ops": 1562400.0,
+      "C_run": 2642400.0,
+      "C_impl": 1000000,
+      "C_y1": 3642400.0,
+      "cost_min": 0.62,
+      "be_conn": 51.328671,
+      "be_conn_mgr": 1.032391,
+      "be_uplift": 0.013765,
+      "e2_mgr": 3.0,
+      "e_share_profit": 0.035837,
+      "e_share_rev": 0.004012,
+      "net12": 7556586.97,
+      "roi12": 2.074618,
+      "pb": 4
+    },
+    "optimistic": {
+      "E1": 2318916.58,
+      "E2": 15356974.29,
+      "E3": 7198581.7,
+      "E4": 5863572.0,
+      "E5": 1188075.0,
+      "E_tot": 31926119.56,
+      "E_cash": 28419127.98,
+      "rev_tot": 51671141.79,
+      "qa_cost": 148755285.6,
+      "team_E": 5752813.76,
+      "C_infra": 840000,
+      "C_ops": 937440.0,
+      "C_run": 1777440.0,
+      "C_impl": 700000,
+      "C_y1": 2477440.0,
+      "cost_min": 0.41,
+      "be_conn": 34.526807,
+      "be_conn_mgr": 0.694449,
+      "be_uplift": 0.009259,
+      "e2_mgr": 6.0,
+      "e_share_profit": 0.085136,
+      "e_share_rev": 0.00953,
+      "net12": 24127659.64,
+      "roi12": 9.738948,
+      "pb": 3
+    }
+  },
+  "baseUnitEconomics": {
+    "newConnectionYearRub": 7800,
+    "retainedCustomerRub": 8400,
+    "retentionMonths": 12,
+    "repeatSupportCallCostRub": 108.5
+  },
+  "referenceTariffs": {
+    "F05": {
+      "label": "Тариф «Хочу СкайНэт 100» после акции",
+      "rubPerMonth": 750,
+      "source": "Каталог skynet.ru 27.11.2026 и реальный звонок D-2001 (task04/data/catalog.json)",
+      "reference": "https://skynet.ru/internet/tarify/hochu-skynet-100/",
+      "date": "27.11.2026"
+    },
+    "F06": {
+      "label": "Тот же тариф по акции",
+      "rubPerMonth": 325,
+      "source": "Каталог skynet.ru 27.11.2026",
+      "reference": "https://skynet.ru/internet/tarify/hochu-skynet-100/",
+      "date": "27.11.2026"
+    }
+  }
+}

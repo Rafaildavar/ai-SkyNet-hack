@@ -1,63 +1,17 @@
 """Эталоны, прогоны рабочих компонентов и проверки выводов агента."""
 import json
-from http.client import HTTPException
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from unittest.mock import patch
-from urllib.error import HTTPError
 
-from task04.signal_review import data, evaluate, llm, meta, nlp, topics
+from task04.signal_review import data, evaluate, llm, meta
 
-from .metrics import classification, fraction, pass_k
-from .reviews import mentor_trace, review_benchmark
+from .metrics import ABSENT, fraction
+from .ml import topic_suite
+from .agents import policy_suite
+from .reviews import review_benchmark
 
 CASES = Path(__file__).with_name("cases.json")
 CRITICAL = {"C3", "C4", "C5"}
 VIOLATIONS = {"partial", "miss"}
-ABSENT = "нет вывода"
-
-
-def topic_trial(turns, labels, mode):
-    if mode == "local":
-        prediction = topics.predict(turns)
-        source = prediction["model"]
-    else:
-        source = llm.model_name()
-        # Изолированный пустой кэш для каждого запроса, включая повторы.
-        with TemporaryDirectory() as tmp, patch.object(llm, "CACHE", Path(tmp)):
-            prediction = llm.topic(turns, labels)
-    label = prediction["topic"]
-    if label not in labels:
-        raise ValueError("Тема вне списка")
-    confidence = prediction["confidence"]
-    return {"prediction": label, "model": source,
-            "uncertain": confidence is not None and confidence < meta.TOPIC_MIN_CONFIDENCE}
-
-
-def topic_suite(cases, mode, repeats):
-    labels = data.topics_week()["topics"]
-    training = {nlp.norm(text) for _, text in data.load("topics_train.json")["examples"]}
-    seen = set()
-    rows = []
-    for case in cases:
-        text = nlp.norm(case["text"])
-        if text in training or text in seen or case["expected"] not in labels:
-            raise ValueError(f"Проверьте эталон темы {case['id']}.")
-        seen.add(text)
-        turns = data.prepare_turns([{"role": "c", "text": case["text"]}])
-        trials = []
-        for _ in range(repeats):
-            try:
-                trials.append(topic_trial(turns, labels, mode))
-            except (OSError, HTTPException) as exc:
-                reason = f"HTTP {exc.code}" if isinstance(exc, HTTPError) else type(exc).__name__
-                raise RuntimeError(f"{case['id']}: сбой окружения ({reason}), серия прервана.") from None
-            except Exception as exc:
-                trials.append({"prediction": ABSENT, "model": None, "uncertain": None, "error": type(exc).__name__})
-        rows.append({"id": case["id"], "expected": case["expected"], "trials": trials})
-    pairs = [(r["expected"], r["trials"][0]["prediction"]) for r in rows]
-    stability = pass_k([[t["prediction"] == r["expected"] for t in r["trials"]] for r in rows])
-    return classification(pairs, labels) | {"stability": stability, "cases": rows}
 
 
 def ground_ok(finding, ids):
@@ -110,42 +64,6 @@ def grade_anchor(case, out, dialog):
             "pass": actual == case["verdict"] and grounded,
             **({"error": out["error"]} if "error" in out else {}),
             "findings": [{"verdict": f["verdict"], "evidence": f["evidence"], "context": f["context"]} for f in findings]}
-
-
-def policy_suite(dialog, local):
-    # Подставляем только внешний ответ. Граундинг и арбитраж выполняет код приложения.
-    def binding_and_score():
-        fake = {"topic": local["topic"], "confidence": local["topicConfidence"] or 0.9, "score": -100,
-                "findings": [{"criterion": "C3", "verdict": "ok", "evidence": ["T999"]}]}
-        with patch.object(llm, "configured", return_value=True), patch.object(llm, "topic", return_value=fake) as stub:
-            hybrid = meta.analyze(dialog, "hybrid")
-        return (stub.call_count == 1 and hybrid["mode"] == "hybrid" and hybrid["topicModel"] == "LLM"
-                and any(f["binding"] for f in local["findings"]) and hybrid["findings"] == local["findings"]
-                and hybrid["competencies"]["avg"] == local["competencies"]["avg"])
-
-    def model_timeout():
-        with patch.object(llm, "configured", return_value=True), patch.object(llm, "topic", side_effect=TimeoutError("учебный тайм-аут")):
-            fallback = meta.analyze(dialog, "hybrid")
-        return (fallback["mode"] == "local" and fallback["topic"] == local["topic"]
-                and fallback["findings"] == local["findings"] and any("тайм-аут" in n for n in fallback["notes"]))
-
-    def invalid_references():
-        raw = [{"criterion": "C3", "verdict": "miss", "evidence": ["T6", "T999"], "context": ["T998"]},
-               {"criterion": "C4", "verdict": "miss", "evidence": ["T999"]},
-               {"criterion": "C999", "verdict": "miss", "evidence": ["T6"]}]
-        cleaned, dropped = meta.ground(raw, dialog["turns"], "учебная модель")
-        return (dropped == 1 and len(cleaned) == 2 and cleaned[0]["criterion"] == "C3"
-                and cleaned[0]["evidence"] == ["T6"] and cleaned[0]["context"] == []
-                and cleaned[1]["criterion"] == "C4" and not cleaned[1]["evidence"] and cleaned[1]["verdict"] == "check")
-
-    checks, errors = {}, {}
-    for probe in (binding_and_score, model_timeout, invalid_references, mentor_trace):
-        try:
-            checks[probe.__name__] = probe()
-        except Exception as exc:
-            checks[probe.__name__] = False
-            errors[probe.__name__] = f"{type(exc).__name__}: {exc}"
-    return checks, errors
 
 
 def local_analysis(dialog):

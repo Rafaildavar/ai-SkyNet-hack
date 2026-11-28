@@ -7,6 +7,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from dialog_agent.service import handle as dialog_request
+
 from . import auth
 from .analysis import public_course
 from .courses import COURSES, PEOPLE
@@ -31,7 +33,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
-        if path in ASSETS:
+        if path in ("/dialog/chat.js", "/dialog/chat.css"):
+            target = WEB.parents[1] / "dialog_agent" / "web" / path.rsplit("/", 1)[1]
+            self.send_content(200, target.read_bytes(), mimetypes.guess_type(target.name)[0])
+        elif path in ASSETS:
             target = WEB / ASSETS[path]
             self.send_content(200, target.read_bytes(), mimetypes.guess_type(target.name)[0] or "text/plain")
         elif path == "/api/me":
@@ -77,6 +82,12 @@ class Handler(BaseHTTPRequestHandler):
                 if path[-1:] == ["review"]:
                     self.json(403, {"error": "Разбор попыток сохраняет руководитель."})
                     return
+            if path in (["api", "dialog", "message"], ["api", "dialog", "history"]):
+                if not u or u["role"] != "manager":
+                    self.json(401, {"error": "Помощник доступен сотруднику после входа по личному коду."})
+                    return
+                self.json(200, dialog_request(self.server.store, data, history=path[-1] == "history"))
+                return
             if path == ["api", "cases"]:
                 self.json(200, self.server.store.start_quiz(data))
             elif len(path) == 4 and path[:2] == ["api", "cases"] and path[-1] == "answers":

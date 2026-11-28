@@ -6,11 +6,23 @@ from unittest.mock import patch
 
 from task04.signal_review import llm
 
+from evals.analytics import heldout_suite
 from evals.benchmark import ABSENT, grade_anchor, topic_suite, verdict_suite
 from evals.metrics import classification, pass_k
 
 
 class GraderTests(unittest.TestCase):
+    def test_failed_heldout_analysis_keeps_all_labels(self):
+        case = {"id": "unseen", "turns": [["c", "Тест независимой выборки."]],
+                "labels": {"C3": "miss", "anger": False, "objections": []}}
+        with patch("evals.analytics.local_analysis", return_value={"findings": [], "error": "ошибка"}):
+            report = heldout_suite([case])
+        self.assertEqual(report["agreement"], {"right": 0, "total": 3, "rate": 0})
+        self.assertEqual(report["critical_recall"]["rate"], 0)
+        self.assertEqual(report["errors"], {"unseen": "ошибка"})
+        with self.assertRaises(ValueError):
+            heldout_suite([case, case | {"id": "another"}])
+
     def test_failed_prediction_counts_as_miss(self):
         score = classification([("a", "a"), ("a", ABSENT), ("b", "a")], ["a", "b"])
         self.assertAlmostEqual(score["accuracy"]["rate"], 1 / 3)

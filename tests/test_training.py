@@ -9,6 +9,7 @@ from http.client import HTTPResponse
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
+from unittest.mock import patch
 
 from training_service.__main__ import ASSETS, Handler
 from training_service.analysis import public_course
@@ -40,10 +41,11 @@ class TrainingTest(unittest.TestCase):
         self.path = Path(directory.name) / "training.sqlite3"
         self.server = SimpleNamespace(store=Store(self.path))
 
-    def request(self, path, payload=None):
+    def request(self, path, payload=None, token=None):
         body = json.dumps(payload).encode() if payload is not None else b""
         method = "POST" if body else "GET"
-        headers = f"{method} {path} HTTP/1.0\r\nContent-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n"
+        auth = f"Authorization: Bearer {token}\r\n" if token else ""
+        headers = f"{method} {path} HTTP/1.0\r\nContent-Type: application/json\r\n{auth}Content-Length: {len(body)}\r\n\r\n"
         stream = Request(headers.encode() + body)
         QuietHandler(stream, ("127.0.0.1", 40000), self.server)
         with closing(HTTPResponse(Request(stream.outgoing.getvalue()))) as response:
@@ -58,6 +60,26 @@ class TrainingTest(unittest.TestCase):
             answer = next(opt for opt in step["options"] if opt["text"] == source["options"][key])
             answers.append(answer["id"])
         return dict(id=str(uuid4()), person="anna", course=cid, answers=answers, **more)
+
+    def test_dialog_api_and_assets(self):
+        for url in ("/dialog/chat.js", "/dialog/chat.css"):
+            self.assertEqual(self.request(url)[0], 200)
+        data = dict(person="max", thread=str(uuid4()), request=str(uuid4()), revision=0,
+                    message="Как лучше ответить в T4?", page="result", target="demo-2")
+        self.assertEqual(self.request("/api/dialog/message", data)[0], 401)  # помощник только после входа
+        status, login = self.request("/api/login", {"code": "656250"})  # Максим Волков, учебный код из demo_accounts.md
+        self.assertEqual((status, login["user"]["person"]), (200, "max"))
+        token = login["token"]
+        with patch.dict("os.environ", NEURALDEEP_API_KEY=""):
+            status, reply = self.request("/api/dialog/message", data | {"person": "anna"}, token)  # профиль берётся из учётки
+            self.assertEqual((status, reply["mode"], reply["revision"]), (200, "local", 1))
+            self.assertIn("T4", reply["sources"][0]["turns"])
+            self.assertEqual(self.request("/api/dialog/message", data, token)[1], reply)
+            status, history = self.request("/api/dialog/history", data, token)
+            self.assertEqual((status, history["messages"][0]["answer"]), (200, reply["answer"]))
+            self.assertEqual(self.request("/api/dialog/message", data | {"target": "demo-1"}, token)[0], 404)
+            self.assertEqual(self.request("/api/dialog/message", data | {"message": " "}, token)[0], 400)
+            self.assertEqual(self.request("/api/dialog/message", data | {"request": str(uuid4())}, token)[0], 409)
 
     def test_entry_points(self):
         for asset in ASSETS:

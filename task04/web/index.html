@@ -688,6 +688,23 @@ select option,select optgroup{background:#1a2040;color:#eef1f8}
 }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){body[data-view=home] .tile{background:rgba(40,46,62,.78)}}
 @media(prefers-reduced-motion:reduce){body[data-view=home] .tile{transition:none}}
+/* Экономика пилота */
+#finance .tr-kpi{grid-template-columns:repeat(5,minmax(0,1fr))}
+#finance .tr-kpi b{font-size:26px}
+#finance .seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
+#finance .seg button{border:0;background:none;color:var(--mute);padding:7px 12px;border-radius:10px;font:inherit;font-weight:600;cursor:pointer}
+#finance .seg button[aria-pressed="true"]{background:rgba(255,255,255,.18);color:#fff}
+.fin-bar{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;align-items:center;gap:10px;margin:8px 0;font-size:14px}
+.fin-bar i{display:block;height:10px;border-radius:6px;background:linear-gradient(90deg,#6fb316,#b6f05a);box-shadow:0 0 12px rgba(111,179,22,.45)}
+.fin-bar b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.fin-ask form{display:flex;gap:10px;align-items:flex-end}
+.fin-ask textarea{flex:1;min-height:48px;resize:vertical;font:inherit;padding:10px 12px;border-radius:14px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.25);color:inherit}
+.fin-samples{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.fin-samples button{font:inherit;font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;cursor:pointer}
+.fin-samples button:hover{background:rgba(255,255,255,.14)}
+.fin-answer{margin-top:12px}.fin-answer h3{margin:0;font-size:16px}
+.fin-text{white-space:pre-line;font-size:15px;line-height:1.5}
+@media(max-width:800px){#finance .tr-kpi{grid-template-columns:1fr 1fr}.fin-bar{grid-template-columns:1fr auto}.fin-bar i{grid-column:1/-1;order:3}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -707,6 +724,7 @@ select option,select optgroup{background:#1a2040;color:#eef1f8}
     <button data-view="topics">Темы</button>
     <button data-view="experiments">Эксперименты</button>
     <button data-view="saved">Сохранённые <span id="savedN"></span></button>
+    <button data-view="finance">Экономика</button>
     <button data-view="goals">Цели и метрики</button>
     <button data-view="rules">Чек-лист и тарифы</button>
     </div>
@@ -775,6 +793,7 @@ select option,select optgroup{background:#1a2040;color:#eef1f8}
     </div>
   </section>
 
+  <section id="v-finance" hidden><div id="finance"></div></section>
   <section id="v-goals" hidden><div id="goals"></div></section>
 
   <section id="v-rules" hidden>
@@ -1196,12 +1215,12 @@ function render(){
     if (current) $("#sectionName").textContent = button.textContent.trim();
   }
   const contentView = tabView === "managers" ? "dash" : tabView;
-  ["home","dash","training","review","topics","experiments","saved","goals","rules"].forEach(v => $("#v-" + v).hidden = contentView !== v);
+  ["home","dash","training","review","topics","experiments","saved","finance","goals","rules"].forEach(v => $("#v-" + v).hidden = contentView !== v);
   $("#crumbs").hidden = S.view === "home";
   document.body.dataset.view = S.view;
 
   $("#crumbName").textContent = (HOME.flatMap(g => g.tiles).find(t => t.view === S.view) || {}).title || "";
-  if (contentView === "home") renderHome(); else if (contentView === "training") renderTraining(); else if (contentView === "dash") Dashboard.render({team: D.team, dialogs, analyses: S.an, showCharts: S.view === "analytics", showStaff: S.view === "managers", esc, root: $("#dash"), st: S.dash}); else if (S.view === "review") renderReview(); else if (S.view === "topics") renderTopics(); else if (S.view === "experiments") renderExperiments(); else if (S.view === "saved") renderSaved(); else if (S.view === "goals") renderGoals(); else renderRules();
+  if (contentView === "home") renderHome(); else if (contentView === "training") renderTraining(); else if (contentView === "dash") Dashboard.render({team: D.team, dialogs, analyses: S.an, showCharts: S.view === "analytics", showStaff: S.view === "managers", esc, root: $("#dash"), st: S.dash}); else if (S.view === "review") renderReview(); else if (S.view === "topics") renderTopics(); else if (S.view === "experiments") renderExperiments(); else if (S.view === "saved") renderSaved(); else if (S.view === "finance") renderFinance(); else if (S.view === "goals") renderGoals(); else renderRules();
   if (filterField && !filterField.isConnected) document.getElementById(filterField.id)?.focus({preventScroll: true});
 }
 
@@ -1216,7 +1235,8 @@ const HOME = [
     {view: "training", title: "Обучение команды", text: "Кто прошёл тренажёры и тесты, средний балл, где ошибки и чьи попытки ждут решения"}]},
   {group: "Улучшение работы", tiles: [
     {view: "topics", title: "Темы обращений", text: "Темы, где разговор чаще ломается, и что обсудить с оператором"},
-    {view: "experiments", title: "A/B-тесты подходов", text: "Проверка фраз по типам клиентов, находки сильных менеджеров, стандарты"}]},
+    {view: "experiments", title: "A/B-тесты подходов", text: "Проверка фраз по типам клиентов, находки сильных менеджеров, стандарты"},
+    {view: "finance", title: "Экономика пилота", text: "Эффект, затраты, ROI и окупаемость по сценариям; вопрос финансовому агенту"}]},
   {group: "Справочники", tiles: [
     {view: "goals", title: "Цели и метрики", text: "Главная метрика, цели, рычаги и ориентиры пилота"},
     {view: "rules", title: "Чек-лист и тарифы", text: "Критерии оценки, чек-лист организаторов, каталог тарифов с источником"}]},
@@ -1984,6 +2004,71 @@ function goalReference(key){
   });
   return `<details class="review-fold"><summary>${esc(ref.label)}</summary><dl class="goal-ref">${entries.join("")}</dl></details>`;
 }
+/* ===== Экономика пилота: снимок finance_agent и вопросы FinAgent v2 ===== */
+const FIN = {data: null, error: "", loading: false, busy: false, scenario: "base", history: []};
+const rub = v => v == null ? "—" : (Math.abs(v) >= 1e6 ? (v / 1e6).toLocaleString("ru-RU", {maximumFractionDigits: 2}) + " млн ₽" : Math.round(v).toLocaleString("ru-RU") + " ₽");
+async function loadFinance(){
+  if (FIN.loading) return;
+  FIN.loading = true; FIN.error = "";
+  try {
+    const r = await fetch("api/finance"), j = await r.json();
+    if (!r.ok) throw Error(j.error || "Не удалось загрузить расчёт");
+    FIN.data = j;
+  } catch (e) { FIN.error = e.message; }
+  FIN.loading = false;
+  if (S.view === "finance") renderFinance();
+}
+async function askFinance(question){
+  FIN.busy = true; renderFinance();
+  try {
+    const r = await fetch("api/finance/ask", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question})}), j = await r.json();
+    FIN.history.unshift(r.ok ? j : {question, mode: "error", reason: j.error || "Ошибка запроса", evidence: {}});
+  } catch (e) { FIN.history.unshift({question, mode: "error", reason: "Сервер не отвечает", evidence: {}}); }
+  FIN.busy = false;
+  if (S.view === "finance") { renderFinance(); $("#finQ")?.focus(); }
+}
+function finAnswer(a){
+  const mode = {llm: "ответ агента", unavailable: "данных недостаточно", local_fallback: "локальный режим", error: "ошибка"}[a.mode] || a.mode;
+  const refs = Object.entries(a.evidence || {});
+  const body = a.answer ? `<p class="fin-text">${esc(a.answer)}</p>`
+    : `<p class="note">${a.mode === "local_fallback" ? "LLM недоступна (" + esc(a.reason || "") + "). Ключевые показатели — в карточках выше; для ответа агента задайте NEURALDEEP_API_KEY или LLM_BASE_URL в .env." : esc(a.reason || "Нет ответа")}</p>`;
+  return `<div class="panel fin-answer"><div class="phead"><h3>${esc(a.question)}</h3><span class="pill">${esc(mode)}</span></div>${body}
+    ${refs.length ? `<details><summary>Основания расчёта · ${refs.length}</summary><ul>${refs.map(([k, v]) => `<li><code>${esc(k)}</code> ${esc(v.label || "")}${v.source ? " · " + esc(v.source) : ""}</li>`).join("")}</ul></details>` : ""}
+    ${a.tools?.length ? `<p class="note">Инструменты: ${a.tools.map(esc).join(" → ")} · запросов к модели: ${a.requests}${a.tokens?.total_tokens ? " · токенов: " + a.tokens.total_tokens : ""}</p>` : ""}</div>`;
+}
+function renderFinance(){
+  const box = $("#finance");
+  if (!FIN.data) {
+    box.innerHTML = `<div class="phead"><h2>Экономика пилота</h2></div><p class="note">${FIN.error ? esc(FIN.error) + ' <button id="finRetry">Повторить</button>' : "Считаем сценарии…"}</p>`;
+    if (!FIN.error) loadFinance(); else $("#finRetry").onclick = () => { FIN.error = ""; renderFinance(); };
+    return;
+  }
+  const F = FIN.data, sc = F.scenarios[FIN.scenario], defs = F.metricDefinitions, ce = F.callEstimates?.summary;
+  const names = {conservative: "Консервативный", base: "Базовый", optimistic: "Оптимистичный"};
+  const kpi = [[rub(sc.E_tot), "годовой эффект при полной нагрузке"], [rub(sc.C_run), "ежегодные затраты"], [rub(sc.net12), "чистый эффект первого года"],
+    [sc.roi12 == null ? "—" : sc.roi12.toLocaleString("ru-RU", {maximumFractionDigits: 2}) + "×", "ROI первого года"],
+    [sc.pb == null ? `> ${F.paybackHorizonMonths} мес.` : sc.pb + "-й мес.", "окупаемость"]];
+  const effects = ["E1", "E2", "E3", "E4", "E5"].map(k => [defs[k]?.label || k, sc[k]]), max = Math.max(...effects.map(e => e[1] || 0)) || 1;
+  const samples = ["Как изменятся годовые затраты, если аренда GPU станет 120 000 ₽ в месяц?", "Какая статья даёт самый большой эффект?", "Когда окупится внедрение в консервативном сценарии?", "Сколько выручки упущено в учебных звонках?"];
+  box.innerHTML = `<div class="phead"><div><h2>Экономика пилота</h2><span class="sub" title="${esc(F.sources.join(", "))}">Прогноз финмодели по исследованию команды · суммы за год, ₽</span></div>
+      <div class="seg" role="group" aria-label="Сценарий">${Object.keys(names).map(k => `<button type="button" data-fin-sc="${k}" aria-pressed="${k === FIN.scenario}">${names[k]}</button>`).join("")}</div></div>
+    <div class="tr-kpi">${kpi.map(([v, l]) => `<div><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join("")}</div>
+    <div class="grid"><div class="panel"><div class="phead"><h2>Из чего складывается эффект</h2></div>
+      ${effects.map(([l, v]) => `<div class="fin-bar"><span>${esc(l)}</span><i style="width:${Math.max(2, (v || 0) / max * 100)}%"></i><b>${rub(v)}</b></div>`).join("")}
+      <p class="note">Внедрение ${rub(sc.C_impl)} · затраты первого года ${rub(sc.C_y1)} · минута анализа ${sc.cost_min?.toLocaleString("ru-RU")} ₽ · эффект одной команды ${rub(sc.team_E)}</p></div>
+    <div class="panel"><div class="phead"><h2>Учебные звонки</h2></div>
+      ${ce ? `<div class="scores"><div class="score"><b>${rub(ce.pricedSubtotalRub)}</b><small>упущенная выручка по оценённым звонкам</small></div><div class="score"><b>${ce.pricedCalls} / ${ce.pricedCalls + ce.unpricedCalls}</b><small>звонков с денежной оценкой</small></div></div>
+      <p class="note">Отказ от подключения = выручка нового клиента за год, уход = ARPU × месяцы удержания. Для фактической потери нужны итоги сделок из CRM. Данные учебные.</p>` : `<p class="note">Нет оценки звонков</p>`}</div></div>
+    <div class="panel fin-ask"><div class="phead"><div><h2>Спросить финансового агента</h2><span class="sub">${F.agent.configured ? "Модель выбирает инструменты расчёта, суммы считает код" : "LLM не настроена: агент ответит в локальном режиме"}</span></div></div>
+      <form id="finForm"><textarea id="finQ" rows="2" maxlength="1000" placeholder="Например: что будет с ROI, если аренда GPU станет 120 000 ₽?" required ${FIN.busy ? "disabled" : ""}></textarea><button class="pri" ${FIN.busy ? "disabled" : ""}>${FIN.busy ? "Считаю…" : "Спросить"}</button></form>
+      <div class="fin-samples">${samples.map(q => `<button type="button" data-fin-q="${esc(q)}" ${FIN.busy ? "disabled" : ""}>${esc(q)}</button>`).join("")}</div></div>
+    ${FIN.history.map(finAnswer).join("")}`;
+  box.querySelectorAll("[data-fin-sc]").forEach(b => b.onclick = () => { FIN.scenario = b.dataset.finSc; renderFinance(); });
+  box.querySelectorAll("[data-fin-q]").forEach(b => b.onclick = () => askFinance(b.dataset.finQ));
+  $("#finForm").onsubmit = e => { e.preventDefault(); const q = $("#finQ").value.trim(); if (q) askFinance(q); };
+  $("#finQ").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("#finForm").requestSubmit(); } };
+}
+
 function renderGoals(){
   const B = D.business, rs = S.reviews.filter(r => r.competencies);
   const avg = (arr) => arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length * 10) / 10 : "—";

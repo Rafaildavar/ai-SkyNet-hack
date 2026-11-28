@@ -31,6 +31,13 @@ load_env()
 from signal_review import abtest, audio, auth, data, experiments, graph, llm, meta, voice  # noqa: E402  (после загрузки .env)
 from signal_review.evaluate import verdicts
 
+import sys  # noqa: E402
+sys.path.insert(0, str(ROOT.parent))  # finance_agent лежит в корне репозитория
+from finance_agent.agent import run_agent as finance_run  # noqa: E402
+from finance_agent.model import ROOT as FIN_ROOT  # noqa: E402
+from finance_agent.provider import ChatModel as FinanceModel  # noqa: E402
+from finance_agent.tools import FinanceTools, snapshot as finance_snapshot  # noqa: E402
+
 WEB = ROOT / "web"
 REVIEWS = ROOT / "reviews"
 REVIEWS.mkdir(exist_ok=True)
@@ -50,6 +57,23 @@ def transcript_c4(dialogs: list[dict]) -> dict:
                           "verdict": verdict})
     return {"transcripts": len(transcripts), "assessed": len(calls),
             "passed": sum(c["verdict"] == "ok" for c in calls), "calls": calls}
+
+
+def finance_team() -> dict:
+    return json.loads((ROOT / "data" / "team.json").read_text("utf-8"))
+
+
+def finance_view() -> dict:
+    """Финансовый снимок для вкладки «Экономика»: сценарии, единицы и оценка учебных звонков."""
+    report = finance_snapshot(None, finance_team())
+    report["agent"] = {"configured": FinanceModel.configured(FIN_ROOT) is not None}
+    return report
+
+
+def finance_ask(question: str) -> dict:
+    """FinAgent v2: вопрос руководителя → инструменты расчёта → ответ со ссылками на вводные."""
+    tools = FinanceTools(question, None, finance_team())
+    return finance_run(tools, FinanceModel.configured(FIN_ROOT))
 
 
 def problem_turns(analysis: dict, turns: list[dict]) -> dict:
@@ -216,6 +240,14 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(200, training_summary(u))
             except OSError:
                 return self.send_json(502, {"error": "Академия не отвечает: запустите python -m training_service"})
+        if self.path == "/api/finance":
+            u = auth.user(self.headers)
+            if not u or u["role"] == "manager":
+                return self.send_json(401, {"error": "Экономику пилота видят супервайзер и РОП"})
+            try:
+                return self.send_json(200, finance_view())
+            except (OSError, ValueError, SyntaxError) as e:
+                return self.send_json(500, {"error": f"Не удалось собрать финансовый снимок: {e}"})
         if self.path == "/api/data":
             return self.send_json(200, api_data())
         if self.path == "/api/reviews":
@@ -274,6 +306,14 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.send_json(403, {"error": str(e)})
                 except (experiments.Invalid, ValueError) as e:
                     return self.send_json(400, {"error": str(e)})
+            if self.path == "/api/finance/ask":
+                u = auth.user(self.headers)
+                if not u or u["role"] == "manager":
+                    return self.send_json(401, {"error": "Финансового агента спрашивают супервайзер и РОП"})
+                question = str(body.get("question", "")).strip()
+                if not question or len(question) > 1000:
+                    return self.send_json(400, {"error": "Введите вопрос до 1000 символов"})
+                return self.send_json(200, finance_ask(question))
             if self.path == "/api/analyze":
                 mode = body.get("mode", "local")
                 if mode not in MODES:

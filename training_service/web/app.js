@@ -594,6 +594,10 @@ async function signIn() {
         me = await signIn();
         person = me.person;
         document.body.dataset.role = me.role;
+        if (!leader()) {
+            document.body.dataset.person = person;  // профиль для учебного помощника (dialog_agent/web/chat.js)
+            $("#chat-open").hidden = false;
+        }
         if (leader()) {
             // руководители проверяют обучение в своём рабочем месте: вкладка «Команда» → «Обучение команды»
             $("#initials").textContent = me.name.split(" ").map(n => n[0]).join("").slice(0, 2);
