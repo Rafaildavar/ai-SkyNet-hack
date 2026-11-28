@@ -39,7 +39,9 @@ def guide(query):
         path = ROOT / "materials" / filename
         if path.is_file():
             files.append((key, path, "material/" + key))
-    sources = []
+    sources = [Source("grading", "Как рассчитывается итоговая оценка по критериям",
+                      "Код берёт худший вердикт по каждому затронутому критерию, учитывает его вес и переводит результат в баллы из 100. "
+                      "Полное выполнение даёт весь вес, частичное — половину, пропуск — ноль. После решения руководителя итог пересчитывается.", "history")]
     for key, path, route in files:
         title = ""
         for i, paragraph in enumerate(re.split(r"\n\s*\n", path.read_text(encoding="utf-8"))):
@@ -109,10 +111,10 @@ def finding_sources(analysis, review, route):
         context = [f'{t} · {turns[t]["role"]}: «{turns[t]["text"]}»' for t in refs if t != focus]
         if context:
             summary += "\n" + "\n".join(context) + "\n"
-        summary += f' {quote["role"]}, {focus}: «{quote["text"]}».'
+        summary += f'\n{quote["role"]}, {focus}: «{quote["text"]}»'
         annotated = decision.get("coaching") or f
         if decision.get("action") != "dismiss":
-            summary += f' {annotated["advice"]} Например: «{annotated["example"]}»'
+            summary += f'\n\n{annotated["advice"]}\nНапример: «{annotated["example"]}»'
         checks = [f'{c["label"]}: {c["answer"]} (ожидалось {c["expected"]})' for c in f.get("checks", []) if c["verdict"] != "ok"]
         if checks and status != "ok":
             summary += " Проверка полей: " + ". ".join(checks) + "."

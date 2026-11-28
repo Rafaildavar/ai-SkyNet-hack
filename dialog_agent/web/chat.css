@@ -46,4 +46,5 @@
   #academy-chat::backdrop { background: #0b172d70; }
   #chat-form { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
   #chat-open { font-size: .8rem; }
+  .workspace > .top:has(#chat-open) { flex-wrap: wrap; gap: 8px; }
 }

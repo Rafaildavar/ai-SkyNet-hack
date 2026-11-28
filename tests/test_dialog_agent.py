@@ -109,3 +109,22 @@ class ChatTests(TestCase):
         model = Model()
         self.assertEqual(self.chat(model)["mode"], "local")
         self.assertEqual(model.calls, [])
+
+    def test_quiz_only_reads_public_step_and_rejects_another_person(self):
+        run_id = str(uuid4())
+        self.store.start_quiz(dict(id=run_id, person="max", course="conditions"))
+        model = Model(dict(tool="exercise", query="задание"), dict(answer="Заполните поля.", sources=["exercise"]))
+        reply = self.chat(model, page="run", target="conditions", run=run_id, message="Что здесь нужно выбрать?")
+        self.assertEqual(reply["sources"][0]["id"], "exercise")
+        payload = json.dumps(model.calls, ensure_ascii=False)
+        for hidden in ["expected", "decisive", "followupReason", "incorrect"]:
+            self.assertNotIn(hidden, payload)
+        with self.assertRaises(KeyError):
+            self.chat(page="run", target="conditions", run=run_id, person="anna")
+
+    def test_invalid_model_plan_uses_local_tool(self):
+        for invalid in [[1], "arbitrary-tool"]:
+            model = Model(dict(tool=invalid, query=""))
+            reply = self.chat(model, thread=str(uuid4()))
+            self.assertEqual((reply["tool"], reply["mode"]), ("result", "local"))
+            self.assertEqual(reply["sources"][0]["id"], "F2")

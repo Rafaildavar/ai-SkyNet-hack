@@ -52,7 +52,9 @@ def exercise_source(store, person, course, data):
         return None, False
     q = view["question"]
     labels = ", ".join(f["label"] for f in q["fields"])
-    text = f'{view["title"]}. Вопрос {view["index"]+1} из {view["total"]}. {q["prompt"]} Поля ответа: {labels}.'
+    text = f'{view["title"]}. Вопрос {view["index"]+1} из {view["total"]}. {q["prompt"]} Заполните поля: {labels}.'
+    if any(f["kind"] in ("one", "many") for f in q["fields"]):
+        text += " Выберите ответ из предложенных вариантов."
     text += " Условия задания: " + " ".join(view["facts"])
     return Source("exercise", item["title"], text, route), "callSource" in view
 
@@ -123,7 +125,8 @@ def handle(store, data, *, history=False, model=None):
             raise Conflict("Этот номер сообщения уже использован.")
         return json.loads(row["reply"]) | {"revision": row["seq"]}
 
-    previous = next((r for r in rows if r["request"] == request), None)
+    with closing(store.connect()) as db:
+        previous = db.execute(f"SELECT * FROM dialog_messages WHERE {WHERE} AND request=?", (*key, request)).fetchone()
     if previous:
         return replay(previous)
     if expected != revision:

@@ -49,12 +49,20 @@ class State(TypedDict, total=False):
 
 def local_plan(s):
     question = s["question"].lower()
+    if s["history"] and not (REF.search(question) or CRITERION.search(question)) and re.fullmatch(
+            r"(а |и )?(ещ[её].{0,35}|подробнее.{0,20}|поясни(те)?.{0,15}|можно (короче|иначе)|другими словами)[?.! ]*", question):
+        last = s["history"][-1]
+        return last["tool"], last["query"][-300:] + " " + question
     if (s["attempt"] or s["skill"]) and (REF.search(question) or CRITERION.search(question) or
             re.search("балл|оценк|замечани|вердикт|удачн|получил|фраз|пример", question)):
         if not re.search("измени|сними|передай", question):
             return "result", question
     if s.get("exercise") and re.search("задани|вопрос|ответ|услови|шаг|сделать|заполн|выбр|здесь", question):
         return "exercise", question
+    if re.search("сколько.{0,40}попыт|количеств.{0,24}попыт", question):
+        return "progress", question
+    if re.search("рассчит|рассчиты|считает|считают|начисл", question) and re.search("оценк|балл", question):
+        return "guide", question
     for tool, pattern in RULES:
         if re.search(pattern, question):
             return tool, question
@@ -93,7 +101,7 @@ def retrieve(s):
         sources = tools.progress(s["store"], s["person"], query)
     elif tool == "result":
         sources = tools.result_sources(s["attempt"], s["skill"], s["route"])
-        refs = {r.upper().replace("Т", "T") for r in REF.findall(s["question"])}
+        refs = {r.upper().replace("Т", "T") for r in (REF.findall(s["question"]) or REF.findall(s["query"]))}
         if refs:
             sources = [src for src in sources if refs <= set(src.turns)]
         elif re.search("балл|оценк|сч[её]т", query, re.I):
@@ -151,13 +159,19 @@ def verify(s):
                 selected = cards
                 if tool == "result":
                     text = "\n\n".join(c.text for c in cards)
+                    # Официальный результат и персональное решение отображаются дословно.
+                    # Свободное пояснение помогает с общением, но не объявляет оценок.
+                    grading = r"выполн|пропуск|частичн|балл|оценк|вердикт|руководител|снят|подтвержд|зач[её]т"
+                    if (any(c.turns for c in cards) and not any("снял замечание" in c.text for c in cards)
+                            and len(answer.strip()) > 24 and not re.search(grading, answer, re.I)):
+                        text = answer.strip() + "\n\n" + text
                     if example.strip() and all("снял замечание" not in c.text for c in cards):
                         text += "\n\nЕщё один вариант: «" + example.strip(" «»") + "»"
                 else:
                     text = answer.strip()
             else:
                 mode, reason = "local", "текст модели не прошёл проверку"
-        elif ids == [] and permitted(draft.get("answer"), []) and draft["answer"].strip().endswith("?"):
+        elif tool != "result" and ids == [] and permitted(draft.get("answer"), []) and draft["answer"].strip().endswith("?"):
             selected, text = [], draft["answer"].strip()
         else:
             mode, reason = "local", "неверные ссылки модели"
