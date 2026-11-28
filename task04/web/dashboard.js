@@ -31,7 +31,8 @@
   function count(n, one, few, many) {
     return n + " " + ({one, few, many}[plural.select(n)] || many);
   }
-  const callCount = n => count(n, "звонок", "звонка", "звонков");
+  const callNoun = n => ({one: "звонок", few: "звонка", many: "звонков"}[plural.select(n)] || "звонков");
+  const callCount = n => n + " " + callNoun(n);
   const outOfCalls = n => `из ${n} ${plural.select(n) === "one" ? "звонка" : "звонков"}`;
 
   function agg(cs) {
@@ -187,14 +188,14 @@
     return [...top, ...sorted.filter(p => !top.includes(p))];
   }
 
-  function problemCard(p, total, matches, esc) {
+  function problemCard(p, matches, esc) {
     const examples = matches.get(p.key) || [];
     const link = (d, label) => `<a class="example-link" href="#review/${encodeURIComponent(d.id)}${d.turn ? "/" + encodeURIComponent(d.turn) : ""}" aria-label="${label} ${esc(d.id)} · ${esc(d.title)}${d.turn ? ", реплика " + esc(d.turn) : ""}">${label} ${esc(d.id)}</a>`;
     const [first, ...more] = examples;
     return `<article class="issue" data-problem="${esc(p.key)}">
-      <div class="issue-volume"><strong>${p.n}</strong><span>${outOfCalls(total)}</span></div>
-      <div class="issue-text"><h3>${esc(p.title)}</h3><p>${esc(p.fact)}</p></div>
-      <div class="issue-example">${first ? link(first, "Открыть пример") : '<span class="note">В расшифровках примера пока нет</span>'}</div>
+      <div class="issue-text"><h3>${esc(p.title)}</h3><p>${esc(p.fact)}</p>
+        <div class="issue-example">${first ? link(first, "Открыть пример") : '<span class="note">В расшифровках примера пока нет</span>'}</div></div>
+      <div class="issue-volume"><strong>${p.n}</strong><span>${callNoun(p.n)}</span></div>
       <details class="issue-details"><summary>${more.length ? "Ещё примеры и рекомендации" : "Рекомендации"}</summary>
         ${more.length ? `<div class="example-list">${more.map(d => link(d, "Звонок")).join("")}</div>` : ""}
         <div class="lbl">Кого касается больше всего</div><div class="tags">${p.who.map(w => `<span class="tag">${esc(w)}</span>`).join("")}</div>
@@ -385,17 +386,17 @@
       return `<details class="dept"><summary><span class="dname"><b>${esc(d.name)}</b><small>${dc.length} звонков · ${team.managers.filter(m => m.dept === d.id).length} менеджеров</small></span>
           <span class="dkpi"><span class="pillk ${da.success >= .7 ? "g" : da.success >= .55 ? "a" : "r"}">${pct(da.success)}% успех</span><span class="pillk">${f1(da.comp)} из 7</span><span class="pillk">${pct(da.closingFull)}% резюме</span></span></summary>
         <div class="rings">${ring(da.success, "Успешные звонки", C.green)}${ring(da.closingFull, "Полное резюме", C.blue)}${ring(da.c4, "Цена до согласия", C.navy)}${ring(da.engagement / 100, "Вовлечённость клиента", C.teal)}${ring(da.objOk, "Возражения по СВАТ", C.amber)}${ring(da.angryKept, "Спокойно с нервными", C.violet, da.angryN + " звонков")}</div>
-        <details class="subd" open><summary><h4>Главное в отделе: ${Math.min(3, dP.length)} проблемы</h4></summary>${dP.slice(0, 3).map(p => problemCard(p, dc.length, matches, esc)).join("")}</details>
+        <details class="subd" open><summary><h4>Главное в отделе: ${Math.min(3, dP.length)} проблемы</h4></summary>${dP.slice(0, 3).map(p => problemCard(p, matches, esc)).join("")}</details>
         <details class="subd"><summary><h4>Компетенции отдела</h4></summary>${hbars(Object.keys(KN).filter(k => da.compK[k] !== null).map(k => ({label: KN[k], v: da.compK[k], color: da.compK[k] < 4.5 ? C.red : da.compK[k] < 5.3 ? C.amber : C.green})), {max: 7, fmt: f1})}</details>
         <details class="subd" open><summary><h4>Менеджеры (сначала те, кому нужна помощь)</h4></summary>${mgrs.map(x => x.html).join("")}</details></details>`;
     }).join("");
 
     // проблемы по категориям (всё, кроме главных трёх)
     const rest = P.slice(3), cats = [...new Set(rest.map(p => p.cat))];
-    const catBlocks = cats.map(cat => { const ps = rest.filter(p => p.cat === cat); return `<details class="subd"><summary><h4>${esc(cat)} <span class="cnt">${ps.length}</span></h4></summary>${ps.map(p => problemCard(p, cs.length, matches, esc)).join("")}</details>`; }).join("");
+    const catBlocks = cats.map(cat => { const ps = rest.filter(p => p.cat === cat); return `<details class="subd"><summary><h4>${esc(cat)} <span class="cnt">${ps.length}</span></h4></summary>${ps.map(p => problemCard(p, matches, esc)).join("")}</details>`; }).join("");
 
     root.innerHTML = `${heading}
-      <section class="priorities" aria-label="Приоритетные проблемы">${P.slice(0, 3).map(p => problemCard(p, cs.length, matches, esc)).join("") || '<p>В выбранной сводке проблем нет.</p>'}</section>
+      <section class="priorities" aria-label="Приоритетные проблемы">${P.slice(0, 3).map(p => problemCard(p, matches, esc)).join("") || '<p>В выбранной сводке проблем нет.</p>'}</section>
       ${rest.length ? `<details class="other-issues"><summary>Все остальные проблемы · ${rest.length}</summary>${catBlocks}</details>` : ""}
       <div class="summary-head"><h2>Показатели команды</h2><a class="example-link" href="#analytics">Аналитика · 19 графиков</a></div>
       <p class="note">Показатели за ${esc(period)}. ${esc(comparison)}</p>

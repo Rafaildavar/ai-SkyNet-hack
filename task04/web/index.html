@@ -230,17 +230,16 @@ button.lnk:hover,button.tag:hover{text-decoration-thickness:2px}
 .home-head p b{color:var(--ink)}
 .home-head .filters label{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 .priorities{background:var(--card);border:1px solid var(--line);border-radius:14px;padding-inline:20px}
-.issue{display:grid;grid-template-columns:minmax(80px,105px) minmax(0,1fr) minmax(140px,auto);gap:0 20px;padding:16px 0;align-items:start}
+.issue{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 20px;padding:16px 0;align-items:start}
 .issue+.issue{border-top:1px solid var(--line)}
-.issue-volume{grid-row:span 2;display:grid;align-content:start;font-variant-numeric:tabular-nums}
+.issue-volume{display:grid;text-align:end;font-variant-numeric:tabular-nums}
 .issue-volume strong{font-size:28px;line-height:1.15}
 .issue-volume span,.issue-text p,.issue-details summary,.issue-example .note{font-size:13px;color:var(--mute)}
 .issue-text h3{font-size:18px;line-height:1.35;margin:0}
 .issue-text p{margin:4px 0}
-.issue-example{align-self:start}
 .example-link{display:inline-block;padding-block:5px;color:var(--ink);font-size:14px;font-weight:650;text-decoration:underline;text-underline-offset:4px}
 .example-link:hover{color:var(--brand2)}
-.issue-details{grid-column:2 / -1}
+.issue-details{grid-column:1/-1}
 .issue-details summary,.other-issues>summary,.chart-group>summary{cursor:pointer}
 .issue-details summary{width:fit-content;padding-block:4px}
 .issue-details .lbl{margin-top:12px}
@@ -263,10 +262,8 @@ button.lnk:hover,button.tag:hover{text-decoration-thickness:2px}
   .home-head .filters{display:grid;grid-template-columns:4fr 5fr;width:100%}
   .home-head .filters :is(label,select){width:100%;min-width:0}
   .priorities{padding-inline:14px}
-  .issue{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
-  .issue-text{grid-area:1/1}.issue-volume{grid-area:1/2;text-align:right}
+  .issue{gap:2px 12px}
   .issue-volume strong{font-size:24px}.issue-volume span{font-size:12px}
-  .issue-example,.issue-details{grid-column:1/-1}
   .issue-text h3{font-size:16px}.issue-text p{margin-block:4px}
 }
 
