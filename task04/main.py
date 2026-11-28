@@ -13,6 +13,7 @@ from email.message import EmailMessage
 from email.utils import formataddr
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 ROOT = Path(__file__).resolve().parent
 
@@ -27,7 +28,7 @@ def load_env(path: Path = ROOT / ".env") -> None:
 
 load_env()
 
-from signal_review import abtest, audio, data, graph, llm, meta, voice  # noqa: E402  (после загрузки .env)
+from signal_review import abtest, audio, data, experiments, graph, llm, meta, voice  # noqa: E402  (после загрузки .env)
 from signal_review.evaluate import verdicts
 
 WEB = ROOT / "web"
@@ -89,9 +90,11 @@ def problem_turns(analysis: dict, turns: list[dict]) -> dict:
 
 def api_data() -> dict:
     cat, tw = data.catalog(), data.topics_week()
-    ds = []
+    ds, pres = [], {}
     for d in data.dialogs(include_experiments=True):
         pre = meta.analyze(d, "local")  # предварительный локальный разбор для ленты «по исключениям»
+        pres[d["id"]] = pre
+        experiments.ingest(d, pre)  # разобранный звонок сам попадает в идущие A/B-тесты по своему типу клиента
         ds.append({k: d[k] for k in ("id", "title", "operator", "date", "channel", "turns")} |
                   {"recorded": bool(d.get("audio")),
                    "pre": {"topic": pre["topic"], "topicUncertain": pre["topicUncertain"], "findings": pre["findings"],
@@ -103,6 +106,7 @@ def api_data() -> dict:
         "promoRules": cat["promoRules"], "sourceNote": cat["source"],
         "topics": tw["topics"], "week": tw["week"],
         "experiments": [abtest.summarize(e) for e in data.load("experiments.json")["experiments"]],
+        "abtests": experiments.state(pres),
         "dialogs": ds,
         "llm": {"configured": llm.configured(), "model": llm.model_name() if llm.configured() else None},
         "checklist": data.checklist(), "business": data.load("business.json"), "audio": audio.available(),
@@ -172,6 +176,9 @@ class Handler(SimpleHTTPRequestHandler):
         return self.client_address[0] in ("127.0.0.1", "::1")
 
     def do_GET(self):
+        if self.path.startswith("/api/ab/today"):
+            q = parse_qs(urlparse(self.path).query)
+            return self.send_json(200, experiments.today(q.get("manager", [""])[0], q.get("day", [None])[0]))
         if self.path == "/api/data":
             return self.send_json(200, api_data())
         if self.path == "/api/reviews":
@@ -189,6 +196,16 @@ class Handler(SimpleHTTPRequestHandler):
             return self.transcribe()
         try:
             body = self.read_json()
+            m = re.fullmatch(r"/api/ab(?:/(AB-\d{3})/(start|finish))?", self.path)
+            if m:
+                try:
+                    if not m.group(1):
+                        return self.send_json(200, experiments.create(body))
+                    return self.send_json(200, (experiments.start if m.group(2) == "start" else experiments.finish)(m.group(1), body))
+                except experiments.Forbidden as e:
+                    return self.send_json(403, {"error": str(e)})
+                except (experiments.Invalid, ValueError) as e:
+                    return self.send_json(400, {"error": str(e)})
             if self.path == "/api/analyze":
                 mode = body.get("mode", "local")
                 if mode not in MODES:
@@ -207,6 +224,8 @@ class Handler(SimpleHTTPRequestHandler):
                         d["audio"] = au
                 analysis = graph.run(d, mode)
                 analysis["problemTurns"] = problem_turns(analysis, d["turns"])
+                if body.get("dialogId"):
+                    experiments.ingest(d, analysis)
                 return self.send_json(200, analysis)
             if self.path == "/api/send-mail":
                 if not self.mail_allowed():

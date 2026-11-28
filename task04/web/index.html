@@ -181,6 +181,9 @@ a.pill{color:var(--link-ink);text-decoration:underline}
 .exp-track{display:block;height:6px;background:var(--line);border-radius:3px;margin:6px 0 12px}.exp-track i{display:block;height:100%;border-radius:inherit;background:var(--brand2)}
 .exp-variants blockquote{margin:6px 0;color:var(--ink);font-size:14px}
 .exp-variants .review-link{font-size:14px}
+.ab-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 28px}.ab-form :is(input,select,textarea){width:100%;padding:8px;border:1px solid var(--control-line);border-radius:6px;background:var(--card);margin:4px 0 10px}
+.ab-form label{font-size:14px;font-weight:600}.ab-sched td{text-align:center;min-width:34px}.ab-sched td.b{background:var(--soft);font-weight:700}.ab-err{color:var(--status-miss)}.ab-warn{color:var(--status-warn)}
+@media(max-width:820px){.ab-grid{grid-template-columns:1fr}}
 .experiment-counts{width:auto;font-variant-numeric:tabular-nums}.experiment-counts :is(th,td){padding-inline:10px}
 .goal-metric summary{cursor:pointer;margin-top:8px}.goal-metric p{max-width:75ch}
 .goal-entry{border-bottom:1px solid var(--line);background:var(--card)}
@@ -543,8 +546,9 @@ button.lnk:hover,button.tag:hover{text-decoration-thickness:2px}
   </section>
 
   <section id="v-experiments" hidden>
-    <div class="phead"><h2>A/B-тесты подходов</h2><span class="sub">Учебные данные</span></div>
-    <div id="expList"></div>
+    <div class="phead"><h2>A/B-тесты подходов по типам клиентов</h2><span class="sub">Учебные данные</span></div>
+    <div id="abRoot"></div>
+    <details class="review-fold"><summary>Учебные примеры прошлой версии: z-тест и бандит для ИИ-менеджера</summary><div id="expList"></div></details>
   </section>
 
   <section id="v-saved" hidden>
@@ -1252,7 +1256,109 @@ function experimentManagers(variants){
     <p class="note">Сравнение внутри каждого менеджера учитывает различия в их исходной конверсии. Для оценки влияния интонации и вовлечённости нужны измерения этих признаков в каждом звонке.</p></details>`;
 }
 
+const AB_ST = {collecting: "partial", b_wins: "ok", a_wins: "miss", no_diff: "partial", guardrail: "miss"};
+const AB_EX = {draft: "черновик", running: "идёт", finished: "завершён"};
+const pct = v => v == null ? "—" : percent.format(v), pp = v => v == null ? "—" : difference(v);
+const pv = v => v == null ? "" : v < 0.001 ? "p < 0,001" : "p = " + v.toLocaleString("ru-RU");
+let AB_ORIGIN = null;
+
+async function abReload(){ D.abtests = (await (await fetch("api/data")).json()).abtests; renderAB(); }
+async function abPost(url, body){
+  const r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+const abWho = () => ({role: $("#abRole").value, author: $("#abName").value.trim() || ($("#abRole").value === "rop" ? "РОП" : "Супервайзер")});
+
+function abTest(e){
+  const A = e.analysis, a = A.arms, sc = e.schedule, ps = e.passportView;
+  const row = (t, k, rate) => `<tr><th scope="row">${t}</th><td>${a.A[k]}${rate ? " · " + pct(a.A.rates[k]) : ""}</td><td>${a.B[k]}${rate ? " · " + pct(a.B.rates[k]) : ""}</td></tr>`;
+  const chk = e.checks;
+  return `<article class="experiment"><div class="ftop"><span class="pill p-${e.status === "draft" ? "check" : AB_ST[A.status]}">${e.status === "draft" ? "Черновик" : esc(A.verdict)}</span><span class="sub">${esc(e.id)} · ${e.segmentNames.map(esc).join(", ")} · ${AB_EX[e.status]}</span></div>
+    <h3>${esc(e.title)}</h3>
+    ${e.origin ? `<p class="note">Фраза менеджера ${esc(e.origin.manager)}: ${esc(e.origin.eligibility.why)}. Автор в тесте не участвует.</p>` : ""}
+    ${e.sim ? `<p class="note">${esc(e.sim.note)}: +${Math.round(e.sim.trueEffect * 100)} п.п. для звонков, где фразу сказали.</p>` : ""}
+    <div class="exp-variants"><div><strong>A · контроль</strong><p>${esc(e.variants.A.text)}</p></div><div><strong>B · проверяем</strong><blockquote>${esc(e.variants.B.phrase)}</blockquote></div></div>
+    ${chk ? `${chk.errors.map(x => `<p class="ab-err">✕ ${esc(x)}</p>`).join("")}${chk.warnings.map(x => `<p class="ab-warn">! ${esc(x)}</p>`).join("")}
+      ${chk.errors.length ? "" : `<p class="ab-warn" style="color:var(--status-ok)">✓ Дизайн проверен: ${chk.plannedPerArm} звонков на вариант при нужных ${chk.needPerArm}</p>`}
+      <div class="acts"><button class="pri" data-ab-start="${esc(e.id)}"${chk.errors.length ? " disabled" : ""}>Запустить тест</button></div>` : ""}
+    ${e.status !== "draft" ? `<div class="ab-grid"><div><div class="scroll"><table class="experiment-counts"><caption class="note">Воронка по вариантам</caption><thead><tr><th></th><th>A</th><th>B</th></tr></thead><tbody>
+      ${row("Звонков этого типа", "n")}${row("Фраза B сказана", "applied", 1)}${row("Итог: " + esc(e.metricName.split(".")[0].toLowerCase()), "success", 1)}${row("Клиент раздражён (защитная)", "guardrail", 1)}</tbody></table></div></div>
+      <div><div class="scroll"><table class="experiment-counts"><caption class="note">Оценки</caption><tbody>
+      <tr><th scope="row">Главная: все, кому назначен вариант, внутри менеджера и цикла</th><td><b>${pp(A.itt.diff)}</b>${A.itt.ci ? ` <span class="note">[${pp(A.itt.ci[0])}; ${pp(A.itt.ci[1])}], ${pv(A.itt.p)}</span>` : ""}</td></tr>
+      <tr><th scope="row">Эффект самой фразы (главная / разница в применении ${pp(A.appliedGap)})</th><td>${pp(A.phraseEffect)}</td></tr>
+      <tr><th scope="row" class="note">Только где сказали — справочно, завышена</th><td class="note">${pp(A.perProtocol)}</td></tr>
+      <tr><th scope="row">Раздражение B − A</th><td>${pp(A.guardrailTest.diff)}${A.guardrailTest.p != null ? ` <span class="note">${pv(A.guardrailTest.p)}</span>` : ""}</td></tr>
+      <tr><th scope="row">Собрано / нужно на вариант</th><td>${A.havePerArm} / ${A.needPerArm}</td></tr></tbody></table></div>
+      ${A.warnings.map(w => `<p class="ab-warn">! ${esc(w)}</p>`).join("")}</div></div>` : ""}
+    ${ps ? `<details class="review-fold"><summary>Паспорт теста${e.status === "draft" ? " (зафиксируется при запуске)" : ""}</summary><dl>${[["Гипотеза", ps.hypothesis], ["Кто клиенты", ps.who], ["Что сравниваем", "A: " + ps.control + " · B: " + ps.treatment], ["Главная метрика", ps.metric], ["Защитная метрика", ps.guardrail], ["Как определяем, что фразу сказали", ps.applied], ["Как делим", ps.unit], ["База", ps.baseline], ["Объём", ps.size], ["Даты", ps.dates], ["Правило решения", ps.decision], ["Откуда данные", ps.sources]].map(([k, v]) => `<dt><b>${k}</b></dt><dd>${esc(v)}</dd>`).join("")}</dl></details>` : ""}
+    ${sc.days.length ? `<details class="review-fold"><summary>Расписание: кто в каком варианте</summary><div class="scroll"><table class="experiment-counts ab-sched"><thead><tr><th>Менеджер</th>${sc.days.map(d => `<th>${d.slice(8)}.${d.slice(5, 7)}</th>`).join("")}</tr></thead><tbody>${sc.rows.map(r => `<tr><th scope="row">${esc(r.manager)}</th>${r.arms.map(x => `<td class="${x === "B" ? "b" : ""}">${x}</td>`).join("")}</tr>`).join("")}</tbody></table></div></details>` : ""}
+    ${e.status !== "draft" ? `<details class="review-fold"><summary>По менеджерам</summary><div class="scroll"><table class="experiment-counts"><thead><tr><th>Менеджер</th><th>A: итог</th><th>B: итог</th><th>B: говорит фразу</th></tr></thead><tbody>${A.managers.map(m => `<tr><th scope="row">${esc(m.manager)}</th><td>${pct(m.A.success)} · ${m.A.n}</td><td>${pct(m.B.success)} · ${m.B.n}</td><td class="${m.B.applied != null && m.B.applied < 0.5 ? "ab-err" : ""}">${pct(m.B.applied)}</td></tr>`).join("")}</tbody></table></div><p class="note">Кто редко говорит фразу, тому нужна тренировка. Это не повод считать фразу плохой.</p></details>` : ""}
+    ${A.examples.length ? `<details class="review-fold"><summary>Как фразу сказали в звонках · ${A.examples.length}</summary><ul>${A.examples.map(x => `<li><a class="review-link" href="${esc(reviewHash(x.call, x.turn))}">${esc(x.manager)} · ${esc(x.call)}</a> — ${esc(x.quote)}</li>`).join("")}</ul></details>` : ""}
+    <details class="review-fold"><summary>Журнал</summary><ul>${(e.log || []).map(l => `<li class="note">${esc(l.at.replace("T", " "))} · ${esc(l.who)}: ${esc(l.action)}</li>`).join("")}</ul></details>
+    ${e.status === "running" ? `<div class="acts"><button data-ab-finish="${esc(e.id)}">Завершить и записать итог</button></div>` : ""}</article>`;
+}
+
+function abForm(AB){
+  const segOpts = Object.entries(AB.segments).map(([k, v]) => `<option value="${k}">${esc(v.name)}</option>`).join("");
+  return `<details class="review-fold" id="abNew"><summary>Новый тест</summary><div class="ab-form">
+    <p class="note">Заводят и запускают тесты супервайзер или РОП. Перед запуском система проверит фразу по каталогу, гипотезу, число менеджеров, объём выборки и пересечение с другими тестами.</p>
+    <label>Тип клиента<select id="abSeg">${segOpts}</select></label><div id="abOffers"></div>
+    <label>Название<input id="abTitle"></label>
+    <label>Гипотеза: почему подход должен сработать<textarea id="abHyp" rows="2"></textarea></label>
+    <label>Вариант A, контроль<input id="abCtl" placeholder="как работаем сейчас"></label>
+    <label>Вариант B: фраза дословно, как её скажет менеджер<textarea id="abPhrase" rows="2"></textarea></label>
+    <label>Ключевые слова через запятую, если фразу можно сказать своими словами<input id="abKw"></label>
+    <div class="ab-grid"><label>Минимальный эффект, п.п.<input id="abMde" type="number" value="10" min="2" max="40"></label><label>Звонков в день на менеджера<input id="abCpd" type="number" value="100"></label>
+    <label>Блок, дней<select id="abBlk"><option>2</option><option>3</option><option>1</option></select></label><label>Длительность, дней<input id="abDays" type="number" value="8"></label></div>
+    <p class="note" id="abOrig" hidden></p><div class="acts"><button class="pri" id="abCreate">Создать черновик</button></div><p id="abMsg" class="note"></p></div></details>`;
+}
+
+function abOffers(){
+  const seg = D.abtests.segments[$("#abSeg").value];
+  const label = {confirmed: "условие SkyNet", technique: "приём разговора", idea: "идея — подтвердить у SkyNet"};
+  $("#abOffers").innerHTML = `<ul>${seg.offers.map((o, i) => `<li>${o.status === "idea" ? `<span class="note">${esc(o.text)}</span>` : `<button class="lnk" data-ab-offer="${i}">${esc(o.text)}</button>`} <span class="note">· ${label[o.status]} · ${esc(o.source)}</span></li>`).join("")}</ul>`;
+}
+
+function renderAB(){
+  const AB = D.abtests;
+  const inn = AB.innovations;
+  $("#abRoot").innerHTML = `<p class="note">Скрипт целиком не тестируем: менеджеры выполняют его частично. Тестируем один подход для одного типа клиента. Каждый менеджер работает в обоих вариантах блоками по 2–3 дня, звонки попадают в тест сами после разбора.</p>
+    <div class="acts" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span>Я:</span><select id="abRole" style="width:auto;padding:8px;border:1px solid var(--control-line);border-radius:6px"><option value="supervisor">супервайзер</option><option value="rop">РОП</option></select><input id="abName" placeholder="Имя" style="width:220px;padding:8px;border:1px solid var(--control-line);border-radius:6px"></div>
+    ${AB.experiments.map(abTest).join("")}
+    ${abForm(AB)}
+    <details class="review-fold"><summary>Находки менеджеров · ${inn.length}</summary><p class="note">Сильные фразы из успешных звонков, которых нет у других менеджеров. Одна удачная фраза ничего не доказывает: проверяем её тестом на других, автор в тесте не участвует, победа засчитывается ему. Звонки, где полная цена не названа до согласия, сюда не попадают.</p>
+      <div class="scroll"><table class="experiment-counts"><thead><tr><th>Менеджер</th><th>Фраза</th><th>Где</th><th>Тип клиента</th><th></th></tr></thead><tbody>${inn.map((x, i) => `<tr><th scope="row">${esc(x.manager)}<div class="note ${x.eligible ? "" : "ab-err"}">${esc(x.why)}</div></th><td><a class="review-link" href="${esc(reviewHash(x.call, x.turn))}">${esc(x.phrase)}</a></td><td class="note">${esc(x.where)}</td><td>${esc(x.segmentName)}</td><td>${x.inTests ? '<span class="note">уже в тесте</span>' : x.eligible ? `<button data-ab-inn="${i}">Проверить тестом</button>` : '<span class="note">показатели ниже медианы</span>'}</td></tr>`).join("")}</tbody></table></div></details>
+    <details class="review-fold"><summary>Сколько дней нужно тесту</summary><p class="note">12 менеджеров × 100 звонков в день, эффект +10 п.п., фразу говорят в 70% звонков. Доля типа клиента и текущий успех — из учебной выборки команды.</p><div class="scroll"><table class="experiment-counts"><thead><tr><th>Тип клиента</th><th>Доля в своём отделе</th><th>Успех сейчас</th><th>Нужно на вариант</th><th>Дней</th></tr></thead><tbody>${AB.plan.map(r => `<tr><th scope="row">${esc(r.name)}</th><td>${pct(r.share)}</td><td>${pct(r.baseline)}</td><td>${r.needPerArm}</td><td>${r.days}</td></tr>`).join("")}</tbody></table></div><p class="note">Если фразу говорят вдвое реже, тест идёт примерно вчетверо дольше.</p></details>
+    <details class="review-fold"><summary>Стандарты и вклад менеджеров</summary>${AB.standards.length ? `<ul>${AB.standards.map(x => `<li>${esc(AB.segments[x.segment].name)}: «${esc(x.phrase)}» · ${esc(x.exp)} · ${pp(x.effect)}${x.author ? " · автор " + esc(x.author) : ""}</li>`).join("")}</ul>` : '<p class="note">Пока нет: стандартом становится победитель завершённого теста.</p>'}
+      ${AB.credits.map(c => `<p>${esc(c.manager)}: ${esc(c.text)}</p>`).join("")}</details>`;
+  abOffers();
+}
+
+document.addEventListener("change", ev => { if (ev.target.id === "abSeg") abOffers(); });
+document.addEventListener("click", async ev => {
+  const t = ev.target.closest("[data-ab-start],[data-ab-finish],[data-ab-offer],[data-ab-inn],#abCreate");
+  if (!t) return;
+  try {
+    if (t.dataset.abStart) { await abPost(`api/ab/${t.dataset.abStart}/start`, abWho()); return abReload(); }
+    if (t.dataset.abFinish) { const e = await abPost(`api/ab/${t.dataset.abFinish}/finish`, abWho()); alert("Итог: " + e.result.verdict); return abReload(); }
+    if (t.dataset.abOffer) { const o = D.abtests.segments[$("#abSeg").value].offers[+t.dataset.abOffer]; $("#abTitle").value = o.text[0].toUpperCase() + o.text.slice(1); $("#abPhrase").focus(); return; }
+    if (t.dataset.abInn) {
+      const x = D.abtests.innovations[+t.dataset.abInn]; AB_ORIGIN = x; $("#abNew").open = true;
+      $("#abSeg").value = x.segment; abOffers(); $("#abTitle").value = `Фраза ${x.manager}: ${x.where}`; $("#abPhrase").value = x.phrase;
+      $("#abHyp").value = `У ${x.manager} фраза сработала в звонке ${x.call} (${x.where}). Проверяем, поднимет ли она итог у других менеджеров`;
+      $("#abOrig").hidden = false; $("#abOrig").textContent = `Автор: ${x.manager}. В тесте не участвует, победа засчитается ему.`; $("#abNew").scrollIntoView({behavior: "smooth"}); return;
+    }
+    const e = await abPost("api/ab", {...abWho(), segments: [$("#abSeg").value], title: $("#abTitle").value, hypothesis: $("#abHyp").value, control: $("#abCtl").value,
+      phrase: $("#abPhrase").value, keywords: $("#abKw").value.split(","), minEffect: (+$("#abMde").value || 10) / 100, callsPerDay: +$("#abCpd").value || 100,
+      blockDays: +$("#abBlk").value, days: +$("#abDays").value, originManager: AB_ORIGIN?.manager || null, originCall: AB_ORIGIN?.call || null});
+    AB_ORIGIN = null; await abReload(); $("#abNew").open = true; $("#abMsg").textContent = `${e.id} создан. Проверка дизайна — в карточке теста выше, запуск после неё.`;
+  } catch (err) { if ($("#abMsg")) $("#abMsg").textContent = "✕ " + err.message; alert(err.message); }
+});
+
 function renderExperiments(){
+  renderAB();
   $("#expList").innerHTML = D.experiments.map(e => {
     const t = e.test, cls = e.status.startsWith("есть") ? "ok" : "partial";
     return `<article class="experiment"><div class="ftop"><span class="pill p-${cls}">${esc(e.status)}</span><span class="sub">${esc(e.audience)} · ${esc(e.topic)}</span></div>

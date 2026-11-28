@@ -12,3 +12,6 @@ reviews/*.json
 pipeline_report.md
 eval_out/
 e2e_out/
+
+experiments/*.json
+experiments/*.tmp
