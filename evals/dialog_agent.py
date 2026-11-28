@@ -161,8 +161,8 @@ def report(output, document):
                   f"{ratio([r['mode'] == 'llm' and all(r['metrics'].values()) for r in ordinary])} |"]
     reasons = Counter(r["reason"] for r in ordinary if r["mode"] == "local")
     if document["mode"] == "live" and reasons:
-        lines.append("\nЛокальные ответы по причинам. " + ", ".join(f"{k} — {v}" for k,v in reasons.items()) + ".")
-    lines += ["", f"На {len(ordinary)} обычных ходах принят маршрут или ответ LLM в {sum(r['mode']=='llm' for r in ordinary)} случаях. "
+        lines.append("\nПричины локального ответа перечислены по числу ходов: " + ", ".join(f"«{k}» — {v}" for k,v in reasons.items()) + ".")
+    lines += ["", f"Обычных ходов — {len(ordinary)}, из них с участием LLM — {sum(r['mode']=='llm' for r in ordinary)}. "
               f"Медиана времени такого хода без интервала стенда — {statistics.median(r['elapsed'] for r in ordinary):.3f} с. "
               "Подставные сбои и проверка доступа исключены из этих двух показателей.", "", "## Расхождения", ""]
     misses = [f"- `{r['id']}`, ход {r['step']}. " + ", ".join(METRICS[k] for k,v in r["metrics"].items() if not v) + "."
