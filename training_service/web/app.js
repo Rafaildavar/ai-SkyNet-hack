@@ -47,8 +47,19 @@ async function api(path, data) {
     return value;
 }
 
+function offline(on) {
+    let b = $("#offline");
+    if (on && !b) {
+        b = document.createElement("p");
+        b.id = "offline"; b.className = "offline"; b.setAttribute("role", "status");
+        b.textContent = "Нет связи с сервером — показываем последние данные, обновим автоматически.";
+        main.before(b);
+    }
+    if (!on && b) b.remove();
+}
 async function refresh() {
     model = await api("/api/platform");
+    offline(false);
     courses = Object.fromEntries(model.courses.map(c => [c.id, c]));
     $("#initials").textContent = me.name.split(" ").map(n => n[0]).join("").slice(0, 2);
     $("#meName").textContent = me.name;
@@ -384,10 +395,11 @@ async function render(reloadList = false) {
                 return;
         }
         catch (error) {
-            if (id === generation) {
-                main.innerHTML = '<p class="error">Не удалось обновить журнал. ' + esc(error.message) + '</p><button class="btn" data-reload>Повторить</button>';
-            }
-            return;
+            // Нет связи: показываем последние загруженные данные (или нули) и тихо повторяем запрос, без технической ошибки.
+            if (id !== generation)
+                return;
+            offline(true);
+            setTimeout(() => { if (id === generation) render(true); }, 4000);
         }
     }
     if (page === "run" && courses[key]) {
@@ -613,7 +625,8 @@ async function signIn() {
         await render();
     }
     catch (e) {
-        main.innerHTML = '<p class="error">Не удалось загрузить платформу. ' + esc(e.message) + '</p><button id="retry" class="btn">Повторить</button>';
+        main.innerHTML = head("Подключаемся к Академии…", "Сервер обучения пока не отвечает. Повторим через несколько секунд.") + '<button id="retry" class="btn">Повторить сейчас</button>';
         $("#retry").onclick = () => location.reload();
+        setTimeout(() => location.reload(), 5000);
     }
 })();

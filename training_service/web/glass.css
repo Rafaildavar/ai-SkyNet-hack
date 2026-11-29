@@ -132,3 +132,4 @@ body:has(#academy-chat.chat-full[open]) #chat-open { display: none; }
 .score-hc small { color: var(--muted); text-shadow: none; }
 main:focus, main:focus-visible { outline: none; }
 main { padding-bottom: 96px; }
+.offline { margin: 12px 24px 0; padding: 10px 16px; border-radius: 14px; font-size: 14px; color: #ffd27a; background: rgba(242,161,0,.14); box-shadow: inset 0 0 0 1px rgba(242,161,0,.3); }
