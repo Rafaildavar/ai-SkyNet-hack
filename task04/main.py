@@ -193,6 +193,12 @@ def training_summary(u: dict) -> dict:
 
 
 class Handler(SimpleHTTPRequestHandler):
+    def end_headers(self):
+        # интерфейс меняется часто: браузер всегда берёт свежие index.html, js и css, фото и шрифты кэшируются
+        if not self.path.split("?")[0].endswith((".jpg", ".png", ".woff2")):
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(WEB), **kw)
 
