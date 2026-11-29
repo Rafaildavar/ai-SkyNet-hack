@@ -626,7 +626,13 @@ body .top .sub{color:rgba(255,255,255,.75)}
   -webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%)}
 :where(.card,.f,.final,.blk,.topic-list,.priorities,.chart-group,.dept,.script-compare,.exp-variants,.panel){
   border:1px solid rgba(255,255,255,.14) !important;border-radius:22px !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 14px 34px rgba(0,0,0,.22)}
-.panel{background:var(--card)}
+.panel{background:var(--card);padding:18px 22px 20px !important;border-top:1px solid rgba(255,255,255,.14) !important}
+/* блоки не слипаются: расстояние между соседними стеклянными блоками */
+:where(.panel,.grid,.tr-kpi,.card,.dept,.chart-group,.priorities,.script-compare,.tr-table)+:where(.panel,.grid,.tr-kpi,.card,.dept,.chart-group,.priorities,.script-compare,.phead){margin-top:18px}
+.grid{gap:20px}.grid>*,.tr-kpi>*{margin-top:0 !important}
+.fin-bar{padding:4px 8px;margin:4px -8px}
+.fin-ex>summary.fin-bar{padding:8px 10px;margin:2px -10px}
+#finance .phead{margin-bottom:14px}
 button{border-radius:12px;border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.08)}
 button:where(:enabled:hover){background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.4)}
 button.pri{color:#050d33}
@@ -669,6 +675,12 @@ a{color:var(--link-ink)}
 .tr-dec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}.tr-dec label{display:grid;gap:4px;font-size:13px;color:var(--mute)}.tr-dec .tr-wide{grid-column:1/-1}.tr-dec [hidden]{display:none}
 .tr-err{margin:0;color:var(--status-miss);min-height:1em}
 @media(max-width:800px){.tr-kpi{grid-template-columns:1fr 1fr}.tr-cmp,.tr-dec{grid-template-columns:1fr}}
+/* экономика: раскрывающаяся расшифровка статьи */
+.fin-ex>summary{list-style:none;cursor:pointer;border-radius:10px}.fin-ex>summary::-webkit-details-marker{display:none}
+.fin-ex>summary:hover{background:rgba(255,255,255,.05)}.fin-ex[open]>summary{background:rgba(255,255,255,.07)}
+.fin-ex-body{padding:8px 4px 14px}.fin-steps{margin:6px 0 12px;padding-left:20px;display:grid;gap:6px;font-size:14px}
+.fin-steps .fin-v{white-space:nowrap;font-weight:700;color:#fff;margin-left:6px}.fin-ex td small{display:block;color:var(--mute);font-size:11.5px}
+.fin-ex td.note{font-size:13px;max-width:46ch}
 /* выпадающие списки — стекло с мягкой стрелкой */
 select,#modeSel,.filters select{appearance:none;-webkit-appearance:none;color:var(--ink);border:1px solid rgba(255,255,255,.22) !important;border-radius:14px !important;
   background:rgba(255,255,255,.09) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23dfe6f5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E") right 12px center/12px no-repeat !important;
@@ -2052,6 +2064,23 @@ function finAnswer(a){
     ${refs.length ? `<details><summary>Основания расчёта · ${refs.length}</summary><ul>${refs.map(([k, v]) => `<li><code>${esc(k)}</code> ${esc(v.label || "")}${v.source ? " · " + esc(v.source) : ""}</li>`).join("")}</ul></details>` : ""}
     ${a.tools?.length ? `<p class="note">Инструменты: ${a.tools.map(esc).join(" → ")} · запросов к модели: ${a.requests}${a.tokens?.total_tokens ? " · токенов: " + a.tokens.total_tokens : ""}</p>` : ""}</div>`;
 }
+// «Как посчитано»: цепочка формул от вводных к статье эффекта и сами вводные с обоснованием (docs/finance)
+function finNum(v, unit){
+  if (v == null) return "—";
+  if (/^доля/.test(unit || "")) return (v * 100).toLocaleString("ru-RU", {maximumFractionDigits: 2}) + "%";
+  if (unit === "₽" || /₽/.test(unit || "")) return Math.round(v).toLocaleString("ru-RU") + " " + unit;
+  return (Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 100) / 100).toLocaleString("ru-RU") + (unit ? " " + unit : "");
+}
+function finExplain(key, label, value, max){
+  const ex = FIN.data.explain?.[key], sc = FIN.scenario;
+  const bar = `<span>${esc(label)}</span><i style="width:${Math.max(2, (value || 0) / max * 100)}%"></i><b>${rub(value)}</b>`;
+  if (!ex) return `<div class="fin-bar">${bar}</div>`;
+  const steps = ex.steps.map(st => `<li><b>${esc(st.label)}</b> = ${esc(st.formula)} <span class="fin-v">${/^E\d|rev|full|cost|C_/.test(st.id) ? rub(st.values[sc]) : finNum(st.values[sc])}</span></li>`).join("");
+  const inputs = Object.entries(ex.inputs).map(([id, x]) => `<tr><td><code>${esc(id)}</code> ${esc(x.label)}<small>${esc(x.kind)}</small></td><td class="n">${esc(finNum(x.values[sc], x.unit))}</td><td class="note">${esc(x.why)}</td></tr>`).join("");
+  return `<details class="fin-ex"><summary class="fin-bar">${bar}</summary>
+    <div class="fin-ex-body"><div class="lbl">Как посчитано · ${esc({conservative: "консервативный", base: "базовый", optimistic: "оптимистичный"}[sc])} сценарий</div><ol class="fin-steps">${steps}</ol>
+    <div class="lbl">Вводные</div><div class="scroll"><table class="stack"><thead><tr><th>Вводная</th><th>Значение</th><th>Откуда</th></tr></thead><tbody>${inputs}</tbody></table></div></div></details>`;
+}
 function renderFinance(){
   const box = $("#finance");
   if (!FIN.data) {
@@ -2070,7 +2099,8 @@ function renderFinance(){
       <div class="seg" role="group" aria-label="Сценарий">${Object.keys(names).map(k => `<button type="button" data-fin-sc="${k}" aria-pressed="${k === FIN.scenario}">${names[k]}</button>`).join("")}</div></div>
     <div class="tr-kpi">${kpi.map(([v, l]) => `<div><b>${esc(v)}</b><small>${esc(l)}</small></div>`).join("")}</div>
     <div class="grid"><div class="panel"><div class="phead"><h2>Из чего складывается эффект</h2></div>
-      ${effects.map(([l, v]) => `<div class="fin-bar"><span>${esc(l)}</span><i style="width:${Math.max(2, (v || 0) / max * 100)}%"></i><b>${rub(v)}</b></div>`).join("")}
+      ${effects.map(([l, v], i) => finExplain("E" + (i + 1), l, v, max)).join("")}
+      <p class="note">Нажмите на статью, чтобы увидеть формулу и вводные с источниками.</p>
       <p class="note">Внедрение ${rub(sc.C_impl)} · затраты первого года ${rub(sc.C_y1)} · минута анализа ${sc.cost_min?.toLocaleString("ru-RU")} ₽ · эффект одной команды ${rub(sc.team_E)}</p></div>
     <div class="panel"><div class="phead"><h2>Учебные звонки</h2></div>
       ${ce ? `<div class="scores"><div class="score"><b>${rub(ce.pricedSubtotalRub)}</b><small>упущенная выручка по оценённым звонкам</small></div><div class="score"><b>${ce.pricedCalls} / ${ce.pricedCalls + ce.unpricedCalls}</b><small>звонков с денежной оценкой</small></div></div>

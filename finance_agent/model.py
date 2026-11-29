@@ -161,3 +161,47 @@ def build_report(overrides=None):
         "overrides": overrides, "paybackHorizonMonths": len(ramp), "metricDefinitions": definitions,
         "scenarios": scenarios, "baseUnitEconomics": unit_economics, "referenceTariffs": tariffs,
     }
+
+
+def explain(keys=("E1", "E2", "E3", "E4", "E5")):
+    """Расшифровка статей эффекта для интерфейса: формула строки CALC, промежуточные строки и вводные
+    params.py со значением в каждом сценарии и обоснованием. Те же формулы, что в Excel-модели."""
+    formulas, _ = read_model()
+    facts = {row[0]: {"label": row[1], "unit": row[3], "why": row[4]} for row in FACTS}
+    params = {row[0]: {"label": row[1], "unit": row[2], "why": row[6]} for row in P}
+    values = []
+    for index, _ in enumerate(SCENARIOS):
+        v = {row[0]: row[2] for row in FACTS}
+        v.update({row[0]: row[3 + index] if row[0] in SCEN else row[4] for row in P})
+        for key, (_, expression) in formulas.items():
+            v[key] = evaluate(expression, v)
+        values.append(v)
+
+    def names(node):
+        return list(dict.fromkeys(n.id for n in ast.walk(node) if isinstance(n, ast.Name) and n.id not in ("IF", "MAX")))
+
+    out = {}
+    for key in keys:
+        steps, inputs, seen = [], {}, set()
+
+        def walk(name):
+            if name in seen:
+                return
+            seen.add(name)
+            if name in formulas:
+                label, expression = formulas[name]
+                for dep in names(expression):
+                    walk(dep)
+                text = ast.unparse(expression)
+                for dep in names(expression):
+                    lab = formulas[dep][0] if dep in formulas else (params.get(dep) or facts.get(dep) or {}).get("label", dep)
+                    text = re.sub(rf"\b{dep}\b", f"«{lab}»", text)
+                steps.append({"id": name, "label": label, "formula": text.replace("*", "×").replace("/", "÷"),
+                              "values": {s: values[i][name] for i, s in enumerate(SCENARIOS)}})
+            elif name in params or name in facts:
+                meta = params.get(name) or facts[name]
+                inputs[name] = {**meta, "values": {s: values[i][name] for i, s in enumerate(SCENARIOS)},
+                                "kind": "допущение" if name in params else "факт"}
+        walk(key)
+        out[key] = {"steps": steps, "inputs": inputs}
+    return out

@@ -34,7 +34,7 @@ from signal_review.evaluate import verdicts
 import sys  # noqa: E402
 sys.path.insert(0, str(ROOT.parent))  # finance_agent лежит в корне репозитория
 from finance_agent.agent import run_agent as finance_run  # noqa: E402
-from finance_agent.model import ROOT as FIN_ROOT  # noqa: E402
+from finance_agent.model import ROOT as FIN_ROOT, explain as finance_explain  # noqa: E402
 from finance_agent.provider import ChatModel as FinanceModel  # noqa: E402
 from finance_agent.tools import FinanceTools, snapshot as finance_snapshot  # noqa: E402
 
@@ -67,6 +67,7 @@ def finance_view() -> dict:
     """Финансовый снимок для вкладки «Экономика»: сценарии, единицы и оценка учебных звонков."""
     report = finance_snapshot(None, finance_team())
     report["agent"] = {"configured": FinanceModel.configured(FIN_ROOT) is not None}
+    report["explain"] = finance_explain()  # «как посчитано»: формулы и вводные каждой статьи эффекта
     return report
 
 
