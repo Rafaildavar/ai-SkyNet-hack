@@ -127,3 +127,8 @@ body[data-role=rop] .avatar { background: linear-gradient(145deg,#a9c8ff,#196dff
 #chat-expand { border-color: rgba(255,255,255,.28); border-radius: 12px; }
 #academy-chat.chat-full { inset: 1.25rem; height: auto; }
 body:has(#academy-chat.chat-full[open]) #chat-open { display: none; }
+/* балл окрашен по оценке; без рамки фокуса вокруг всей страницы; место под кнопку помощника */
+.score-hc, .score-num { color: var(--hc, #fff) !important; text-shadow: 0 0 14px color-mix(in srgb, var(--hc, #fff) 35%, transparent); }
+.score-hc small { color: var(--muted); text-shadow: none; }
+main:focus, main:focus-visible { outline: none; }
+main { padding-bottom: 96px; }

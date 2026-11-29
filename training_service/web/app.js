@@ -22,6 +22,8 @@ const tile = (name, color) => '<span class="tile ' + color + '">' + icon(name) +
 const pill = (text, color = "") => '<span class="pill ' + color + '">' + esc(text) + '</span>';
 const verdicts = { ok: "Выполнено", partial: "Частично", miss: "Пропуск" };
 const statuses = { pending: "На проверке", reviewed: "Разбор сохранён", clean: "Без ошибок" };
+// Цвет балла: от красного (0) к зелёному (100) — цвет означает только оценку
+const scoreColor = n => `hsl(${Math.round(Math.max(0, Math.min(100, n)) * 1.3)} 85% 62%)`;
 const kind = c => c.kind === "quiz" ? "Тест" : "Тренажёр";
 const fmt = iso => new Intl.DateTimeFormat("ru", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 const areas = { home: ["Обзор", "grid"], trainer: ["Тренажёр", "headset"], quiz: ["Тесты", "list"], history: ["Мои попытки", "clock"], journal: ["Журнал команды", "journal"] };
@@ -75,7 +77,7 @@ function courseRow(c, detail, end, route) {
 
 function attemptRow(a) {
     const c = courses[a.course], team = location.hash.startsWith("#journal");
-    return '<a class="attempt-row" href="#' + (team ? 'review' : 'result') + '/' + a.id + '">' + tile(c.icon, tones[c.id]) + '<div class="row-body"><strong>' + esc(c.title) + '</strong><div class="small">' + esc(team ? model.people[a.person] + ' · ' : '') + fmt(a.created) + '</div></div>' + pill(statuses[a.status], a.status === 'pending' ? 'gold' : 'green') + '<span class="score-num">' + a.score + ' / 100</span></a>';
+    return '<a class="attempt-row" href="#' + (team ? 'review' : 'result') + '/' + a.id + '">' + tile(c.icon, tones[c.id]) + '<div class="row-body"><strong>' + esc(c.title) + '</strong><div class="small">' + esc(team ? model.people[a.person] + ' · ' : '') + fmt(a.created) + '</div></div>' + pill(statuses[a.status], a.status === 'pending' ? 'gold' : 'green') + '<span class="score-num" style="--hc:' + scoreColor(a.score) + '">' + a.score + ' / 100</span></a>';
 }
 
 function home() {
@@ -340,7 +342,7 @@ function result(a, team) {
         (team ? 'review' : 'result') + '/' + esc(a.sourceAttempt) + '">Исходная попытка</a></p>' : '';
     const header = back(team ? "journal" : "history", team ? "Журнал команды" : "Мои попытки") +
         head(c.title, model.people[a.person] + " · " + kind(c) + " · " + fmt(a.created));
-    const score = `<div><strong>${a.score}<small> / 100</small></strong>
+    const score = `<div><strong class="score-hc" style="--hc:${scoreColor(a.score)}">${a.score}<small> / 100</small></strong>
         <p class="small">${a.review ? 'Итог руководителя · Исходная оценка ' + a.analysis.score : 'Оценка по учебным критериям'}</p></div>
         ${pill(statuses[a.status], a.status === "pending" ? "gold" : "green")}`;
     const transcriptTitle = c.kind === "quiz" ? "Вопросы и ответы" : "Диалог";
