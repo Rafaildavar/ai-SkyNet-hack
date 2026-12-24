@@ -35,8 +35,8 @@ def _class(text: str) -> str | None:
     return next((c for c, w in WORDS.items() if t and (w.startswith(t) or t.startswith(w[:4]))), None)
 
 
-def listen(name: str, seg: np.ndarray) -> dict:
-    """→ вероятности четырёх эмоций. Сервер, который не отдаёт вероятности слов, даёт просто ответ, ему верим на 85%."""
+def listen(name: str, seg: np.ndarray) -> dict | None:
+    """→ вероятности четырёх эмоций или None, если модель ответила не по делу. Сервер, который не отдаёт вероятности слов, даёт просто ответ, ему верим на 85%."""
     p = llm.providers().get(name) or {}
     if not p.get("audio") or p.get("external"):
         raise llm.Unavailable(f"{name}: не локальная модель для звука")
@@ -50,8 +50,8 @@ def listen(name: str, seg: np.ndarray) -> dict:
         r.raise_for_status()
         ch = r.json()["choices"][0]
         said = _class(ch["message"]["content"])
-        if not said:
-            raise ValueError("не эмоция")
+        if not said:  # отказ отвечать на брань или слово не из списка: по этой реплике мнения нет, но модель жива
+            return None
         got = dict.fromkeys(WORDS, 0.0)
         for t in (((ch.get("logprobs") or {}).get("content") or [{}])[0].get("top_logprobs") or []):
             c = _class(t["token"])
@@ -66,10 +66,13 @@ def listen(name: str, seg: np.ndarray) -> dict:
 
 
 def judge(role: str, own: dict, other: dict) -> dict:
-    """Раздражение менеджера — обвинение, поэтому нужно согласие обеих моделей. Злость и грусть клиента — сигнал, здесь берётся среднее."""
-    p = {c: (min if role == "o" and c in ("angry", "sad") else lambda a, b: (a + b) / 2)(own[c], other[c]) for c in own}
-    p["neutral"] = max(0.0, 1 - sum(v for c, v in p.items() if c != "neutral"))
-    return {c: round(v, 3) for c, v in p.items()}
+    """Вторая модель уточняет только злость: в остальных эмоциях она слабее своих моделей (docs/AUDIT.md).
+    Раздражение менеджера — обвинение, нужно согласие обеих, берётся меньшее. Для клиента среднее: ложных отметок вдвое меньше, а найдено столько же."""
+    a = min(own["angry"], other["angry"]) if role == "o" else (own["angry"] + other["angry"]) / 2
+    k = (1 - a) / max(1 - own["angry"], 1e-6)
+    p = {**{c: v * k for c, v in own.items()}, "angry": a}
+    s = sum(p.values())
+    return {c: round(v / s, 3) for c, v in p.items()}
 
 
 class Second:
@@ -82,9 +85,9 @@ class Second:
         if not own or self.down or len(seg) < SR * MIN_SPEECH:
             return own
         try:
-            out = judge(role, own, strongest([listen(self.name, s) for s in pieces(seg)]))
+            said = [p for p in (listen(self.name, s) for s in pieces(seg)) if p]
         except llm.Unavailable as e:
             self.down = str(e)
             return own
         self.asked += 1
-        return out
+        return judge(role, own, strongest(said)) if said else own

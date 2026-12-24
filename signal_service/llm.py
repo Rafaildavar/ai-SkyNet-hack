@@ -4,13 +4,16 @@
 имя которой указано в key_env. Для внешних провайдеров (external: true) личные данные маскируются до отправки.
 """
 import json
+import logging
 import os
 import re
+import time
 
 import httpx
 
 from . import config
 
+log = logging.getLogger("signal")
 MAX_TOKENS = 3000  # самый длинный нормальный ответ, оценка девяти шагов с советами, вдвое короче
 TIMEOUT = httpx.Timeout(float(config.env("SIGNAL_LLM_TIMEOUT", "240")), connect=5)
 PII = [(re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "[почта]"),
@@ -68,13 +71,15 @@ def ask(name: str, system: str, user: str, schema: dict) -> tuple[dict, str]:
     msgs = [{"role": "system", "content": system}, {"role": "user", "content": mask(user) if p.get("external") else user}]
     limit = p.get("max_tokens", MAX_TOKENS)
     try:
+        t0 = time.time()
         for last, how in ((False, {"temperature": 0, "seed": 7}), (True, {"temperature": .4, "seed": 11})):
             if p["kind"] == "ollama":
                 r = httpx.post(p["url"].rstrip("/") + "/api/chat", timeout=TIMEOUT, json={
                     "model": p["model"], "messages": msgs, "stream": False, "think": False, "format": schema, "keep_alive": p.get("keep_alive", "20s"),
                     "options": {**how, "num_ctx": p.get("num_ctx", 16384), "num_predict": limit}})
                 r.raise_for_status()
-                text = r.json()["message"]["content"]
+                got = r.json()
+                text, used = got["message"]["content"], (got.get("prompt_eval_count"), got.get("eval_count"))
             else:
                 key = os.environ.get(p["key_env"]) if p.get("key_env") else None
                 if p.get("key_env") and not key:
@@ -82,7 +87,10 @@ def ask(name: str, system: str, user: str, schema: dict) -> tuple[dict, str]:
                 r = httpx.post(p["url"].rstrip("/") + "/chat/completions", timeout=TIMEOUT, headers={"Authorization": f"Bearer {key}"} if key else {}, json={
                     "model": p["model"], "messages": msgs, **how, "max_tokens": limit, "response_format": {"type": "json_object"}, **p.get("extra", {})})
                 r.raise_for_status()
-                text = r.json()["choices"][0]["message"]["content"]
+                got = r.json()
+                text, u = got["choices"][0]["message"]["content"], got.get("usage") or {}
+                used = u.get("prompt_tokens"), u.get("completion_tokens")
+            log.info("%s: токенов на входе %s, на выходе %s, %.1f с", name, *used, time.time() - t0)
             try:
                 return parse(text), p["model"]
             except (ValueError, TypeError):

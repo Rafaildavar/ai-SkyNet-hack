@@ -61,10 +61,19 @@ def rows(files, *cols):
             yield from b.to_pylist()
 
 
-def labelled(kind, per):
+def noise(rng, talk, n):
+    """гул колл-центра — шесть чужих голосов сразу, либо гудящая линия"""
+    if rng.random() < .5:
+        return sum(np.resize(talk[i], n) for i in rng.integers(len(talk), size=6))
+    p = np.cumsum(rng.standard_normal(n))
+    p -= np.convolve(p, np.ones(800) / 800, "same")
+    return p / (p.std() + 1e-9) + .3 * rng.standard_normal(n)
+
+
+def labelled(kind, per, files=None):
     """по per записей каждой эмоции: телефонный канал и он же с шумом 5–15 дБ"""
     rng = np.random.default_rng(3)
-    files = [f for f in FILES if f.startswith(kind)]
+    files = files or [f for f in FILES if f.startswith(kind)]
     col, tag = ("audio", DUSHA) if kind == "dusha" else ("speech", RESD)
     by = [[] for _ in CLASSES]
     for r in rows(files, col, "emotion"):
@@ -74,16 +83,9 @@ def labelled(kind, per):
     got = [(k, wave(v[i])) for k, v in enumerate(by) for i in rng.permutation(len(v))[:per]]
     got = [(k, w) for k, w in got if len(w) >= SR]
     talk = [got[i][1] for i in rng.permutation(len(got))[:60]]
-
-    def noise(n):
-        if rng.random() < .5:
-            return sum(np.resize(talk[i], n) for i in rng.integers(len(talk), size=6))
-        p = np.cumsum(rng.standard_normal(n))
-        p -= np.convolve(p, np.ones(800) / 800, "same")
-        return p / (p.std() + 1e-9) + .3 * rng.standard_normal(n)
     y = np.array([k for k, _ in got])
     return {f"{kind}, телефон": (y, [phone(w) for _, w in got]),
-            f"{kind}, телефон и шум": (y, [phone(mix(w, noise(len(w)), float(rng.uniform(5, 15))).astype(np.float32)) for _, w in got])}
+            f"{kind}, телефон и шум": (y, [phone(mix(w, noise(rng, talk, len(w)), float(rng.uniform(5, 15))).astype(np.float32)) for _, w in got])}
 
 
 def calls(per):
@@ -100,7 +102,7 @@ def judge(who):
         p = speech.audio.emotion(x) if "emo" in names else None
         for n in names:
             if n != "emo":
-                q = tone.listen(n, x)
+                q = tone.listen(n, x) or p or dict.fromkeys(CLASSES, .25)
                 p = tone.judge("c", p, q) if p else q
         return [p[c] for c in CLASSES]
     return one

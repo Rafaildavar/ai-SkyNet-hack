@@ -15,7 +15,7 @@ import httpx
 import numpy as np
 from fastapi.testclient import TestClient
 
-from signal_service import api, arbiter, clean, config, crm, db, ear, evaluate, feedback, fuse, llm, net, speech, view, who, worker
+from signal_service import api, arbiter, clean, config, crm, db, evaluate, feedback, fuse, llm, net, speech, view, who, worker
 
 TURNS = [("o", "Добрый день, SkyNet, меня зовут Марина. Звоню по вашей заявке, удобно говорить?"), ("c", "Да, здравствуйте, хочу подключить интернет."),
          ("o", "Подскажите, для чего нужен интернет, сколько устройств?"), ("c", "Это дорого у вас, сколько можно звонить!"),
@@ -339,14 +339,18 @@ class FeedbackTest(Base):
 
 
 class HearingTest(unittest.TestCase):
-    def w(self, text):
-        return [(i * .4, i * .4 + .3, x) for i, x in enumerate(text.split())]
+    A, B = [[{"start": 0, "end": 1, "text": "добрый день"}], []], [[{"start": 0, "end": 1, "text": "добрый вечер"}], []]
+    text = staticmethod(lambda hs: [" ".join(w[2] for c in h for w in c) for h in hs])
 
-    def test_vote_and_collapsed_model(self):
-        a, b, c = self.w("потом тысяча рублей в месяц"), self.w("потом 750 рублей в месяц"), self.w("потом 750 рублей в месяц")
-        self.assertEqual([x[2] for x in fuse.combine(a, a, b, c)][1], "750")
-        junk = self.w("продолжение субтитры спасибо что смотрели")
-        self.assertEqual([x[2] for x in fuse.combine(a, a, junk, junk)], [x[2] for x in a])
+    def test_noisy_text_comes_from_the_lead_model(self):
+        """Текст — у модели для плохого звука на исходном звуке, остальные три прослушивания остаются свидетелями."""
+        asked = []
+
+        def hear(kind, model=None):
+            asked.append((kind, model))
+            return self.B if model else self.A
+        self.assertEqual(self.text(speech.ensemble(self.A, hear)), ["добрый вечер", "добрый вечер", "добрый день", "добрый день"])
+        self.assertEqual(asked, [("raw", speech.LEAD), ("clean", speech.LEAD), ("raw", None)])
 
     def test_glued_numbers(self):
         self.assertEqual(fuse.repair("тариф хочу Skynet 1540 рублей"), "тариф хочу СкайНэт 1000 за 540 рублей")
@@ -366,11 +370,11 @@ class HearingTest(unittest.TestCase):
         self.assertIsNone(who.assign([{"text": "а", "voice": "o"}], "rules"))
 
     def test_second_model_failure_is_not_fatal(self):
-        import numpy as np
-        a = [self.w("добрый день"), self.w("здравствуйте")]
-        z = [np.zeros(16000, np.float32)] * 2
-        with mock.patch.object(ear, "engine", return_value="x"), mock.patch.object(ear, "listen", side_effect=RuntimeError):
-            self.assertEqual(speech.ensemble(a, lambda: a, z, z), [a, a])
+        def hear(kind, model=None):
+            if model:
+                raise RuntimeError
+            return self.A
+        self.assertEqual(self.text(speech.ensemble(self.A, hear)), ["добрый день", "добрый день"])
 
 
 class DeliveryTest(Base):
@@ -488,6 +492,26 @@ class Tone(unittest.TestCase):
         loud = np.concatenate([np.zeros(16000 * 20), np.ones(16000 * 5)]).astype(np.float32)
         with mock.patch.object(audio, "emo_available", lambda: True), mock.patch.object(audio, "emotion_piece", lambda s: burst if s.max() > .5 else calm):
             self.assertEqual(audio.emotion(loud), burst)
+
+    def test_second_head_is_blended(self):
+        """Две головы вместе: уверенность одной не перевешивает явное несогласие другой, сумма вероятностей — единица."""
+        audio = speech.audio
+        own = {"angry": .6, "neutral": .38, "positive": .01, "sad": .01}
+        for other, angry in (({"angry": .02, "neutral": .96, "positive": .01, "sad": .01}, False), ({"angry": .8, "neutral": .18, "positive": .01, "sad": .01}, True)):
+            with mock.patch.object(audio, "emotion_embed", lambda s: (np.zeros(4), own)), mock.patch.object(audio, "emotion_head", lambda: None), \
+                    mock.patch.object(audio, "tone_head", lambda: {"есть": 1}), mock.patch.object(audio, "tone_layers", lambda s: None), mock.patch.object(audio, "tone_probs", lambda f: other):
+                p = audio.emotion_piece(np.zeros(16000))
+            self.assertEqual(p["angry"] >= .5, angry)
+            self.assertAlmostEqual(sum(p.values()), 1, 2)
+
+    def test_refusal_is_not_a_failure(self):
+        """На брань модель может ответить отказом. Эта реплика остаётся с прежней оценкой, следующие спрашиваются как обычно."""
+        tone, seen, post = self.answer("Я не могу обсуждать оскорбления")
+        with mock.patch.object(llm, "providers", lambda: {"ear": self.ONE}), mock.patch.object(httpx, "post", post):
+            s = tone.Second("ear")
+            for _ in range(2):
+                self.assertEqual(s("c", np.zeros(32000, np.float32), self.OWN), self.OWN)
+        self.assertEqual((len(seen), s.down), (2, None))
 
     def test_dead_server_is_asked_once(self):
         tone, _, _ = self.answer("")

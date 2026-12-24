@@ -1,9 +1,9 @@
-"""Скачивает модели очистки звука (sherpa-onnx, k2-fsa) в .models и сверяет контрольные суммы."""
+"""Скачивает модели до первого звонка: очистка звука (sherpa-onnx, k2-fsa) в .models с проверкой контрольных сумм и веса GigaAM в кэш."""
 import hashlib
 
 import httpx
 
-from .. import clean
+from .. import clean, speech
 
 BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speech-enhancement-models/"
 SHA = {"gtcrn_simple.onnx": "e77603ac0c23dac3227dd2d7135b3a585cbee2679048aecfa886657d3ae1b534",
@@ -21,3 +21,6 @@ if __name__ == "__main__":
                 raise SystemExit(f"{name}: контрольная сумма не совпала, файл не сохранён")
             p.write_bytes(r.content)
         print("готово:", p)
+    for name in ("v4_rnnt", speech.LEAD, "emo"):
+        (speech.audio._gigaam_emo() if name == "emo" else speech.audio._gigaam(name))
+        print("готово: GigaAM", name)

@@ -5,7 +5,7 @@ import time
 
 import numpy as np
 
-from . import clean, config, ear, fuse, tone, who
+from . import clean, config, fuse, tone, who
 
 sys.path.insert(0, str(config.REPO / "task04"))
 from signal_review import audio, voice  # noqa: E402
@@ -37,23 +37,21 @@ def sound(au: dict) -> list[str]:
     return (["шумная запись"] if au["snr_db"] and min(au["snr_db"]) < CLEAR_SNR else []) + (["голоса смешаны в одной дорожке"] if not au["stereo"] else [])
 
 
-def ensemble(chan: list, again, clean_: list, raw: list) -> list | None:
-    """Плохой звук слушают четыре раза: две модели, каждая на очищенном и на исходном звуке. Слова выбираются голосованием.
-    → [итог, вариант каждой модели…], каждый — слова по каналам."""
-    as_words = lambda segs: fuse.words(segs) if len(segs) and not isinstance(segs[0], tuple) else list(segs)
-    main, first_raw = [as_words(c) for c in chan], [as_words(c) for c in again()]
-    n = len(main)
+LEAD = config.env("SIGNAL_NOISY_ASR", "multilingual_v2_rnnt")
+
+
+def ensemble(chan: list, hear) -> list:
+    """Плохой звук слушают четыре раза: две модели, каждая на исходном и на очищенном звуке.
+    Текст берётся у GigaAM Multilingual на исходном звуке: на настоящих звонках с шумом она ошибается в 23% слов, GigaAM v4 в 31%,
+    Whisper в 37%, а голосование слов её только портит. Остальные прослушивания — свидетели для арбитра (arbiter.py).
+    → [итог, остальные прослушивания…], каждое — слова по каналам."""
+    as_words = lambda cs: [fuse.words(c) for c in cs]
     try:
-        got = ear.listen([*clean_, *raw]) if ear.engine() else None
+        lead = [as_words(hear(k, LEAD)) for k in ("raw", "clean")]
     except Exception as e:  # без второй модели разбор продолжается первой
-        log.warning("второй распознаватель: %s", type(e).__name__)
-        got = None
-    if not got:
-        return [main, first_raw]
-    second, second_raw = got[:n], got[n:]
-    fused = [fuse.combine(main[i], first_raw[i], second[i], second_raw[i]) for i in range(n)]
-    trusted = all(fuse.agreement(main[i], second[i]) >= fuse.TRUST for i in range(n))
-    return [fused, main, first_raw, *([second] if trusted else [])]
+        log.warning("модель для плохого звука: %s", type(e).__name__)
+        lead = []
+    return [*lead, *([as_words(hear("raw")), as_words(chan)] if lead else [as_words(chan), as_words(hear("raw"))])]
 
 
 def run(path: str, settings: dict, operator_channel: int | None = None) -> tuple[list[dict], dict, dict]:
@@ -79,8 +77,9 @@ def run(path: str, settings: dict, operator_channel: int | None = None) -> tuple
         bad = sound({"snr_db": info["snr_db"], "stereo": len(chan) == 2})
         if settings["ears"] == "one" or settings["ears"] == "auto" and not bad:
             return None
-        info["ears"] = 4 if ear.engine() else 2
-        return ensemble(chan, *a)
+        heard = ensemble(chan, *a)
+        info["ears"] = len(heard)
+        return heard
 
     def by_meaning(words):
         parts = who.cut(words)

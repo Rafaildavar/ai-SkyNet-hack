@@ -85,12 +85,27 @@ MODEL_LOCK = threading.RLock()
 
 
 @lru_cache
-def _gigaam():
+def _gigaam(name: str | None = None):
     import gigaam
     import torch
+    name = name or os.environ.get("GIGAAM_MODEL", "v4_rnnt")
     dev = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
-    return gigaam.load_model(os.environ.get("GIGAAM_MODEL", "v4_rnnt"), device=dev, fp16_encoder=dev != "cpu",
-                             download_root=os.environ.get("GIGAAM_CACHE") or None)
+    light = dev == "mps" and name.startswith("multilingual")  # 775 млн параметров: на Mac сама библиотека точность не снижает
+    m = gigaam.load_model(name, device="cpu" if light else dev, fp16_encoder=dev != "cpu", download_root=os.environ.get("GIGAAM_CACHE") or None)
+    return _half(m).to(dev) if light else m
+
+
+def _half(m):
+    """Энкодер в половинной точности: 1,6 ГБ вместо 3,1, ответы те же (49 из 50 проверочных реплик совпали дословно)."""
+    import torch
+    full = m.encoder.half().forward
+
+    def forward(x, n, **kw):
+        with torch.autocast(x.device.type, dtype=torch.float16):
+            y, k = full(x.half(), n, **kw)
+        return y.float(), k
+    m.encoder.forward = forward
+    return m
 
 
 @lru_cache
@@ -156,22 +171,69 @@ def emotion(seg: np.ndarray) -> dict | None:
 
 
 def emotion_piece(seg: np.ndarray) -> dict:
-    """GigaAM-Emo с дообученной головой, если она есть."""
+    """GigaAM-Emo с головой, дообученной на звонках, если она есть, и вторая голова на слоях распознавателя: вместе они точнее каждой."""
     e, p = emotion_embed(seg)
     h = emotion_head()
     if h:
         z = h["coef"] @ e + h["bias"]
         z = np.exp(z - z.max())
         p = dict(zip(h["classes"], z / z.sum()))
+    if tone_head():
+        q = tone_probs(tone_layers(seg))
+        p = {k: (v * q[k]) ** .5 for k, v in p.items()}
+        s = sum(p.values())
+        p = {k: v / s for k, v in p.items()}
     return {k: round(float(v), 3) for k, v in p.items()}
 
 
-def _gigaam_words(audio: np.ndarray) -> list[tuple[float, float, str]]:
-    """GigaAM-v4: длинная запись режется встроенным VAD, у каждого слова — таймкоды."""
+@lru_cache
+def tone_head() -> dict | None:
+    """Голова интонации поверх слоёв распознавателя, обучена на телефонном и шумном звуке (signal_service/tools/train_tone.py)."""
+    from .data import DATA
+    p = DATA / "tone_head.npz"
+    if not p.exists() or os.environ.get("GIGAAM_MODEL", "v4_rnnt") != "v4_rnnt":
+        return None
+    with np.load(p) as z:
+        return {k: z[k].astype(np.float32) if z[k].dtype.kind == "f" else z[k].tolist() for k in z.files}
+
+
+def tone_layers(seg: np.ndarray) -> np.ndarray:
+    """Среднее и разброс по времени для четырёх слоёв распознавателя: голос слышен в средних слоях, слова — в последних."""
+    import torch
+    with MODEL_LOCK, torch.no_grad():
+        m, got = _gigaam(), {}
+        layers = [x for s in m.encoder.encoder.encoders for x in s.layers]
+        n = len(layers)
+        idx = sorted({n // 4, n // 2, 3 * n // 4, n - 1})
+        hooks = [layers[i].register_forward_hook(lambda _, a, o, i=i: got.__setitem__(i, o[0] if isinstance(o, tuple) else o)) for i in idx]
+        try:
+            dev = next(m.parameters()).device
+            x = torch.from_numpy(np.clip(seg[: SR * 15], -1, 1).astype(np.float32)).to(dev)[None]
+            m.forward(x, torch.tensor([x.shape[-1]], device=dev))
+        finally:
+            for h in hooks:
+                h.remove()
+        out = [torch.cat([h.mean(0), h.std(0)]) for h in (got[i].float().reshape(-1, got[i].shape[-1]) for i in idx)]
+        width = max(map(len, out))
+        return torch.stack([torch.nn.functional.pad(v, (0, width - len(v))) for v in out]).cpu().numpy()
+
+
+def tone_probs(f: np.ndarray) -> dict:
+    from scipy.special import erf
+    h, soft = tone_head(), lambda z: np.exp(z - z.max()) / np.exp(z - z.max()).sum()
+    x, ps = (f - h["mu"]) / h["sd"], []
+    for w, a, b, c, d in zip(h["w"], h["a"], h["b"], h["c"], h["d"]):
+        z = a @ (soft(w)[:, None] * x).sum(0) + b
+        ps.append(soft(c @ (z * .5 * (1 + erf(z / 2 ** .5))) + d))
+    return dict(zip(h["classes"], np.mean(ps, 0).tolist()))
+
+
+def _gigaam_words(audio: np.ndarray, model: str | None = None) -> list[tuple[float, float, str]]:
+    """GigaAM: длинная запись режется встроенным VAD, у каждого слова — таймкоды."""
     import tempfile
     from scipy.io import wavfile
     with tempfile.NamedTemporaryFile(suffix=".wav") as f, MODEL_LOCK:
-        m = _gigaam()
+        m = _gigaam(model)
         wavfile.write(f.name, SR, (np.clip(audio, -1, 1) * 32767).astype(np.int16))
         pick = lambda r: r["e2e"] if isinstance(r, dict) else r  # v4: две головы (e2e/raw), v3 — один результат
         if len(audio) / SR <= 20:
@@ -264,11 +326,11 @@ def _split_words(words: list[tuple[float, float, str]], gap: float = 1.0) -> lis
     return [{"start": c[0][0], "end": c[-1][1], "text": "".join(x[2] for x in c).strip()} for c in out]
 
 
-def _asr(audio: np.ndarray) -> list[dict]:
+def _asr(audio: np.ndarray, model: str | None = None) -> list[dict]:
     back = available()["asr"]
     res = []
     if back and back.startswith("gigaam"):
-        return _split_words(_gigaam_words(audio))
+        return _split_words(_gigaam_words(audio, model))
     if back == "mlx-whisper":
         import mlx_whisper
         r = mlx_whisper.transcribe(audio, path_or_hf_repo=os.environ.get("ASR_MODEL", "mlx-community/whisper-large-v3-turbo"),
@@ -314,14 +376,14 @@ def share(m: np.ndarray, s: dict) -> float:
     return float(m[a:b].mean()) if b > a and a < len(m) else 0.0
 
 
-def transcribe_channels(x: np.ndarray, masks: list[np.ndarray]) -> list[list[dict]]:
+def transcribe_channels(x: np.ndarray, masks: list[np.ndarray], model: str | None = None) -> list[list[dict]]:
     """Текст каждого канала. Куски, где канал звучит ≥3 с, а модель ничего не распознала,
     повторно распознаются по смеси каналов; из результата берутся только фразы этого канала."""
     mono = x.mean(axis=1)
     res = []
     for ch, m in enumerate(masks):
         other = masks[1 - ch] if len(masks) == 2 else np.zeros_like(m)
-        segs = [trim(s, m) for s in _clean(_asr(np.ascontiguousarray(x[:, ch])))]
+        segs = [trim(s, m) for s in _clean(_asr(np.ascontiguousarray(x[:, ch]), model))]
         # Слишком мало слогов на секунду речи — модель пропустила часть фразы: распознаём кусок заново
         segs = [s for s in segs if not ((sp := share(m, s) * (s["end"] - s["start"])) >= 3
                                         and len(VOWELS.findall(s["text"])) / sp < 2)]
@@ -336,7 +398,7 @@ def transcribe_channels(x: np.ndarray, masks: list[np.ndarray]) -> list[list[dic
             lo, hi = int(a0 * FRAME * SR), int(b0 * FRAME * SR)
             best = []
             for src in (x[lo:hi, ch], mono[lo:hi]):  # сначала свой канал, потом смесь каналов
-                got = [trim(s, m) for s in _clean(_asr(np.ascontiguousarray(src)), offset=a0 * FRAME)
+                got = [trim(s, m) for s in _clean(_asr(np.ascontiguousarray(src), model), offset=a0 * FRAME)
                        if share(m, s) >= share(other, s)]
                 if sum(len(VOWELS.findall(s["text"])) for s in got) > sum(len(VOWELS.findall(s["text"])) for s in best):
                     best = got
@@ -562,12 +624,12 @@ def mono_channels(x: np.ndarray, mask: np.ndarray | None = None, words: list[dic
     return chan, masks, [db, db]
 
 
-def _asr_words(audio: np.ndarray) -> list[dict]:
+def _asr_words(audio: np.ndarray, model: str | None = None) -> list[dict]:
     """Слова с таймкодами (для моно: каждое слово относим к голосу по времени)."""
     back = available()["asr"]
     out = []
     if back and back.startswith("gigaam"):
-        return [{"start": a, "end": b, "text": t} for a, b, t in _gigaam_words(audio)]
+        return [{"start": a, "end": b, "text": t} for a, b, t in _gigaam_words(audio, model)]
     if back == "mlx-whisper":
         import mlx_whisper
         r = mlx_whisper.transcribe(audio, path_or_hf_repo=os.environ.get("ASR_MODEL", "mlx-community/whisper-large-v3-turbo"),
@@ -650,8 +712,8 @@ def process(path: str, cleaner=None, operator_channel: int | None = None, ensemb
     """Полный разбор записи: реплики для пайплайна и признаки голоса для client.py.
     cleaner(канал) → (звук для распознавания, звук для детектора речи, грязный ли канал) — необязательная очистка.
     Признаки голоса считаются по исходному звуку, иначе отклонения громкости показывали бы работу фильтра, а не голос.
-    ensemble — разбор плохого звука несколькими распознавателями (signal_service/speech.py): получает функцию первой модели и звук,
-    возвращает [итоговые слова, слова каждого варианта…]; варианты уходят в alts и нужны, чтобы перепроверить выводы.
+    ensemble — разбор плохого звука несколькими распознавателями (signal_service/speech.py): получает слова основной модели и функцию
+    hear("clean" | "raw", модель), возвращает [итоговые слова, слова каждого варианта…]; варианты уходят в alts и нужны, чтобы перепроверить выводы.
     tone — второе мнение об интонации реплики (signal_service/tone.py).
     who — для моно: раздаёт куски текста собеседникам по смыслу (signal_service/who.py).
     operator_channel (0/1) — канал оператора, если его знает телефония; иначе роль определяется по словам."""
@@ -680,7 +742,7 @@ def process(path: str, cleaner=None, operator_channel: int | None = None, ensemb
                 src[:, c] *= gate
         dbs = [compensated_db(x[:, c], masks[c]) if got[c][2] else frame_db(x[:, c]) for c in (0, 1)]
         chan = transcribe_channels(y, masks)
-        if ensemble and (heard := ensemble(chan, lambda: transcribe_channels(src, masks), [y[:, 0], y[:, 1]], [src[:, 0], src[:, 1]])):
+        if ensemble and (heard := ensemble(chan, lambda kind, model=None: transcribe_channels({"clean": y, "raw": src}[kind], masks, model))):
             chan, *alts = [[_split_words([(a, b, " " + w) for a, b, w in ws]) for ws in h] for h in heard]
         roles = ["o" if c == operator_channel else "c" for c in (0, 1)] if operator_channel in (0, 1) else detect_roles(chan, masks)
     else:  # моно: два голоса разделяются по тембру (форма спектра) и высоте тона
@@ -690,7 +752,7 @@ def process(path: str, cleaner=None, operator_channel: int | None = None, ensemb
         words, heard = _asr_words(np.ascontiguousarray(y)), None
         if ensemble:
             as_words = lambda ws: [{"start": a, "end": b, "text": " " + w.strip()} for a, b, w in ws]
-            heard = ensemble([words], lambda: [_asr_words(np.ascontiguousarray(x[:, 0]))], [y], [x[:, 0]])
+            heard = ensemble([words], lambda kind, model=None: [_asr_words(np.ascontiguousarray({"clean": y, "raw": x[:, 0]}[kind]), model)])
             if heard:
                 words = as_words(heard[0][0])
                 alts = [mono_channels(both, m0, as_words(h[0]))[0] for h in heard[1:]]
