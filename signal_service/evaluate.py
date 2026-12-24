@@ -15,7 +15,7 @@ from signal_review import competency, data, graph, script
 from signal_review.evaluate import verdicts
 
 VAL = {"done": 1.0, "partial": .5, "missing": 0.0}
-CRITICAL = {"C3", "C4", "C5"}
+CRITICAL = set(arbiter.CRITICAL)
 SYSTEM = """Ты проверяешь звонки отдела продаж интернет-провайдера. Оцени работу МЕНЕДЖЕРА по шагам скрипта.
 Правила:
 - Опирайся только на реплики из расшифровки. Для каждого шага укажи номера реплик-оснований (T1, T2…).
@@ -155,6 +155,6 @@ def run(turns: list[dict], au: dict, script_id: str, provider: str, last_try: bo
     return {"provider": provider if ai or provider == "rules" else "rules", "model": model if ai else None,
             "script": {"id": plan["id"], "title": plan["title"], "version": plan["version"]},
             "score": round(100 * got / need) if need else None, "steps": steps, "critical": critical, "disputed": disputed,
-            "confidence": ("высокая", "средняя", "низкая")[min(2, len(doubts) + bool(notes))], "doubts": doubts, "unrated": base["unrated"], "summary": (ai or base)["summary"], "client_mood": ai["client_mood"] if ai else base["client"]["mood"],
+            "confidence": ("высокая", "средняя", "низкая")[min(2, len(doubts) + bool(notes))], "doubts": doubts, "fallback": bool(notes), "unrated": base["unrated"], "summary": (ai or base)["summary"], "client_mood": ai["client_mood"] if ai else base["client"]["mood"],
             "manager_tone": ai["manager_tone"] if ai else base["client"]["operatorVoice"].get("label"), "advice": ai["advice"] if ai else [],
             "analysis": base}

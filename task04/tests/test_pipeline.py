@@ -2,7 +2,7 @@
 import os
 import unittest
 
-from signal_review import abtest, data, meta, rules
+from signal_review import abtest, data, meta, nlp, rules
 
 LABELS = data.gold()["labels"]
 DIALOGS = {d["id"]: d for d in data.dialogs()}
@@ -32,6 +32,13 @@ class RulesTest(unittest.TestCase):
     def test_address_in_closed_question_counts(self):
         found, _ = rules.run(DIALOGS["D-1043"]["turns"])
         self.assertEqual(worst(found, "C1"), "ok")
+
+
+    def test_router_port_speed_is_not_a_tariff(self):
+        say = "посмотрите, есть ли на портах отметка 1000, если порты на 100 мегабитс, он урежет скорость, тогда можно взять новый с вайфай за 3500 рублей"
+        self.assertEqual(nlp.amounts(say), [3500])
+        self.assertIsNone(rules.tariff_mismatch(say, [1000, 3500]))
+        self.assertIsNotNone(rules.tariff_mismatch("для вас 100 мегабит, после акции 1000 рублей", [1000]))
 
 
 class MetaTest(unittest.TestCase):

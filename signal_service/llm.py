@@ -11,6 +11,7 @@ import httpx
 
 from . import config
 
+MAX_TOKENS = 3000  # самый длинный нормальный ответ, оценка девяти шагов с советами, вдвое короче
 TIMEOUT = httpx.Timeout(float(config.env("SIGNAL_LLM_TIMEOUT", "240")), connect=5)
 PII = [(re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "[почта]"),
        (re.compile(r"(?<!\d)(?:\+7|8)[\s(-]*\d{3}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}(?!\d)"), "[телефон]"),
@@ -43,28 +44,50 @@ def describe() -> list[dict]:
     return out
 
 
+def alive(name: str) -> bool:
+    """Отвечает ли модель. Текст разговоров при проверке не отправляется."""
+    p = providers().get(name)
+    if not p:
+        return False
+    key = os.environ.get(p["key_env"]) if p.get("key_env") else None
+    try:
+        if p["kind"] == "ollama":
+            names = [m["name"] for m in httpx.get(p["url"].rstrip("/") + "/api/tags", timeout=5).raise_for_status().json()["models"]]
+            return p["model"] in names or p["model"] + ":latest" in names
+        return httpx.get(p["url"].rstrip("/") + "/models", timeout=10, headers={"Authorization": f"Bearer {key}"} if key else {}).status_code < 400
+    except (httpx.HTTPError, KeyError, ValueError, TypeError):
+        return False
+
+
 def ask(name: str, system: str, user: str, schema: dict) -> tuple[dict, str]:
-    """→ (разобранный JSON, имя модели)."""
+    """→ (разобранный JSON, имя модели). Модель иногда зацикливается и пишет ответ без конца: длина ограничена, а вторая попытка
+    идёт с другими параметрами, иначе при нулевой температуре она зациклится точно так же."""
     p = providers().get(name)
     if not p:
         raise Unavailable(f"провайдер {name} не описан в providers.json")
     msgs = [{"role": "system", "content": system}, {"role": "user", "content": mask(user) if p.get("external") else user}]
+    limit = p.get("max_tokens", MAX_TOKENS)
     try:
-        if p["kind"] == "ollama":
-            r = httpx.post(p["url"].rstrip("/") + "/api/chat", timeout=TIMEOUT, json={
-                "model": p["model"], "messages": msgs, "stream": False, "think": False, "format": schema, "keep_alive": p.get("keep_alive", "20s"),
-                "options": {"temperature": 0, "seed": 7, "num_ctx": p.get("num_ctx", 16384)}})
-            r.raise_for_status()
-            text = r.json()["message"]["content"]
-        else:
-            key = os.environ.get(p["key_env"]) if p.get("key_env") else None
-            if p.get("key_env") and not key:
-                raise Unavailable(f"не задана переменная {p['key_env']}")
-            r = httpx.post(p["url"].rstrip("/") + "/chat/completions", timeout=TIMEOUT, headers={"Authorization": f"Bearer {key}"} if key else {}, json={
-                "model": p["model"], "messages": msgs, "temperature": 0, "seed": 7, "response_format": {"type": "json_object"}, **p.get("extra", {})})
-            r.raise_for_status()
-            text = r.json()["choices"][0]["message"]["content"]
-        return parse(text), p["model"]
+        for last, how in ((False, {"temperature": 0, "seed": 7}), (True, {"temperature": .4, "seed": 11})):
+            if p["kind"] == "ollama":
+                r = httpx.post(p["url"].rstrip("/") + "/api/chat", timeout=TIMEOUT, json={
+                    "model": p["model"], "messages": msgs, "stream": False, "think": False, "format": schema, "keep_alive": p.get("keep_alive", "20s"),
+                    "options": {**how, "num_ctx": p.get("num_ctx", 16384), "num_predict": limit}})
+                r.raise_for_status()
+                text = r.json()["message"]["content"]
+            else:
+                key = os.environ.get(p["key_env"]) if p.get("key_env") else None
+                if p.get("key_env") and not key:
+                    raise Unavailable(f"не задана переменная {p['key_env']}")
+                r = httpx.post(p["url"].rstrip("/") + "/chat/completions", timeout=TIMEOUT, headers={"Authorization": f"Bearer {key}"} if key else {}, json={
+                    "model": p["model"], "messages": msgs, **how, "max_tokens": limit, "response_format": {"type": "json_object"}, **p.get("extra", {})})
+                r.raise_for_status()
+                text = r.json()["choices"][0]["message"]["content"]
+            try:
+                return parse(text), p["model"]
+            except (ValueError, TypeError):
+                if last:
+                    raise
     except httpx.HTTPStatusError as e:
         raise Unavailable(f"{name}: HTTP {e.response.status_code}") from e
     except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError) as e:

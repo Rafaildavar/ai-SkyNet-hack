@@ -162,6 +162,56 @@ class QueueTest(Base):
         r = view.result(cid)
         self.assertEqual((r["provider"], r["confidence"]), ("rules", "низкая"))
 
+    def spin(self, n=4):
+        for _ in range(n):
+            with db.tx() as c:
+                c.execute("UPDATE calls SET run_after=0 WHERE status='queued'")
+            worker.step()
+
+    def test_long_outage_heals_without_people(self):
+        cid, bad = self.upload().json()["call_id"], self.upload("c-2").json()["call_id"]
+        with mock.patch.object(speech, "run", side_effect=OSError):
+            self.spin(8)
+        with db.tx() as c:
+            c.execute("UPDATE calls SET run_after=0 WHERE id=?", (bad,))  # неисправимая запись
+        self.assertEqual({db.call_row(x)["status"] for x in (cid, bad)}, {"failed"})
+        worker.heal()
+        self.assertEqual(db.call_row(cid)["status"], "failed")  # час ещё не прошёл
+        later = time.time() + db.SLOW + 1
+        with mock.patch.object(db.time, "time", return_value=later):
+            worker.heal()
+            with mock.patch.object(speech, "run", side_effect=OSError):
+                worker.step()  # узел всё ещё лежит: одна попытка и снова ждём час, второго события о сбое нет
+        self.assertEqual(db.call_row(cid)["status"], "failed")
+        with mock.patch.object(db.time, "time", return_value=later + db.SLOW + 1):
+            worker.heal()
+            worker.step()
+        self.assertEqual((db.call_row(cid)["status"], db.call_row(bad)["status"]), ("done", "failed"))
+        with db.tx() as c:
+            self.assertEqual(c.execute("SELECT COUNT(*) FROM outbox WHERE event='call.failed' AND call_id=?", (cid,)).fetchone()[0], 1)
+            c.execute("UPDATE calls SET status='failed', run_after=1, attempts=4, created=0 WHERE id=?", (cid,))
+        worker.heal()
+        with db.tx() as c:
+            c.execute("DELETE FROM audio")
+        with mock.patch.object(speech, "run", side_effect=OSError):
+            worker.step()
+        self.assertEqual(db.call_row(cid)["run_after"], 0)  # старше трёх суток: больше не пробуем
+
+    def test_score_without_llm_is_redone_when_llm_returns(self):
+        db.save_settings({"provider": "local"})
+        cid = self.upload().json()["call_id"]
+        with mock.patch.object(llm, "ask", side_effect=llm.Unavailable("нет связи")):
+            self.spin()
+            self.assertEqual(db.without_llm(), [cid])
+            with mock.patch.object(llm, "alive", return_value=False):
+                worker.heal()
+            self.assertEqual(db.call_row(cid)["status"], "done")
+        answer = {"steps": [{"id": f"S{i}", "status": "done", "evidence": ["T1"]} for i in range(1, 10)], "items": [], "summary": "ок", "client_mood": "ровно", "manager_tone": "ровно", "advice": []}
+        with mock.patch.object(llm, "alive", return_value=True), mock.patch.object(llm, "ask", return_value=(answer, "m")):
+            worker.heal()
+            self.assertTrue(worker.step())
+        self.assertEqual((view.result(cid)["provider"], db.without_llm()), ("local", []))
+
     def test_audio_retention(self):
         cid = self.done()
         p = Path(db.call_row(cid)["audio_path"])
@@ -212,12 +262,22 @@ class EvaluateTest(Base):
         f = {"criterion": "C5", "verdict": "miss"}
         bad, ok = {"C5": "miss"}, {"C5": "ok"}
         for heard, clear, stereo, said, want in (
-                ([], True, True, None, "miss"), ([bad, bad, bad], False, True, None, "miss"), ([bad, bad, bad], False, False, None, None),
-                ([bad, bad, ok], False, True, "violation", "miss"), ([ok, ok, bad], False, True, None, "ok"), ([bad, bad, bad], False, True, "fine", None),
+                ([], True, True, None, "miss"), ([], True, True, "violation", "miss"), ([], True, True, "misheard", None), ([], True, True, "fine", "miss"), ([ok, bad], False, True, "misheard", "ok"), ([bad, bad, bad], False, True, None, "miss"), ([bad, bad, bad], False, False, None, None),
+                ([bad, bad, ok], False, True, "violation", "miss"), ([ok, ok, bad], False, True, None, "ok"), ([bad, bad, bad], False, True, "fine", "miss"), ([bad, bad, bad], False, True, "misheard", None), ([bad, ok], False, True, "fine", None),
                 ([bad, ok], False, True, "unclear", None), ([], False, True, "violation", "miss")):
             self.assertEqual(arbiter.decide(f, heard, clear, stereo, said)[0], want, (heard, clear, stereo, said))
         self.assertEqual(arbiter.decide({**f, "verdict": "check"}, [], True, True, "violation")[0], "partial")
         self.assertIsNone(arbiter.decide({**f, "verdict": "check"}, [], True, True, None)[0])
+
+    def test_critical_violation_needs_second_opinion_on_clean_audio(self):
+        au = {"snr_db": [40.0, 40.0], "stereo": True}
+        base = lambda: {"findings": [{"id": "F1", "criterion": "C4", "verdict": "miss", "title": "Т", "reasoning": "", "confidence": "высокая"}]}
+        for said, want in (("violation", ["miss"]), ("unclear", ["miss"]), ("fine", ["miss"]), ("misheard", [])):
+            with mock.patch.object(arbiter, "ask", return_value={"F1": {"verdict": said, "reason": ""}}) as ask:
+                arbiter.settle(b := base(), [], [], au, "local", {}, False)
+            self.assertEqual(ask.call_count, 1)
+            self.assertEqual([f["verdict"] for f in b["findings"]], want)
+            self.assertEqual([u["criterion"] for u in b["unrated"]], [] if want else ["C4"])
 
     def test_invented_phrase_is_dropped(self):
         t = [{"role": "o", "text": "Тариф 400, это 1 300 рублей, подключение бесплатное"}, {"role": "c", "text": "А 900?"}]
@@ -225,6 +285,19 @@ class EvaluateTest(Base):
             self.assertEqual(evaluate.safe_phrase(ok, t), ok)
         for bad in ("Предлагаю тариф 1100 Мбит/с", "Оформим рассрочку", "Ваш роутер поддерживает гигабит", "Тариф X за Y рублей", "Сделаем за 900", "Роутер мы включаем в комплект.", "Роутер уже в комплекте. Подключаем?"):
             self.assertEqual(evaluate.safe_phrase(bad, t), "", bad)
+
+    def test_endless_answer_gets_second_try(self):
+        sent = []
+
+        def post(url, json, **_):
+            sent.append(json["options"])
+            return mock.Mock(json=lambda: {"message": {"content": '{"a": "без конца' if len(sent) % 2 else '{"a": 1}'}})
+        with mock.patch.object(llm.httpx, "post", post):
+            self.assertEqual(llm.ask("local", "", "", {})[0], {"a": 1})
+        self.assertTrue(all(o["num_predict"] == llm.MAX_TOKENS for o in sent))
+        self.assertNotEqual(sent[0]["seed"], sent[1]["seed"])
+        with mock.patch.object(llm.httpx, "post", return_value=mock.Mock(json=lambda: {"message": {"content": "{"}})), self.assertRaises(llm.Unavailable):
+            llm.ask("local", "", "", {})
 
     def test_mask_for_external(self):
         t = llm.mask("Мой номер +7 921 123-45-67, почта ivan@mail.ru, улица Ленина, дом 5, квартира 12. Тариф 1300 рублей, потом 750.")
