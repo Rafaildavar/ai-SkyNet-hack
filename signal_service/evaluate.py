@@ -3,15 +3,16 @@
 Модели даём расшифровку с номерами реплик, отклонения голоса в дБ и тоне от обычной манеры говорящего, доли речи и скрипт.
 Она возвращает статус каждого шага с репликами-основаниями. Дальше код: отбрасывает ссылки на несуществующие реплики;
 статус без основания переводит в «проверить»; критичные нарушения C3–C5 берёт только из правил; там, где правило и модель
-разошлись, берёт среднее и отправляет звонок руководителю.
+разошлись, берёт среднее. Спорные выводы окончательно решает arbiter.py: ручной проверки в контуре нет.
 """
 import hashlib
 import json
 import re
 
-from . import config, db, llm
-from .speech import audio as _audio  # noqa: F401  (подключает task04 к путям импорта)
-from signal_review import data, graph
+from . import arbiter, config, db, llm
+from .speech import sound  # заодно подключает task04 к путям импорта
+from signal_review import competency, data, graph, script
+from signal_review.evaluate import verdicts
 
 VAL = {"done": 1.0, "partial": .5, "missing": 0.0}
 CRITICAL = {"C3", "C4", "C5"}
@@ -65,22 +66,18 @@ def prompt(turns: list[dict], au: dict, script: dict) -> str:
               "\"client_mood\", \"manager_tone\", \"advice\":[{\"evidence\",\"advice\",\"phrase\"}] не больше трёх, phrase — готовая фраза менеджеру}")
 
 
-CLEAR_SNR = 25  # дБ. На учебных записях чистый звук даёт 32 и выше, гул колл-центра — 15–21
-
-
-def soften(base: dict, au: dict) -> list[str]:
-    """На шумной или моно-записи слова и роли путаются, и «нарушение» может быть ошибкой распознавания.
-    Такое замечание остаётся видимым, но становится «проверьте»: обвинять по нему нельзя. → почему звуку нельзя верить."""
-    why = (["шумная запись"] if au["snr_db"] and min(au["snr_db"]) < CLEAR_SNR else []) + (["роли определены по голосу (моно)"] if not au["stereo"] else [])
-    n = 0
-    for f in base["findings"] if why else []:
-        if f["verdict"] in ("miss", "partial"):
-            n += 1
-            f |= {"verdict": "check", "confidence": "низкая", "softened": True, "title": "Проверьте по записи: " + f["title"][:1].lower() + f["title"][1:],
-                  "reasoning": f"Качество звука не позволяет утверждать это ({', '.join(why)}). " + f["reasoning"]}
-    if n:
-        base["summary"] = f"Замечаний, которые нужно проверить по записи: {n}. Причина: {', '.join(why)}."
-    return why
+def rehear(base: dict, au: dict) -> list[dict]:
+    """Правила по тексту каждого прослушивания → худший вердикт по критериям. Статус шага скрипта — большинство прослушиваний:
+    один сбой распознавания не должен превращать сказанное в «не сделано»."""
+    runs = [graph.run({"turns": data.prepare_turns(alt)}, "local") for alt in au.get("alts") or [] if len(alt) > 1]
+    if runs:
+        for s in base["script"]["steps"]:
+            all_ = [s, *(x for r in runs for x in r["script"]["steps"] if x["id"] == s["id"])]
+            st = [x["status"] for x in all_]
+            best = max(dict.fromkeys(st), key=st.count)
+            s |= {"status": best, "note": all_[st.index(best)]["note"]}
+        base["script"] |= script.completion(base["script"]["steps"])
+    return [verdicts(r) for r in runs]
 
 
 PROMISE = re.compile(r"рассрочк|подар|бесплатн|скидк|гарант|компенс|перерасч|поддержива|возврат|бонус|кешб|кэшб", re.I)
@@ -118,23 +115,27 @@ def grounded(raw: dict, turns: list[dict], script: dict) -> dict:
 def run(turns: list[dict], au: dict, script_id: str, provider: str, last_try: bool = False) -> dict:
     """provider: rules — только правила. Если LLM недоступна, звонок повторяется позже, а на последней попытке
     оценивается правилами с пометкой: терять звонок из-за модели нельзя."""
-    script = get_script(script_id)
+    plan = get_script(script_id)
     dialog = {"turns": data.prepare_turns([{k: t[k] for k in ("role", "text", "start", "end")} for t in turns]),
               "audio": {**au, "features": [t["features"] for t in turns]}}
     base = graph.run(dialog, "local")
-    unclear = soften(base, au)
+    heard = rehear(base, au)
+    notes = arbiter.settle(base, heard, turns, au, provider, {c["id"]: f"{c['name']}. {c['rule']}" for c in data.criteria()}, last_try)
+    # оценки компетенций опираются на выводы, поэтому считаются после того, как выводы стали окончательными
+    base["competencies"] = competency.run(dialog["turns"], base["script"]["steps"], base["client"], base["findings"], dialog["audio"],
+                                          None if base["topicUncertain"] else base["topic"])
     rules = {s["id"]: s for s in base["script"]["steps"]} if script_id == "default" else {}
-    ai, model, notes = None, None, []
+    ai, model = None, None
     if provider != "rules":
         try:
-            raw, model = llm.ask(provider, SYSTEM, prompt(turns, au, script), schema(script))
-            ai = grounded(raw, turns, script)
+            raw, model = llm.ask(provider, SYSTEM, prompt(turns, au, plan), schema(plan))
+            ai = grounded(raw, turns, plan)
         except llm.Unavailable as e:
             if not last_try:
                 raise
             notes.append(f"LLM недоступна ({e}): оценено только правилами")
     steps, disputed, got, need = [], [], 0.0, 0.0
-    for s in script["steps"]:
+    for s in plan["steps"]:
         r, a = rules.get(s["id"]), (ai["steps"].get(s["id"]) if ai else None)
         rv, av = VAL.get(r["status"]) if r else None, VAL.get(a["status"]) if a else None
         vals = [v for v in (rv, av) if v is not None]
@@ -148,12 +149,12 @@ def run(turns: list[dict], au: dict, script_id: str, provider: str, last_try: bo
         steps.append({"id": s["id"], "name": s["name"], "value": value, "disputed": far,
                       "rule": {k: r[k] for k in ("status", "evidence", "note") if k in r} if r else None, "llm": a})
     critical = [{k: f[k] for k in ("criterion", "verdict", "title", "evidence", "reasoning", "betterPhrase")}
-                for f in base["findings"] if f["criterion"] in CRITICAL and (f["verdict"] in ("miss", "partial") or f.get("softened"))]
-    why = (["критичное нарушение"] if any(c["verdict"] == "miss" for c in critical) else []) + (["правила и модель разошлись"] if disputed else []) \
-        + ([*unclear, "замечания проверьте по записи"] if unclear and critical else []) + notes
+                for f in base["findings"] if f["criterion"] in CRITICAL and f["verdict"] in arbiter.BAD]
+    # уверенность — справка для отчётов. На судьбу звонка она не влияет: оценка окончательная
+    doubts = [*sound(au), *notes, *(["правила и модель разошлись"] if disputed else []), *(["часть критериев не оценена"] if base["unrated"] else [])]
     return {"provider": provider if ai or provider == "rules" else "rules", "model": model if ai else None,
-            "script": {"id": script["id"], "title": script["title"], "version": script["version"]},
+            "script": {"id": plan["id"], "title": plan["title"], "version": plan["version"]},
             "score": round(100 * got / need) if need else None, "steps": steps, "critical": critical, "disputed": disputed,
-            "needs_review": bool(why), "review_reasons": why, "summary": (ai or base)["summary"], "client_mood": ai["client_mood"] if ai else base["client"]["mood"],
+            "confidence": ("высокая", "средняя", "низкая")[min(2, len(doubts) + bool(notes))], "doubts": doubts, "unrated": base["unrated"], "summary": (ai or base)["summary"], "client_mood": ai["client_mood"] if ai else base["client"]["mood"],
             "manager_tone": ai["manager_tone"] if ai else base["client"]["operatorVoice"].get("label"), "advice": ai["advice"] if ai else [],
             "analysis": base}

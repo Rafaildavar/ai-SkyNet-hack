@@ -654,7 +654,7 @@ a{color:var(--link-ink)}
 .staff-choice select.staff-select{color:var(--zone-ink) !important;background-color:color-mix(in srgb,var(--zone-ink) 16%,transparent) !important;border-color:color-mix(in srgb,var(--zone-ink) 45%,transparent) !important}
 /* обучение команды */
 .tr-link{font-size:14px;font-weight:600;color:#bff07a}
-.tr-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:6px 0 16px}
+.tr-kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:6px 0 16px}
 .tr-kpi>div{background:var(--card);border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:16px 18px;-webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);box-shadow:inset 0 1px 0 rgba(255,255,255,.16)}
 .tr-kpi b{display:block;font-size:34px;font-weight:800;line-height:1.05;color:var(--hc,#fff)}
 .tr-kpi small{color:var(--mute);font-size:13px}
@@ -786,7 +786,7 @@ body[data-view=home] .home-cols .tile .stat small{display:none}
   <section id="v-training" hidden><div id="training"></div></section>
 
   <section id="v-review" hidden>
-    <div class="phead"><h2>Очередь разговоров</h2><button id="addDlg">+ Свой диалог</button></div>
+    <div class="phead"><h2>Разговоры</h2><button id="addDlg">+ Свой диалог</button></div>
     <div class="filters" id="filters"></div>
     <div id="queue"></div>
     <div id="reviewDetails" hidden>
@@ -992,6 +992,7 @@ function effVerdict(f, withDecisions){
 function score(an, withDecisions){
   let num = 0, den = 0;
   for (const c of D.criteria) {
+    if ((an.unrated || []).some(u => u.criterion === c.id)) continue;  // не оценено — в балл не входит
     const vs = an.findings.filter(f => f.criterion === c.id).map(f => effVerdict(f, withDecisions)).filter(Boolean);
     const v = vs.length ? Math.min(...vs.map(x => VAL[x])) : 1;
     num += v * c.weight; den += c.weight;
@@ -1018,7 +1019,7 @@ function dialogRate(d){
   if (d.pre) return rate(d.pre, false);
   return 0;
 }
-const awaitsDecision = f => needsDecision(f) && !f.decision;
+const awaitsDecision = f => needsDecision(f) && !f.decision && !f.settled;  // settled — решено сервисом, правка возможна, но не нужна
 const pending = an => an.findings.filter(awaitsDecision).length;
 const remarkForms = {one: "замечание", few: "замечания", many: "замечаний"};
 const plural = new Intl.PluralRules("ru");
@@ -1124,6 +1125,7 @@ const turnTxt = (d, id) => d.turns.find(t => t.id === id);
 function status(d){
   if (draftRevision.has(S.an[d.id])) return ["work", "Черновик"];
   if (S.reviews.some(r => r.dialogId === d.id)) return ["done", "Разбор сохранён"];
+  if (D.team.real && dialogs.includes(d) && !String(d.id).startsWith("custom")) return ["done", "Разобран автоматически"];
   if (S.an[d.id]) return ["work", "На проверке"];
   return ["", "Не разобран"];
 }
@@ -1261,12 +1263,12 @@ function render(){
 const HOME = [
   {group: "Контроль качества", tiles: [
     {view: "dash", title: "Главное сейчас", text: "Где команда теряет клиентов за период и по отделу; приоритетные проблемы со ссылками на звонки"},
-    {view: "review", title: "Разбор звонка", text: "Очередь разговоров: замечания с репликами, решение руководителя, разбор для оператора"},
-    {view: "saved", title: "Сохранённые разборы", text: "Готовая обратная связь операторам и согласие руководителя с агентом"}]},
+    {view: "review", title: "Разбор звонка", text: "Разговоры с замечаниями и репликами. Звонки из CRM разобраны автоматически, правка по желанию"},
+    {view: "saved", title: "Сохранённые разборы", text: "Разборы с правками руководителя и его согласие с агентом"}]},
   {group: "Команда", tiles: [
     {view: "analytics", title: "Аналитика команды", text: "Шаги скрипта, возражения, повтор ошибок после разбора: графики по отделам и неделям"},
     {view: "managers", title: "Сотрудники", text: "Зоны риска и сравнение двух сотрудников по навыкам и шагам скрипта"},
-    {view: "training", title: "Обучение команды", text: "Кто прошёл тренажёры и тесты, средний балл, где ошибки и чьи попытки ждут решения"}]},
+    {view: "training", title: "Обучение команды", text: "Кто прошёл тренажёры и тесты, средний балл, где ошибки"}]},
   {group: "Улучшение работы", tiles: [
     {view: "topics", title: "Темы обращений", text: "Темы, где разговор чаще ломается, и что обсудить с оператором"},
     {view: "experiments", title: "A/B-тесты подходов", text: "Проверка фраз по типам клиентов, находки сильных менеджеров, стандарты"},
@@ -1363,7 +1365,7 @@ function homeNumber(view){
     saved: [S.reviews.length, "сохранено", null],
     analytics: [D.team.depts.length, "отдела · " + D.team.weeks.length + " недели", share(c => c.closing === "full")],
     managers: [mgrs.length, `сотрудников · в норме ${okMgr}`, mgrs.length ? okMgr / mgrs.length : 1],
-    training: TR.data ? [trainingStats().avg, `средний балл · на проверке ${trainingStats().pending}`, trainingStats().avg / 100] : ["…", TR.error ? "Академия не отвечает" : "загрузка", null],
+    training: TR.data ? [trainingStats().avg, "средний балл", trainingStats().avg / 100] : ["…", TR.error ? "Академия не отвечает" : "загрузка", null],
     topics: [D.topics.length, "тем", null],
     experiments: [running, `идёт · завершено ${ab.filter(e => e.status === "finished").length} · находок ${D.abtests?.innovations.length || 0}`, null],
     goals: [D.business.goals.length, "цели", null],
@@ -1387,25 +1389,22 @@ const TV_CLS = {ok: "ok", partial: "partial", miss: "miss"};
 function trainingStats(){
   const {attempts, courses, people} = TR.data;
   const avg = attempts.length ? Math.round(attempts.reduce((a, x) => a + (x.review?.score ?? x.score), 0) / attempts.length) : 0;
-  const pending = attempts.filter(a => a.status === "pending").length;
   const ids = Object.keys(people);
   const done = ids.map(p => new Set(attempts.filter(a => a.person === p).map(a => a.course)).size / (courses.length || 1));
   const completion = ids.length ? Math.round(done.reduce((a, b) => a + b, 0) / ids.length * 100) : 0;
-  return {avg, pending, completion, total: attempts.length};
+  return {avg, completion, total: attempts.length};
 }
 function personRow(id, P){
   const {attempts, courses} = TR.data;
   const mine = attempts.filter(a => a.person === id);
   const passed = new Set(mine.map(a => a.course)).size;
   const avg = mine.length ? Math.round(mine.reduce((a, x) => a + (x.review?.score ?? x.score), 0) / mine.length) : null;
-  const pending = mine.filter(a => a.status === "pending").length;
   const errors = mine.reduce((a, x) => a + (x.errorCount || 0), 0);
   const last = mine.map(a => a.created).sort().pop();
   const days = last ? Math.floor((Date.now() - new Date(last)) / 864e5) : null;
   const share = passed / (courses.length || 1);
   const signals = [];
-  if (pending) signals.push(["amber", `проверить ${pending}`]);
-  if (avg != null && avg >= 80 && !pending) signals.push(["green", "похвалить"]);
+  if (avg != null && avg >= 80) signals.push(["green", "похвалить"]);
   if (avg != null && avg < 60) signals.push(["red", "разобрать ошибки"]);
   if (share < .4 || days == null || days > 7) signals.push(["red", days == null ? "не начинал" : "поторопить"]);
   if (!signals.length) signals.push(["grey", "в графике"]);
@@ -1428,35 +1427,32 @@ function attemptCard(a){
       <div class="tr-find-h"><b>${esc(f.title)}</b><span class="tr-pill" data-zone="${f.verdict === "miss" ? "red" : "amber"}">${TVERD[f.verdict]}</span>${d ? `<span class="tr-pill" data-zone="grey">решение: ${({confirm: "подтверждено", edit: "уточнено", dismiss: "снято"})[d.action]}</span>` : ""}</div>
       <div class="tr-cmp"><div><small>Как ответил сотрудник</small>${said.map(t => `<p class="${t.role === "Сотрудник" ? "tr-said" : "tr-client"}"><u>${esc(t.id)}</u> ${esc(t.role)}: «${esc(t.text)}»</p>`).join("")}</div>
       <div><small>Как надо</small><p class="tr-good">«${esc(f.example)}»</p><p class="note">${esc(f.advice)}</p></div></div>
-      ${a.status === "pending" ? `<div class="tr-dec"><label>Решение<select name="action" required><option value="">Выберите</option><option value="confirm">Подтвердить замечание</option><option value="edit">Уточнить</option><option value="dismiss">Снять</option></select></label>
+      ${a.status === "auto" ? `<div class="tr-dec"><label>Решение<select name="action" required><option value="">Выберите</option><option value="confirm">Подтвердить замечание</option><option value="edit">Уточнить</option><option value="dismiss">Снять</option></select></label>
         <label class="tr-edit" hidden>Уточнённый вердикт<select name="verdict">${Object.entries(TVERD).map(([k, l]) => `<option value="${k}" ${k === f.verdict ? "selected" : ""}>${l}</option>`).join("")}</select></label>
         <label class="tr-edit" hidden>Реплика сотрудника<select name="turn">${empTurns.map(t => `<option value="${t.id}" ${t.id === f.evidence.at(-1) ? "selected" : ""}>${t.id} · ${esc(t.text.slice(0, 60))}</option>`).join("")}</select></label>
         <label class="tr-wide">Комментарий сотруднику<textarea name="comment" maxlength="1500" placeholder="Обязателен, если уточняете или снимаете замечание"></textarea></label></div>` : d?.comment ? `<p class="note">Комментарий: ${esc(d.comment)}</p>` : ""}
     </div>`;
   };
   const score = a.review?.score ?? a.score;
-  return `<details class="tr-att" ${a.status === "pending" || TR.open[a.id] ? "open" : ""} data-att="${esc(a.id)}"><summary>
+  return `<details class="tr-att" ${TR.open[a.id] ? "open" : ""} data-att="${esc(a.id)}"><summary>
       <span class="tr-num" style="--hc:${healthColor(score / 100)}">${score}</span>
       <span><b>${esc(people[a.person]?.name || a.person)}</b> · ${esc(c.title)} <small>${c.kind === "quiz" ? "тест" : "тренажёр"} · ${new Date(a.created).toLocaleString("ru", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"})}</small></span>
-      <span class="tr-pill" data-zone="${a.status === "pending" ? "amber" : a.status === "clean" ? "green" : "grey"}">${({pending: "ждёт решения", reviewed: "разбор сохранён", clean: "без ошибок"})[a.status]}</span></summary>
-    ${errs.length ? `<form class="tr-form" novalidate>${errs.map(finding).join("")}${a.status === "pending" ? `<p class="tr-err" role="alert"></p><button class="pri">Сохранить решение · ${errs.length} ${errs.length === 1 ? "замечание" : "замечания"}</button>` : ""}</form>` : `<p class="note">Ошибок нет — модель не нашла замечаний.</p>`}
+      <span class="tr-pill" data-zone="${a.status === "clean" ? "green" : "grey"}">${({auto: "разобрано", reviewed: "уточнено вами", clean: "без ошибок"})[a.status]}</span></summary>
+    ${errs.length ? `<form class="tr-form" novalidate>${errs.map(finding).join("")}${a.status === "auto" ? `<p class="tr-err" role="alert"></p><button class="pri">Сохранить правку</button>` : ""}</form>` : `<p class="note">Ошибок нет — модель не нашла замечаний.</p>`}
   </details>`;
 }
 function renderTraining(){
   const box = $("#training");
   if (!TR.data) { box.innerHTML = `<div class="phead"><h2>Обучение команды</h2></div><p class="note">${TR.error ? esc(TR.error) + ' <button id="trRetry">Повторить</button>' : "Загружаем данные Академии…"}</p>`; return; }
   const st = trainingStats(), {people, attempts} = TR.data;
-  const pend = attempts.filter(a => a.status === "pending"), rest = attempts.filter(a => a.status !== "pending");
-  box.innerHTML = `<div class="phead"><div><h2>Обучение команды</h2><span class="sub">${esc(TR.data.scope)} · попытки оценивает модель, решение по замечаниям — за руководителем</span></div><a class="tr-link" href="http://127.0.0.1:8091/" target="_blank" rel="noopener">Академия для сотрудников ↗</a></div>
+  box.innerHTML = `<div class="phead"><div><h2>Обучение команды</h2><span class="sub">${esc(TR.data.scope)} · попытки разбираются автоматически, замечание можно поправить</span></div><a class="tr-link" href="http://127.0.0.1:8091/" target="_blank" rel="noopener">Академия для сотрудников ↗</a></div>
     <div class="tr-kpi">
       <div><b style="--hc:${healthColor(st.avg / 100)}">${st.avg}</b><small>средний балл, из 100</small></div>
       <div><b style="--hc:${healthColor(st.completion / 100)}">${st.completion}%</b><small>курсов пройдено в среднем</small></div>
-      <div><b style="--hc:${st.pending ? "hsl(40 100% 56%)" : healthColor(1)}">${st.pending}</b><small>попыток ждут решения</small></div>
       <div><b>${st.total}</b><small>попыток всего · ${Object.keys(people).length} сотр.</small></div>
     </div>
     <div class="panel tr-table"><table class="stack"><thead><tr><th>Сотрудник</th><th>Прохождение</th><th>Средний балл</th><th>Ошибок</th><th>Последняя попытка</th><th>Что сделать</th></tr></thead><tbody>${Object.entries(people).map(([id, P]) => personRow(id, P)).join("")}</tbody></table></div>
-    <div class="phead" style="margin-top:22px"><h2>Ждут решения · ${pend.length}</h2></div>${pend.map(attemptCard).join("") || '<p class="note">Все попытки разобраны.</p>'}
-    ${rest.length ? `<div class="phead" style="margin-top:22px"><h2>Разобрано · ${rest.length}</h2></div>${rest.map(attemptCard).join("")}` : ""}`;
+    <div class="phead" style="margin-top:22px"><h2>Попытки · ${attempts.length}</h2></div>${attempts.map(attemptCard).join("") || '<p class="note">Попыток пока нет.</p>'}`;
 }
 document.addEventListener("click", e => { if (e.target.id === "trRetry") { TR.error = ""; renderTraining(); loadTraining(); } });
 document.addEventListener("toggle", e => { const d = e.target.closest?.(".tr-att"); if (d) TR.open[d.dataset.att] = d.open; }, true);
@@ -1483,7 +1479,7 @@ document.addEventListener("submit", async e => {
 });
 loadTraining();
 function renderHome(){
-  $("#home").innerHTML = `<div class="phead"><h2>Разделы</h2><span class="sub">${esc(ME.name.split(" ")[0])}, ${ME.role === "rop" ? "сводка по отделу и решения по тестам" : "разборы звонков вашей группы"} · ${D.team.real ? "звонки из CRM за 4 недели" : "учебные данные"}</span></div>` + HOME.map((g, gi) => (gi === 1 ? '<div class="home-cols">' : "") + `<section class="home-group"><h2>${esc(g.group)}</h2><div class="tiles">${g.tiles.map(t => {
+  $("#home").innerHTML = `<div class="phead"><h2>Разделы</h2><span class="sub">${esc(ME.name.split(" ")[0])}, ${ME.role === "rop" ? "сводка по отделу и обучению" : "разборы звонков вашей группы"} · ${D.team.real ? "звонки из CRM за 4 недели" : "учебные данные"}</span></div>` + HOME.map((g, gi) => (gi === 1 ? '<div class="home-cols">' : "") + `<section class="home-group"><h2>${esc(g.group)}</h2><div class="tiles">${g.tiles.map(t => {
     const [n, label, h] = homeNumber(t.view);
     return `<a class="tile" href="#${t.view}"><span class="tt"><b>${esc(t.title)}</b><span class="note">${esc(t.text)}</span></span><span class="stat${h == null ? " plain" : ""}" style="--hc:${healthColor(h)}"><span class="n">${n}</span><small>${esc(label)}</small></span></a>`;
   }).join("")}</div></section>` + (gi === HOME.length - 1 && gi > 0 ? "</div>" : "")).join("");
@@ -1549,7 +1545,7 @@ function renderReview(){
   const staff = reviewStaff();
   const zone = S.staffZone || staff.find(p => p.name === S.op)?.zone || "";
   const scorePeriod = S.dash.week === "all" ? "весь период" : D.team.weeks[+S.dash.week - 1];
-  const filters = [["all","Все звонки"],["1","Критично"],["2","Замечания"],["3","Хорошо"],["new","Не проверены"]];
+  const filters = [["all","Все звонки"],["1","Критично"],["2","Замечания"],["3","Хорошо"], ...(D.team.real ? [] : [["new","Не проверены"]])];
   $("#filters").innerHTML = `<label>Менеджер<select id="opSel" class="staff-select" data-zone="${zone}">
       <option value="">Все менеджеры</option>
       <optgroup label="По среднему баллу за ${esc(scorePeriod)}">${Dashboard.zoneOptions(S.staffZone)}</optgroup>
@@ -1612,7 +1608,7 @@ function renderReview(){
   const p = pending(an);
   const remarks = an.findings.filter(needsDecision);
   const passed = an.findings.filter(f => !needsDecision(f));
-  const progress = d.operator + " · " + (p ? `Осталось проверить ${p} ${remarkForms[plural.select(p)]}` : (remarks.length ? "Все замечания проверены" : "Замечаний для проверки нет"));
+  const progress = d.operator + " · " + (p ? `Осталось проверить ${p} ${remarkForms[plural.select(p)]}` : an.unrated ? "Разобрано автоматически" : (remarks.length ? "Все замечания проверены" : "Замечаний для проверки нет"));
   if ($("#reviewProgress").textContent !== progress) $("#reviewProgress").textContent = progress;
   const findingHtml = f => {
     const c = CRIT[f.criterion] || {id: f.criterion, name: f.criterion}, dec = f.decision, ev = effVerdict(f, true);
@@ -1626,7 +1622,7 @@ function renderReview(){
       <div class="acts"><button data-undo="${f.id}">Отменить</button><button data-next="${f.id}">${p ? "Следующее замечание" : "К итоговому разбору"}</button></div>
     </div>`;
     const form = f.form ? formHtml(f) : "";
-    const acts = needsDecision(f) && !dec && !form ? `<div class="acts decision-actions" role="group" aria-label="Решение руководителя">${f.verdict !== "check" ? `<button data-dec="confirm" data-f="${f.id}">Подтвердить</button>` : ""}<button data-dec="edit" data-f="${f.id}">${f.verdict === "check" ? "Это нарушение" : "Уточнить"}</button><button data-dec="reject" data-f="${f.id}">Снять</button></div>` : "";
+    const acts = needsDecision(f) && !dec && !form ? `<div class="acts decision-actions" role="group" aria-label="Решение руководителя">${f.verdict !== "check" && !f.settled ? `<button data-dec="confirm" data-f="${f.id}">Подтвердить</button>` : ""}<button data-dec="edit" data-f="${f.id}">${f.verdict === "check" ? "Это нарушение" : "Уточнить"}</button><button data-dec="reject" data-f="${f.id}">Снять</button></div>` : "";
     return `<article class="f ${S.active === f.id ? "on" : ""}" data-card="${f.id}" tabindex="-1" aria-labelledby="title-${f.id} ref-${f.id}">
       <h3 id="title-${f.id}">${esc(f.title)}</h3>
       <div class="finding-status"><span class="pill p-${ev || "check"}">${VERD[ev || "check"]}</span>
@@ -1643,9 +1639,10 @@ function renderReview(){
   };
   $("#findings").innerHTML = [...groupBy(remarks, f => f.criterion)].map(([key, rows]) => {
     const left = rows.filter(awaitsDecision).length;
-    return `<details class="review-fold" ${rows.includes(act) ? "open" : ""}><summary>${esc(CRIT[key]?.name || key)} <small>· ${left ? "к проверке " + left + " из " + rows.length : "проверено " + rows.length}</small></summary>${rows.map(findingHtml).join("")}</details>`;
+    return `<details class="review-fold" ${rows.includes(act) ? "open" : ""}><summary>${esc(CRIT[key]?.name || key)} <small>· ${left ? "к проверке " + left + " из " + rows.length : (an.unrated ? "замечаний " : "проверено ") + rows.length}</small></summary>${rows.map(findingHtml).join("")}</details>`;
   }).join("") +
-    (passed.length ? `<details class="passed-findings" ${act && !needsDecision(act) ? "open" : ""}><summary>Выполненные критерии · ${passed.length}</summary>${passed.map(findingHtml).join("")}</details>` : "");
+    (passed.length ? `<details class="passed-findings" ${act && !needsDecision(act) ? "open" : ""}><summary>Выполненные критерии · ${passed.length}</summary>${passed.map(findingHtml).join("")}</details>` : "") +
+    (an.unrated?.length ? `<details class="passed-findings"><summary>Не оценено · ${an.unrated.length}</summary>${an.unrated.map(u => `<article class="f"><h3>${esc(CRIT[u.criterion]?.name || u.criterion)}</h3><p>Не входит в балл и в обратную связь: ${esc(u.why)}.</p></article>`).join("")}</details>` : "");
   $("#reviewAnalysis").innerHTML = `<details class="review-fold"><summary>Показатели и рекомендации · ${esc(d.operator)}</summary>
     <p>${esc(an.summary)}</p>${(an.notes || []).map(n => `<p class="note">${esc(n)}</p>`).join("")}
     ${hintsHtml(an)}${clientHtml(an)}${scriptHtml(an)}${compHtml(an)}</details>`;
@@ -1653,8 +1650,8 @@ function renderReview(){
   const sA = score(an, false), sF = score(an, true);
   const rej = an.findings.filter(f => f.decision && f.decision.type === "reject").length;
   $("#final").innerHTML = `<section class="final"><h2>Итог разбора · ${esc(d.operator)}</h2>
-    <div class="scores"><div class="score"><b>${sA}</b><small>оценка агента, из 100</small></div><div class="score"><b>${p ? "—" : sF}</b><small>после решения руководителя</small></div><div class="score"><b>${rej}</b><small>замечаний снято</small></div><div class="score"><b>${p ? "—" : rate(an, true)}</b><small>оценка звонка от 1 до 3</small></div></div>
-    ${p ? `<p class="warn">Осталось решить по выводам: ${p}</p>` : `<p class="note">Снятые замечания не попадут оператору как ошибки и не снижают оценку.</p>`}
+    <div class="scores"><div class="score"><b>${sA}</b><small>${an.unrated ? "оценка по критериям" : "оценка агента"}, из 100</small></div>${an.unrated && !rej && sA === sF ? "" : `<div class="score"><b>${p ? "—" : sF}</b><small>после решения руководителя</small></div><div class="score"><b>${rej}</b><small>замечаний снято</small></div>`}<div class="score"><b>${p ? "—" : rate(an, true)}</b><small>оценка звонка от 1 до 3</small></div></div>
+    ${p ? `<p class="warn">Осталось решить по выводам: ${p}</p>` : `<p class="note">${an.unrated ? "Обратная связь менеджеру уже сформирована. Замечание можно поправить, но ждать этого система не будет." : "Снятые замечания не попадут оператору как ошибки и не снижают оценку."}</p>`}
     <label class="lbl" for="svNote">Комментарий руководителя</label><textarea id="svNote" placeholder="Что обсудить на встрече один на один">${esc(an.note || "")}</textarea>
     <div class="acts"><button id="saveBtn" ${p || savingCalls.has(d.id) ? "disabled" : 'class="pri"'}>Сохранить разбор</button><button id="callLetter" ${p ? "disabled" : ""}>Письмо менеджеру</button></div></section>`;
   if (act) highlightFinding(act);
@@ -1734,9 +1731,9 @@ const STEP_ST = {done: "выполнен", partial: "частично", missing:
 function serviceEvaluation(e){
   const val = v => v === null ? "—" : Math.round(v * 100) + "%";
   const by = e.model ? `правила и модель ${e.model}` : "только правила";
-  return `<details class="review-fold"><summary>Скрипт звонка: ${e.score === null ? "нет оценки" : e.score + " из 100"}${e.disputed.length ? ` · спорных шагов ${e.disputed.length}` : ""}</summary>
+  return `<details class="review-fold"><summary>Скрипт звонка: ${e.score === null ? "нет оценки" : e.score + " из 100"}</summary>
     <p>${esc(e.summary)}</p>
-    <p class="note">${esc(e.script.title)}. Оценили ${esc(by)}, балл посчитан кодом.${e.review_reasons.length ? " Проверьте: " + esc(e.review_reasons.join("; ")) + "." : ""}</p>
+    <p class="note">${esc(e.script.title)}. Оценили ${esc(by)}, балл посчитан кодом. Уверенность ${esc(e.confidence)}${e.doubts.length ? ": " + esc(e.doubts.join("; ")) : ""}.</p>
     <div class="scroll"><table class="stack"><thead><tr><th>Шаг</th><th>Правила</th>${e.model ? "<th>Модель</th>" : ""}<th>Итог</th></tr></thead><tbody>${e.steps.map(x =>
       `<tr><td data-label="Шаг">${esc(x.name)}</td><td data-label="Правила">${x.rule ? STEP_ST[x.rule.status] : "—"}</td>${e.model ? `<td data-label="Модель">${x.llm ? STEP_ST[x.llm.status] + (x.llm.evidence.length ? " (" + esc(x.llm.evidence.join(", ")) + ")" : "") : "—"}</td>` : ""}<td data-label="Итог">${val(x.value)}</td></tr>`).join("")}</tbody></table></div>
     ${e.advice.length ? `<p><b>Советы модели</b></p><ul>${e.advice.map(a => `<li>${esc(a.advice)} (${esc(a.evidence.join(", "))})${a.phrase ? `<br><span class="note">Пример фразы: ${esc(a.phrase)}</span>` : ""}</li>`).join("")}</ul>` : ""}</details>`;

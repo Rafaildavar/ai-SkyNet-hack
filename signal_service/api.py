@@ -16,7 +16,7 @@ from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from . import clean, config, crm, db, evaluate, llm, net, view
+from . import clean, config, crm, db, evaluate, feedback, llm, net, view
 
 SCOPES = {"ingest", "read", "review", "admin"}
 
@@ -157,6 +157,22 @@ def get_analysis(call_id: str, _=need("read")):
     return ev
 
 
+@app.get("/v1/calls/{call_id}/feedback", tags=["обратная связь"], summary="Готовая обратная связь менеджеру по звонку")
+def get_feedback(call_id: str, _=need("read")):
+    found(db.call_row(call_id))
+    got = feedback.call(call_id)
+    if not got:
+        raise HTTPException(409, "звонок ещё не разобран")
+    return got
+
+
+@app.get("/v1/managers/feedback", tags=["обратная связь"], summary="Сводка менеджера: последние разборы, повторяющиеся и исправленные ошибки")
+def manager_feedback(manager: str | None = None, manager_id: str | None = None, days: int = 30, _=need("read")):
+    if not (manager or manager_id):
+        raise HTTPException(422, "нужен manager или manager_id")
+    return feedback.manager(manager, manager_id, max(1, min(days, 365)))
+
+
 @app.post("/v1/calls/{call_id}/reprocess", status_code=202, tags=["управление"], summary="Разобрать заново")
 def reprocess(call_id: str, speech: bool = False, _=need("admin")):
     """speech=true — повторить и распознавание; иначе только оценку (например, после смены модели или скрипта)."""
@@ -221,6 +237,7 @@ def put_script(script_id: str, body: ScriptIn, _=need("admin")):
 class SettingsIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     provider: str | None = None
+    ears: Literal["one", "auto", "all"] | None = None
     denoise: Literal["off", "auto", "gtcrn", "dpdfnet", "dpdfnet2"] | None = None
     denoise_wet: float | None = Field(None, ge=0, le=1)
     denoise_snr: float | None = Field(None, ge=0, le=60)

@@ -9,6 +9,8 @@ soundfile==0.14.0
 sherpa-onnx==2.0.4
 torch==2.16.0
 torchaudio==2.11.1
+mlx-whisper==0.4.3; sys_platform == "darwin"
+faster-whisper; sys_platform != "darwin"
 gigaam @ git+https://github.com/salute-developers/GigaAM.git
 # только для замеров и дообучения
 pyarrow

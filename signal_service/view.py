@@ -8,7 +8,7 @@ from signal_review.evaluate import verdicts
 
 OUTCOME = {"connect": "connect", "resolved": "resolved", "agreed": "callback", "thinking": "think", "refused": "refuse"}
 MSK = timezone(timedelta(hours=3))
-NOTE = "Оценка — предложение системы. Решение по звонку принимает руководитель."
+NOTE = "Оценка и обратная связь поставлены автоматически. Правка руководителя возможна, но не обязательна."
 
 
 def result(call_id: str) -> dict | None:
@@ -16,11 +16,12 @@ def result(call_id: str) -> dict | None:
     row, ev, sp = db.call_row(call_id), db.latest_evaluation(call_id), db.speech(call_id)
     if not row or not ev or not sp:
         return None
+    from . import feedback  # feedback сам читает звонки через view
     au, t = sp[1], ev["analysis"]["client"]
     return {
         "call_id": row["id"], "external_id": row["external_id"], "source": row["source"], "manager": row["manager"], "manager_id": row["manager_id"],
         "dept": row["dept"], "started_at": row["started_at"], "script": ev["script"], "provider": ev["provider"], "model": ev["model"],
-        "score": ev["score"], "needs_review": ev["needs_review"], "review_reasons": ev["review_reasons"], "summary": ev["summary"],
+        "score": ev["score"], "confidence": ev["confidence"], "doubts": ev["doubts"], "unrated": ev["unrated"], "summary": ev["summary"],
         "steps": [{k: s[k] for k in ("id", "name", "value", "disputed")} | {"evidence": sorted({*(s["rule"] or {}).get("evidence", []), *(s["llm"] or {}).get("evidence", [])}, key=lambda x: int(x[1:]))}
                   for s in ev["steps"]],
         "critical": ev["critical"], "advice": ev["advice"], "outcome": t["outcome"],
@@ -28,8 +29,8 @@ def result(call_id: str) -> dict | None:
                  "manager_interrupts": au["interrupts"]["o"], "client_interrupts": au["interrupts"]["c"]},
         "voice": {"client_mood": ev["client_mood"], "manager_tone": ev["manager_tone"], "mean_db": au["mean_db"],
                   "max_deviation_db": {w: max((t["d_db"] for t in sp[0] if t["role"] == w and t["d_db"] is not None), key=abs, default=None) for w in "oc"}},
-        "recording": {"stereo": au["stereo"], "snr_db": au["snr_db"], "denoise": au["denoise"], "asr": au["asr"]},
-        "review": db.review(call_id), "note": NOTE,
+        "recording": {"stereo": au["stereo"], "snr_db": au["snr_db"], "denoise": au["denoise"], "asr": au["asr"], "listened": au.get("ears", 1)},
+        "feedback": feedback.build(ev, *sp), "review": db.review(call_id), "note": NOTE,
     }
 
 
@@ -62,20 +63,20 @@ def team_call(row: dict, ev: dict, au: dict, review: dict | None) -> dict:
         "id": row["id"], "externalId": row["external_id"], "date": local_day(row).strftime("%Y-%m-%d"), "dept": row["dept"] or "sales", "manager": row["manager"] or "Не указан",
         "topic": a["topic"], "durationSec": round(au["duration"]), "outcome": out, "success": out in ("connect", "resolved"),
         "steps": steps, "comp": comp, "compAvg": a["competencies"]["avg"], "closing": {1: "full", .5: "partial"}.get(steps.get("S9"), "none"),
-        "fullPriceBeforeAgree": {"ok": True, "miss": False, "partial": False}.get(verdicts(a).get("C4")),
+        "fullPriceBeforeAgree": {"ok": True, "miss": False, "partial": False}.get(verdicts(a).get("C4")),  # не оценено → None
         "objections": [{"type": o["type"], "handled": o["handled"]} for o in cl["objections"]], "angry": angry,
         "angryReaction": (None if not angry or k11 is None else "kept" if k11 >= 5 else "dry" if k11 >= 3 else "raised"),
         "engagement": cl["engagement"] or 0, "engagementCurve": curve, "monologue": bool(cl["dynamics"]["monologues"]),
         "clientShare": round(100 * au["talk"]["c"] / talk) if talk else 0, "quietAgree": any(s["state"] == "соглашается без энтузиазма" for s in cl["states"]),
         "profit": a["competencies"]["profit"]["value"], "lostRub": 0, "priceRisk": any("чувствителен к цене" in r for r in cl["risks"]),
-        "reviewed": bool(review), "ropAgree": bool(review and review["agree"]), "score": ev["score"], "needsReview": ev["needs_review"],
+        "reviewed": bool(review), "ropAgree": bool(review and review["agree"]), "score": ev["score"], "confidence": ev["confidence"],
     }
 
 
-def rows(dept: str | None = None, manager: str | None = None, days: int | None = None, limit: int = 500) -> list[tuple]:
+def rows(dept: str | None = None, manager: str | None = None, days: int | None = None, limit: int = 500, manager_id: str | None = None) -> list[tuple]:
     """Готовые звонки, новые сверху: (звонок, оценка, сведения о записи, решение руководителя)."""
     q, args = "", []
-    for cond, v in (("c.dept=?", dept), ("c.manager=?", manager), ("c.created>?", days and time.time() - days * 86400)):
+    for cond, v in (("c.dept=?", dept), ("c.manager=?", manager), ("c.manager_id=?", manager_id), ("c.created>?", days and time.time() - days * 86400)):
         if v:
             q += f" AND {cond}"
             args.append(v)

@@ -115,8 +115,8 @@ class TrainingTest(unittest.TestCase):
         status, attempt = self.request("/api/attempts", payload)
         self.assertEqual(status, 201)
         self.assertEqual(attempt["score"], 50)
-        self.assertEqual(attempt["status"], "pending")
-        self.assertFalse(attempt["practice"])
+        self.assertEqual(attempt["status"], "auto")
+        self.assertEqual({p["course"] for p in attempt["practice"]}, {"price"})  # задание назначено сразу, без решения руководителя
         path = f"/api/attempts/{attempt['id']}/review"
         decisions = [dict(id="F2", action="dismiss", comment="Руководитель снял вывод."),
                      dict(id="F3", action="edit", turn="T4", verdict="partial", comment="Уточнить сумму.")]
@@ -239,7 +239,7 @@ class TrainingTest(unittest.TestCase):
                 self.assertEqual(self.request("/api/cases", data)[1], state)
                 a = self.server.store.get(id)
                 result = a["analysis"]
-                self.assertEqual(a["status"], "pending" if needs_followup else "clean")
+                self.assertEqual(a["status"], "auto" if needs_followup else "clean")
                 self.assertEqual([f["verdict"] for f in result["findings"]],
                                  ["ok", ("partial" if course == "conditions" else "miss") if needs_followup else "ok", "ok"])
                 if not needs_followup:
@@ -289,3 +289,20 @@ class TrainingTest(unittest.TestCase):
             for job in jobs:
                 self.assertEqual(job.result(), (200, {"attemptId": id}))
         self.assertEqual(len(self.server.store.list()), 4)
+
+
+class CallsTest(unittest.TestCase):
+    def test_errors_in_calls_become_tasks(self):
+        from training_service import calls
+        t = lambda key, state, day: dict(key=key, state=state, title=key, last_date=f"2026-12-{day}T10:00:00+00:00")
+        tried = [dict(course="price", errorCount=0, created="2026-12-11T10:00:00+00:00")]
+        got = calls.assign([t("C4", "повторяется", 10), t("S4", "новое", 12), t("C1", "исправлено", 11), t("ZZ", "новое", 12)], tried)
+        self.assertEqual([(x["course"], x["reasons"], x["done"]) for x in got], [("price", ["C4", "S4"], False)])  # после звонка 12-го ещё не тренировались
+        self.assertTrue(calls.assign([t("C4", "повторяется", 10)], tried)[0]["done"])
+
+    def test_service_is_optional(self):
+        from training_service import calls
+        with patch.dict("os.environ", SIGNAL_SERVICE_URL=""):
+            self.assertEqual(calls.view("anna", []), {"connected": False})
+        with patch.dict("os.environ", SIGNAL_SERVICE_URL="http://127.0.0.1:9"):
+            self.assertIn("не отвечает", calls.view("anna", [])["error"])

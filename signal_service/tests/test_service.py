@@ -11,7 +11,7 @@ from unittest import mock
 
 from fastapi.testclient import TestClient
 
-from signal_service import api, clean, config, crm, db, evaluate, llm, net, speech, view, worker
+from signal_service import api, arbiter, clean, config, crm, db, ear, evaluate, feedback, fuse, llm, net, speech, view, who, worker
 
 TURNS = [("o", "Добрый день, SkyNet, меня зовут Марина. Звоню по вашей заявке, удобно говорить?"), ("c", "Да, здравствуйте, хочу подключить интернет."),
          ("o", "Подскажите, для чего нужен интернет, сколько устройств?"), ("c", "Это дорого у вас, сколько можно звонить!"),
@@ -160,7 +160,7 @@ class QueueTest(Base):
                         c.execute("UPDATE calls SET run_after=0")
                     worker.step()
         r = view.result(cid)
-        self.assertEqual((r["provider"], r["needs_review"]), ("rules", True))
+        self.assertEqual((r["provider"], r["confidence"]), ("rules", "низкая"))
 
     def test_audio_retention(self):
         cid = self.done()
@@ -194,16 +194,30 @@ class EvaluateTest(Base):
             turns, au, _ = fake_speech()
         for i, t in enumerate(turns, 1):
             t["id"] = f"T{i}"
-        run = lambda **kw: evaluate.run(turns, {**au, **kw}, "default", "rules")
+        same = [{"role": t["role"], "text": t["text"]} for t in turns]
+        run = lambda provider="rules", **kw: evaluate.run(turns, {**au, **kw}, "default", provider)
         clean_ = run()
         self.assertIn("miss", {c["verdict"] for c in clean_["critical"]})
-        for bad in ({"snr_db": [18.3, 30.0]}, {"stereo": False}):
+        for bad in ({"snr_db": [18.3, 30.0]}, {"stereo": False}):  # второго мнения нет: не обвиняем, а выводим из оценки
             ev = run(**bad)
-            self.assertEqual({c["verdict"] for c in ev["critical"]}, {"check"})
-            self.assertEqual(len(ev["critical"]), len(clean_["critical"]))  # замечание не потеряно
-            self.assertFalse({f["verdict"] for f in ev["analysis"]["findings"]} & {"miss", "partial"})
-            self.assertTrue(ev["needs_review"])
-            self.assertNotIn("критичное нарушение", ev["review_reasons"])
+            self.assertEqual(ev["critical"], [])
+            self.assertTrue({c["criterion"] for c in clean_["critical"]} <= {u["criterion"] for u in ev["unrated"]})
+        ev = run(snr_db=[18.3, 30.0], alts=[same, same, same])  # все прослушивания сошлись — нарушение подтверждено без человека
+        self.assertEqual({c["criterion"] for c in ev["critical"]}, {c["criterion"] for c in clean_["critical"]})
+        for ev in (clean_, ev):
+            self.assertFalse([f for f in ev["analysis"]["findings"] if f["verdict"] == "check"])
+            self.assertNotIn("needs_review", ev)
+
+    def test_arbiter_decides_between_hearings(self):
+        f = {"criterion": "C5", "verdict": "miss"}
+        bad, ok = {"C5": "miss"}, {"C5": "ok"}
+        for heard, clear, stereo, said, want in (
+                ([], True, True, None, "miss"), ([bad, bad, bad], False, True, None, "miss"), ([bad, bad, bad], False, False, None, None),
+                ([bad, bad, ok], False, True, "violation", "miss"), ([ok, ok, bad], False, True, None, "ok"), ([bad, bad, bad], False, True, "fine", None),
+                ([bad, ok], False, True, "unclear", None), ([], False, True, "violation", "miss")):
+            self.assertEqual(arbiter.decide(f, heard, clear, stereo, said)[0], want, (heard, clear, stereo, said))
+        self.assertEqual(arbiter.decide({**f, "verdict": "check"}, [], True, True, "violation")[0], "partial")
+        self.assertIsNone(arbiter.decide({**f, "verdict": "check"}, [], True, True, None)[0])
 
     def test_invented_phrase_is_dropped(self):
         t = [{"role": "o", "text": "Тариф 400, это 1 300 рублей, подключение бесплатное"}, {"role": "c", "text": "А 900?"}]
@@ -217,6 +231,66 @@ class EvaluateTest(Base):
         for x in ("921", "ivan@", "Ленина", "12."):
             self.assertNotIn(x, t)
         self.assertIn("1300 рублей, потом 750", t)
+
+
+class FeedbackTest(Base):
+    def call(self, ext, *replies):
+        with mock.patch.dict(globals(), TURNS=[*TURNS, *replies]):
+            return self.done(ext, started_at=f"2026-12-{10 + int(ext)}T10:00:00Z")
+
+    def test_feedback_reaches_manager_without_review(self):
+        cid = self.call("1")
+        f = self.http.get(f"/v1/calls/{cid}/feedback", headers=self.h["read"]).json()
+        said = {t["text"] for _, t in enumerate(view.transcript(cid))}
+        self.assertTrue(f["improve"] and f["good"] and len(f["improve"]) <= feedback.LIMIT)
+        for x in [*f["good"], *f["improve"]]:
+            self.assertTrue(x["quote"] is None or x["quote"]["text"] in said)
+        self.assertIn(f["improve"][0]["title"], f["text"])
+        self.assertEqual(view.result(cid)["feedback"], f)  # тем же событием уходит в CRM
+
+    def test_next_calls_show_fixed_and_repeated(self):
+        visit, bye = ("o", "Мастер приедет завтра с 10 до 12, удобно?"), ("c", "Да, удобно.")
+        self.call("1"), self.call("2")
+        st = lambda: {t["key"]: t["state"] for t in self.http.get("/v1/managers/feedback", params={"manager": "Марина К."}, headers=self.h["read"]).json()["topics"]}
+        self.assertEqual(st()["S8"], "повторяется")
+        self.call("3", visit, bye), self.call("4", visit, bye)
+        self.assertEqual(st()["S8"], "исправлено")
+        self.assertEqual(self.http.get("/v1/managers/feedback", headers=self.h["read"]).status_code, 422)
+
+
+class HearingTest(unittest.TestCase):
+    def w(self, text):
+        return [(i * .4, i * .4 + .3, x) for i, x in enumerate(text.split())]
+
+    def test_vote_and_collapsed_model(self):
+        a, b, c = self.w("потом тысяча рублей в месяц"), self.w("потом 750 рублей в месяц"), self.w("потом 750 рублей в месяц")
+        self.assertEqual([x[2] for x in fuse.combine(a, a, b, c)][1], "750")
+        junk = self.w("продолжение субтитры спасибо что смотрели")
+        self.assertEqual([x[2] for x in fuse.combine(a, a, junk, junk)], [x[2] for x in a])
+
+    def test_glued_numbers(self):
+        self.assertEqual(fuse.repair("тариф хочу Skynet 1540 рублей"), "тариф хочу СкайНэт 1000 за 540 рублей")
+        for x in ("адаптер 16000 рублей", "заявка 14502", "СкайНэт 1300 рублей"):
+            self.assertEqual(fuse.repair(x), x)
+
+    def test_mono_roles_by_vote(self):
+        import numpy as np
+        chan = [[{"start": 0, "end": 2, "text": "Добрый день. Какой адрес?"}, {"start": 4, "end": 5, "text": "Лесная, 8."}], [{"start": 2.2, "end": 3, "text": "Здравствуйте."}]]
+        ans = {"1": "М", "2": "М", "3": "К", "4": "К"}  # голос отдал адрес менеджеру, оба прохода модели — клиенту
+        with mock.patch.object(llm, "ask", return_value=(ans, "m")):
+            new, _, spk = speech.audio.respeak(chan, ["o", "c"], np.ones(300, bool), lambda w: list(zip(p := who.cut(w), who.assign(p, "local"))))
+        self.assertEqual([x["text"] for x in new[1]], ["Здравствуйте.", "Лесная, 8."])
+        self.assertEqual([[x["text"] for x in c] for c in speech.audio.resplit([[{"start": 0, "end": 5, "text": "а б в г д"}], []], spk)], [["а б"], ["в г д"]])
+        with mock.patch.object(llm, "ask", side_effect=llm.Unavailable("нет")):
+            self.assertIsNone(who.assign([{"text": "а", "voice": "o"}], "local"))
+        self.assertIsNone(who.assign([{"text": "а", "voice": "o"}], "rules"))
+
+    def test_second_model_failure_is_not_fatal(self):
+        import numpy as np
+        a = [self.w("добрый день"), self.w("здравствуйте")]
+        z = [np.zeros(16000, np.float32)] * 2
+        with mock.patch.object(ear, "engine", return_value="x"), mock.patch.object(ear, "listen", side_effect=RuntimeError):
+            self.assertEqual(speech.ensemble(a, lambda: a, z, z), [a, a])
 
 
 class DeliveryTest(Base):

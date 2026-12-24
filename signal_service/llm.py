@@ -53,7 +53,7 @@ def ask(name: str, system: str, user: str, schema: dict) -> tuple[dict, str]:
         if p["kind"] == "ollama":
             r = httpx.post(p["url"].rstrip("/") + "/api/chat", timeout=TIMEOUT, json={
                 "model": p["model"], "messages": msgs, "stream": False, "think": False, "format": schema, "keep_alive": p.get("keep_alive", "10m"),
-                "options": {"temperature": 0, "num_ctx": p.get("num_ctx", 16384)}})
+                "options": {"temperature": 0, "seed": 7, "num_ctx": p.get("num_ctx", 16384)}})
             r.raise_for_status()
             text = r.json()["message"]["content"]
         else:
@@ -61,7 +61,7 @@ def ask(name: str, system: str, user: str, schema: dict) -> tuple[dict, str]:
             if p.get("key_env") and not key:
                 raise Unavailable(f"не задана переменная {p['key_env']}")
             r = httpx.post(p["url"].rstrip("/") + "/chat/completions", timeout=TIMEOUT, headers={"Authorization": f"Bearer {key}"} if key else {}, json={
-                "model": p["model"], "messages": msgs, "temperature": 0, "response_format": {"type": "json_object"}, **p.get("extra", {})})
+                "model": p["model"], "messages": msgs, "temperature": 0, "seed": 7, "response_format": {"type": "json_object"}, **p.get("extra", {})})
             r.raise_for_status()
             text = r.json()["choices"][0]["message"]["content"]
         return parse(text), p["model"]

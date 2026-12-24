@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 from dialog_agent.service import handle as dialog_request
 
-from . import auth
+from . import auth, calls
 from .analysis import public_course
 from .courses import COURSES, PEOPLE
 from .store import Store, Conflict
@@ -45,6 +45,12 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/platform":
             self.json(200, dict(people=PEOPLE, courses=[public_course(c) for c in COURSES.values()],
                                 attempts=self.server.store.list()))
+        elif path == "/api/calls":
+            u = auth.user(self.headers)
+            if u and u["role"] == "manager":  # разбор звонков видит только сам сотрудник
+                self.json(200, calls.view(u["person"], self.server.store.list()))
+            else:
+                self.json(401, {"error": "Разбор звонков доступен сотруднику после входа."})
         elif path.startswith("/api/attempts/"):
             try:
                 self.json(200, self.server.store.get(path.split("/", 3)[-1]))

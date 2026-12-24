@@ -7,7 +7,7 @@ from training_service.courses import COURSES, CRITERIA
 
 ROOT = Path(__file__).resolve().parents[1]
 VERDICT = {"ok": "выполнено", "partial": "частично", "miss": "пропуск"}
-STATUS = {"reviewed": "разбор сохранён", "pending": "на проверке", "clean": "без ошибок"}
+STATUS = {"reviewed": "разбор сохранён", "auto": "разобрано", "clean": "без ошибок"}
 ACTIONS = {"confirm": "подтвердил замечание", "edit": "уточнил замечание", "dismiss": "снял замечание"}
 STEP = {"done": "зачтено", "ready": "доступно", "review": "на проверке", "retry": "пересдача", "locked": "откроется позже"}
 

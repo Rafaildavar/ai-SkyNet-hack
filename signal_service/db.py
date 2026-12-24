@@ -178,7 +178,7 @@ def save_evaluation(call: dict, ev: dict, timings: dict) -> None:
         c.execute("INSERT INTO evaluations(call_id,provider,model,script,script_version,score,data,created) VALUES(?,?,?,?,?,?,?,?)",
                   (call["id"], ev["provider"], ev["model"], ev["script"]["id"], ev["script"]["version"], ev["score"], dumps(ev), now))
         c.executemany("INSERT INTO timings VALUES(?,?,?,?)", [(call["id"], k, v, now) for k, v in timings.items()])
-        emit(c, "call.completed", call["id"], {"score": ev["score"], "needs_review": ev["needs_review"], "critical": ev["critical"]})
+        emit(c, "call.completed", call["id"], {"score": ev["score"], "confidence": ev["confidence"], "critical": ev["critical"]})
 
 
 def speech(call_id: str) -> tuple[list[dict], dict] | None:

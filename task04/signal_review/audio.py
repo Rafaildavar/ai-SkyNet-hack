@@ -344,7 +344,7 @@ def build_turns(chan_segs: list[list[dict]], roles: list[str], masks: list[np.nd
         words = len(s["text"].split())
         if other is not None and words <= 2:
             a, b = int(s["start"] / FRAME), int(s["end"] / FRAME) + 1
-            if other[a:b].mean() > 0.6:
+            if other[a:b].size and other[a:b].mean() > 0.6:
                 back[s["role"]] += 1
                 continue
         if turns and turns[-1]["role"] == s["role"]:
@@ -490,7 +490,7 @@ def diarize(mono: np.ndarray, mask: np.ndarray, chunk: float = 1.2) -> list[tupl
     return [(a * FRAME, b * FRAME, int(k)) for (a, b), k in zip(pieces, lab)]
 
 
-def mono_channels(x: np.ndarray, mask: np.ndarray | None = None) -> tuple[list[list[dict]], list[np.ndarray], list[np.ndarray]]:
+def mono_channels(x: np.ndarray, mask: np.ndarray | None = None, words: list[dict] | None = None) -> tuple[list[list[dict]], list[np.ndarray], list[np.ndarray]]:
     """Моно-запись → два «виртуальных канала» по тембру: сегменты текста и маски речи для каждого голоса."""
     mono = np.ascontiguousarray(x[:, 0])
     db = frame_db(mono)
@@ -502,7 +502,7 @@ def mono_channels(x: np.ndarray, mask: np.ndarray | None = None) -> tuple[list[l
     masks = [m & (spk == 0), m & (spk == 1)]
     # Голос назначается целой фразе (сегмент между паузами), большинством по её кускам:
     # так граница реплики не режет фразу пополам. Длинная фраза с явной сменой голоса делится по словам.
-    words = _asr_words(mono)
+    words = _asr_words(mono) if words is None else words
     phrases = _split_words([(w["start"], w["end"], w["text"]) for w in words], gap=0.6)
     def vote(st, en):
         a_, b_ = int(st / FRAME), max(int(st / FRAME) + 1, int(en / FRAME))
@@ -586,10 +586,52 @@ def background(db: np.ndarray, mask: np.ndarray, other: np.ndarray) -> np.ndarra
     return other & (lvl < np.percentile(lvl[own], 60) - 6)
 
 
-def process(path: str, cleaner=None, operator_channel: int | None = None) -> dict:
+def respeak(chan: list[list[dict]], roles: list[str], mask: np.ndarray, who) -> tuple | None:
+    """Моно: роли по смыслу. who(куски) → роли; слова и время остаются прежними, меняется только, кому они принадлежат."""
+    said = sorted((s["start"], s["end"], s["text"], roles[k]) for k, segs in enumerate(chan) for s in segs)
+    words = []
+    for a, b, text, r in said:  # время внутри сегмента делим по длине слов
+        ws = text.split()
+        n, t = sum(len(w) + 1 for w in ws) or 1, a
+        for w in ws:
+            words.append((t, t := t + (b - a) * (len(w) + 1) / n, w, r))
+    got = who(words)
+    if not got:
+        return None
+    new, spk = [[], []], np.full(len(mask), -1)
+    for p, r in got:
+        k = "oc".index(r)
+        new[k].append({"start": p["start"], "end": p["end"], "text": p["text"]})
+        spk[int(p["start"] / FRAME):int(p["end"] / FRAME) + 1] = k
+    return new, [mask & (spk == 0), mask & (spk == 1)], spk
+
+
+def resplit(chan: list[list[dict]], spk: np.ndarray) -> list[list[dict]]:
+    """Другой вариант распознавания той же записи: роли берутся по времени из уже решённой разметки."""
+    known = np.flatnonzero(spk >= 0)
+    out = [[], []]
+    for s in sorted((s for segs in chan for s in segs), key=lambda s: s["start"]):
+        ws = s["text"].split()
+        n, t, cur = sum(len(w) + 1 for w in ws) or 1, s["start"], None
+        for w in ws:
+            d = (s["end"] - s["start"]) * (len(w) + 1) / n
+            k = int(spk[known[np.abs(known - (t + d / 2) / FRAME).argmin()]])
+            if cur and cur[0] == k:
+                cur[1].update(end=t + d, text=cur[1]["text"] + " " + w)
+            else:
+                cur = (k, {"start": t, "end": t + d, "text": w})
+                out[k].append(cur[1])
+            t += d
+    return out
+
+
+def process(path: str, cleaner=None, operator_channel: int | None = None, ensemble=None, who=None) -> dict:
     """Полный разбор записи: реплики для пайплайна и признаки голоса для client.py.
     cleaner(канал) → (звук для распознавания, звук для детектора речи, грязный ли канал) — необязательная очистка.
     Признаки голоса считаются по исходному звуку, иначе отклонения громкости показывали бы работу фильтра, а не голос.
+    ensemble — разбор плохого звука несколькими распознавателями (signal_service/speech.py): получает функцию первой модели и звук,
+    возвращает [итоговые слова, слова каждого варианта…]; варианты уходят в alts и нужны, чтобы перепроверить выводы.
+    who — для моно: раздаёт куски текста собеседникам по смыслу (signal_service/who.py).
     operator_channel (0/1) — канал оператора, если его знает телефония; иначе роль определяется по словам."""
     x = decode(path)
     if len(x) < SR:
@@ -600,10 +642,10 @@ def process(path: str, cleaner=None, operator_channel: int | None = None) -> dic
     if corr is None and x[:, 0].std() < x[:, 1].std():
         x = x[:, ::-1].copy()
     stereo = corr is not None and corr < 0.95
-    notes = []
+    notes, alts = [], []
     if stereo:
         got = [cleaner(np.ascontiguousarray(x[:, c])) if cleaner else (x[:, c], x[:, c], False) for c in (0, 1)]
-        y = np.stack([g[0] for g in got], 1)
+        y, src = np.stack([g[0] for g in got], 1), x.copy()
         ydb = [frame_db(g[1]) for g in got]
         masks = [vad(ydb[0], ydb[1]), vad(ydb[1], ydb[0])]
         for c in (0, 1):
@@ -611,22 +653,40 @@ def process(path: str, cleaner=None, operator_channel: int | None = None) -> dic
                 bg = background(ydb[c], masks[c], vad(ydb[1 - c]))
                 masks[c] = smooth(masks[c] & ~bg)
                 keep = np.convolve(masks[c] | ~bg, np.ones(11), "same") > 0  # запас 0,1 с вокруг своей речи
-                y[:, c] *= np.repeat(np.append(keep, keep[-1]), int(SR * FRAME))[:len(y)]
+                gate = np.repeat(np.append(keep, keep[-1]), int(SR * FRAME))[:len(y)]
+                y[:, c] *= gate
+                src[:, c] *= gate
         dbs = [compensated_db(x[:, c], masks[c]) if got[c][2] else frame_db(x[:, c]) for c in (0, 1)]
         chan = transcribe_channels(y, masks)
+        if ensemble and (heard := ensemble(chan, lambda: transcribe_channels(src, masks), [y[:, 0], y[:, 1]], [src[:, 0], src[:, 1]])):
+            chan, *alts = [[_split_words([(a, b, " " + w) for a, b, w in ws]) for ws in h] for h in heard]
         roles = ["o" if c == operator_channel else "c" for c in (0, 1)] if operator_channel in (0, 1) else detect_roles(chan, masks)
     else:  # моно: два голоса разделяются по тембру (форма спектра) и высоте тона
         x = x[:, :1].repeat(2, axis=1)
         y, v, dirty = cleaner(np.ascontiguousarray(x[:, 0])) if cleaner else (x[:, 0], x[:, 0], False)
-        chan, masks, _ = mono_channels(np.stack([y, y], 1), vad(frame_db(v)))
+        both, m0 = np.stack([y, y], 1), vad(frame_db(v))
+        words, heard = _asr_words(np.ascontiguousarray(y)), None
+        if ensemble:
+            as_words = lambda ws: [{"start": a, "end": b, "text": " " + w.strip()} for a, b, w in ws]
+            heard = ensemble([words], lambda: [_asr_words(np.ascontiguousarray(x[:, 0]))], [y], [x[:, 0]])
+            if heard:
+                words = as_words(heard[0][0])
+                alts = [mono_channels(both, m0, as_words(h[0]))[0] for h in heard[1:]]
+        chan, masks, _ = mono_channels(both, m0, words)
         db = compensated_db(x[:, 0], masks[0] | masks[1]) if dirty else frame_db(x[:, 0])
         dbs = [db, db]
         roles = detect_roles(chan, masks)
-        notes.append("Запись моно: голоса разделены по тембру и высоте тона. Проверьте роли, если голоса похожи.")
+        if who and (got := respeak(chan, roles, masks[0] | masks[1], who)):
+            chan, masks, spk = got
+            roles, alts = ["o", "c"], [resplit(c, spk) for c in alts]
+            notes.append("Запись моно: собеседники определены по голосу и по смыслу фраз.")
+        else:
+            notes.append("Запись моно: голоса разделены по тембру и высоте тона, границы реплик могут быть неточными.")
     turns, back = build_turns(chan, roles, masks)
+    alts = [[{"role": t["role"], "text": t["text"], "start": t["start"], "end": t["end"]} for t in build_turns(c, roles, masks)[0]] for c in alts]
     feats = features(x, turns, masks, dbs)
     dur = len(x) / SR
     talk = {r: round(sum(f["speech"] for f in feats if f["role"] == r), 1) for r in ("o", "c")}
-    return {"turns": [{"role": t["role"], "text": t["text"], "start": round(t["start"], 2), "end": round(t["end"], 2)} for t in turns],
+    return {"alts": alts, "turns": [{"role": t["role"], "text": t["text"], "start": round(t["start"], 2), "end": round(t["end"], 2)} for t in turns],
             "audio": {"stereo": stereo, "duration": round(dur, 1), "asr": available()["asr"], "talk": talk,
                       "backchannels": back, "features": feats, "notes": notes}}

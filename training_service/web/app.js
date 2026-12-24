@@ -21,14 +21,14 @@ const icon = name => '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="c
 const tile = (name, color) => '<span class="tile ' + color + '">' + icon(name) + '</span>';
 const pill = (text, color = "") => '<span class="pill ' + color + '">' + esc(text) + '</span>';
 const verdicts = { ok: "Выполнено", partial: "Частично", miss: "Пропуск" };
-const statuses = { pending: "На проверке", reviewed: "Разбор сохранён", clean: "Без ошибок" };
+const statuses = { auto: "Разобрано", reviewed: "Уточнено руководителем", clean: "Без ошибок" };
 // Цвет балла: от красного (0) к зелёному (100) — цвет означает только оценку
 const scoreColor = n => `hsl(${Math.round(Math.max(0, Math.min(100, n)) * 1.3)} 85% 62%)`;
 const kind = c => c.kind === "quiz" ? "Тест" : "Тренажёр";
 const fmt = iso => new Intl.DateTimeFormat("ru", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
-const areas = { home: ["Обзор", "grid"], trainer: ["Тренажёр", "headset"], quiz: ["Тесты", "list"], history: ["Мои попытки", "clock"], journal: ["Журнал команды", "journal"] };
+const areas = { home: ["Обзор", "grid"], trainer: ["Тренажёр", "headset"], quiz: ["Тесты", "list"], history: ["Мои попытки", "clock"], calls: ["Мои звонки", "wave"], journal: ["Журнал команды", "journal"] };
 const tones = { price: "sage", support: "blue", retention: "lilac", conditions: "amber", contact: "blue" };
-let model, courses, me = null, person = null;
+let model, courses, calls = null, me = null, person = null;
 let run = JSON.parse(sessionStorage.getItem("signal.run") || "null");
 let currentHash = "", generation = 0, saving = false;
 let filters = { person: "all", status: "all" };
@@ -58,8 +58,9 @@ function offline(on) {
     if (!on && b) b.remove();
 }
 async function refresh() {
-    model = await api("/api/platform");
+    [model, calls] = await Promise.all([api("/api/platform"), leader() ? null : api("/api/calls")]);
     offline(false);
+    if (calls?.connected) $("#dataKind").textContent = "Ваши звонки из CRM";
     courses = Object.fromEntries(model.courses.map(c => [c.id, c]));
     $("#initials").textContent = me.name.split(" ").map(n => n[0]).join("").slice(0, 2);
     $("#meName").textContent = me.name;
@@ -88,7 +89,7 @@ function courseRow(c, detail, end, route) {
 
 function attemptRow(a) {
     const c = courses[a.course], team = location.hash.startsWith("#journal");
-    return '<a class="attempt-row" href="#' + (team ? 'review' : 'result') + '/' + a.id + '">' + tile(c.icon, tones[c.id]) + '<div class="row-body"><strong>' + esc(c.title) + '</strong><div class="small">' + esc(team ? model.people[a.person] + ' · ' : '') + fmt(a.created) + '</div></div>' + pill(statuses[a.status], a.status === 'pending' ? 'gold' : 'green') + '<span class="score-num" style="--hc:' + scoreColor(a.score) + '">' + a.score + ' / 100</span></a>';
+    return '<a class="attempt-row" href="#' + (team ? 'review' : 'result') + '/' + a.id + '">' + tile(c.icon, tones[c.id]) + '<div class="row-body"><strong>' + esc(c.title) + '</strong><div class="small">' + esc(team ? model.people[a.person] + ' · ' : '') + fmt(a.created) + '</div></div>' + pill(statuses[a.status], 'green') + '<span class="score-num" style="--hc:' + scoreColor(a.score) + '">' + a.score + ' / 100</span></a>';
 }
 
 function home() {
@@ -110,8 +111,35 @@ function home() {
     return head("Моё обучение", "Практика диалогов, проверка знаний и работа над ошибками.", '<span class="page-date">' + icon("cal") + date + '</span>') +
         '<section class="hero"><div class="hero-copy"><div class="eyebrow">' + icon("wave") + 'Сценарий тренажёра</div><h2>' + featured.title + '</h2><p>' + featured.description + '</p><div class="hero-actions">' + link("run/price", "Начать тренировку", "mint", "play") + '<span class="meta">' + icon("clock") + '5 мин</span></div></div><div class="art" aria-hidden="true"><div class="orbit"></div><div class="wave">' + wave + '</div><div class="headset"><i class="band"></i><i class="ear left"></i><i class="ear right"></i><i class="boom"></i></div></div></section>' +
         '<section class="stats" aria-label="Результаты сотрудника">' + stats.map(([img, color, n, label]) => '<div class="stat">' + tile(img, color) + '<div><strong>' + n + '</strong><small>' + label + '</small></div></div>').join("") + '</section>' +
-        '<div class="duo"><section>' + section("Работа над ошибками") + '<div class="panel rows">' + (recs.length ? recs.map(({ a, p }) => courseRow(courses[p.course], p.criterion + ' · ' + p.title, "Отработать", "run/" + p.course + "/" + a.id)).join("") : '<p class="empty">После проверки руководителем здесь появятся тренировки по вашим ошибкам.</p>') + '</div></section><section>' + section("Проверка знаний", "quiz", "Все тесты") + '<div class="panel rows">' + model.courses.filter(c => c.kind === "quiz").map(c => courseRow(c, c.questionCount + ' вопроса · ' + c.minutes + ' мин', "Пройти", "run/" + c.id)).join("") + '</div></section></div>' +
+        '<div class="duo"><section>' + section("Работа над ошибками", calls?.calls?.length && "calls", "Мои звонки") + '<div class="panel rows">' + (recs.length || calls?.tasks?.length ? callTasks() + recs.map(({ a, p }) => courseRow(courses[p.course], p.criterion + ' · ' + p.title, "Отработать", "run/" + p.course + "/" + a.id)).join("") : '<p class="empty">Здесь появятся тренировки по вашим ошибкам.</p>') + '</div></section><section>' + section("Проверка знаний", "quiz", "Все тесты") + '<div class="panel rows">' + model.courses.filter(c => c.kind === "quiz").map(c => courseRow(c, c.questionCount + ' вопроса · ' + c.minutes + ' мин', "Пройти", "run/" + c.id)).join("") + '</div></section></div>' +
         '<section class="block">' + section("Последние попытки", "history", "Весь журнал") + attemptList(mine.slice(0, 3)) + '</section>';
+}
+
+const states = { "повторяется": "red", "новое": "gold", "исправлено": "green" };
+function callTasks() {
+    return (calls?.tasks || []).map(t => courseRow(courses[t.course], "По звонкам: " + t.reasons.join("; "), t.done ? "Пройдено" : "Отработать", "run/" + t.course)).join("");
+}
+
+function callCard(c, open) {
+    const f = c.feedback, said = q => q ? `<blockquote class="quote">${q.who === "вы" ? "Вы" : "Клиент"}: «${esc(q.text)}»</blockquote>` : "";
+    return `<details class="panel call-card" ${open ? "open" : ""}><summary><span><strong>${esc(c.topic)}</strong><small>${fmt(c.date)} · звонок ${esc(c.external_id)}</small></span>
+            ${f.score === null ? "" : `<span class="score-num" style="--hc:${scoreColor(f.score)}">${f.score} / 100</span>`}</summary>
+        ${f.improve.length ? "<h3>Что исправить</h3>" + f.improve.map(x => `<div class="finding"><strong>${esc(x.title)}</strong>${said(x.quote)}<p>${esc([x.why, x.do].filter(Boolean).join(" "))}</p>
+            ${x.phrase ? `<p class="small">Можно сказать так</p><p>«${esc(x.phrase)}»</p>` : ""}</div>`).join("") : "<p>Замечаний нет.</p>"}
+        ${f.good.length ? "<h3>Что получилось</h3><ul>" + f.good.map(x => `<li>${esc(x.title)}: «${esc(x.quote.text)}»</li>`).join("") + "</ul>" : ""}
+        ${f.tone.length ? "<h3>Голос</h3>" + f.tone.map(x => `<p>${esc(x)}</p>`).join("") : ""}
+        ${f.advice.length ? `<h3>Совет</h3><p>${esc(f.advice[0].advice)}</p>` : ""}</details>`;
+}
+
+function myCalls() {
+    const top = head("Мои звонки", "Разбор каждого звонка приходит сам. По следующим звонкам видно, что уже исправлено.");
+    if (!calls?.connected) return top + '<p class="panel empty">Звонки из CRM пока не подключены.</p>';
+    if (calls.error) return top + '<p class="panel empty">' + esc(calls.error) + '</p>';
+    if (!calls.calls.length) return top + '<p class="panel empty">За последние 30 дней разобранных звонков нет.</p>';
+    return top + (calls.topics.length ? section("Что меняется от звонка к звонку") + '<div class="panel rows">' + [...calls.topics.filter(t => t.state !== "исправлено").slice(0, 5), ...calls.topics.filter(t => t.state === "исправлено").slice(0, 3)].map(t => `<div class="call-topic"><div class="row-body"><h3>${esc(t.title)}</h3>
+            <p class="small">${t.state === "исправлено" ? "Без этой ошибки последних звонков: " + t.clean_since : "Звонков с этой ошибкой: " + t.times}</p></div>${pill(t.state, states[t.state])}</div>`).join("") + '</div>' : "") +
+        (calls.tasks.length ? '<section class="block">' + section("Задания по звонкам") + '<div class="panel rows">' + callTasks() + '</div></section>' : "") +
+        '<section class="block">' + section("Разборы") + calls.calls.map((c, i) => callCard(c, !i)).join("") + '</section>';
 }
 
 function catalog(type) {
@@ -125,7 +153,7 @@ function attemptList(list) {
 
 function journal(team) {
     const opts = (obj, val, all) => '<option value="all">' + all + '</option>' + Object.entries(obj).map(([id, n]) => '<option value="' + id + '" ' + (id === val ? 'selected' : '') + '>' + esc(n) + '</option>').join("");
-    return head(team ? "Журнал команды" : "Мои попытки", team ? "Проверьте ответы сотрудников и сохраните решения по замечаниям." : "Откройте ответы, оценку и обратную связь по тренировке.") +
+    return head(team ? "Журнал команды" : "Мои попытки", team ? "Ответы сотрудников разобраны автоматически. Если не согласны с замечанием, его можно уточнить или снять." : "Откройте ответы, оценку и обратную связь по тренировке.") +
         (team ? '<div class="filters"><label>Сотрудник<select id="filterPerson">' + opts(model.people, filters.person, "Все сотрудники") + '</select></label><label>Статус<select id="filterStatus">' + opts(statuses, filters.status, "Все статусы") + '</select></label></div>' : '') +
         attemptList(model.attempts.filter(a => team ? (filters.person === "all" || filters.person === a.person) && (filters.status === "all" || filters.status === a.status) : a.person === person));
 }
@@ -266,13 +294,13 @@ function findingBox({finding: f, decision, turn, verdict: v}, a, team) {
         body += '<p>' + esc(decision?.coaching?.advice || f.advice) + '</p><p class="small">Фраза для следующего разговора</p><p>«' + esc(decision?.coaching?.example || f.example) + '»</p>';
     if (decision?.comment)
         body += '<p class="small">Комментарий руководителя</p><p>' + esc(decision.comment) + '</p>';
-    if (team && a.status === "pending" && f.verdict !== "ok") {
+    if (team && a.status === "auto" && f.verdict !== "ok") {
         body += '<fieldset class="form-part" data-finding="' + f.id + '"><label class="field">Решение руководителя<select required name="action"><option value="">Выберите решение</option><option value="confirm">Подтвердить</option><option value="edit">Уточнить</option><option value="dismiss">Снять</option></select></label>' +
             '<div class="edit-fields" hidden><label class="field">Уточнённый вердикт<select name="verdict">' + Object.entries(verdicts).map(([id, t]) => '<option value="' + id + '" ' + (id === v ? 'selected' : '') + '>' + t + '</option>').join("") + '</select></label>' +
             '<label class="field">Реплика сотрудника<select name="turn">' + turns.filter(t => t.role === 'Сотрудник').map(t => '<option value="' + t.id + '" ' + (t.id === turn?.id ? 'selected' : '') + '>' + t.id + ' · ' + esc(t.text) + '</option>').join("") + '</select></label></div>' +
             '<label class="field">Комментарий<textarea name="comment" maxlength="1500"></textarea></label></fieldset>';
     }
-    if (!team && decision && v !== "ok")
+    if (!team && v !== "ok")
         body += '<div class="actions">' + link('run/' + f.practice + '/' + a.id, 'Отработать в тренажёре', 'quiet', 'headset') + '</div>';
     return body + '</article>';
 }
@@ -327,7 +355,7 @@ function operatorFeedback(a, score, passed, focus) {
             ${lesson}
         </div>
         <div class="actions result-actions">
-            ${focus?.decision ? link('run/' + focus.finding.practice + '/' + a.id, 'Отработать в тренажёре', 'dark', 'headset') : ""}
+            ${focus ? link('run/' + focus.finding.practice + '/' + a.id, 'Отработать в тренажёре', 'dark', 'headset') : ""}
             ${link('run/' + a.course, 'Пройти ещё раз', 'quiet')}
         </div>`;
 }
@@ -347,19 +375,19 @@ function result(a, team) {
     const findings = problems.map(f => findingBox(f, a, team)).join("") +
         (passed.length ? `<details class="panel" ${problems.length ? "" : "open"}>
             <summary>Выполненные критерии (${passed.length})</summary>${successes.join("")}</details>` : "") +
-        (team && a.status === "pending" ?
-            '<p id="actionError" class="error" role="alert"></p><button class="btn dark">Сохранить разбор</button>' : "");
+        (team && a.status === "auto" ?
+            '<p id="actionError" class="error" role="alert"></p><button class="btn dark">Сохранить правку</button>' : "");
     const origin = a.sourceAttempt ? '<p class="note">Отработка замечания · <a class="text-link" href="#' +
         (team ? 'review' : 'result') + '/' + esc(a.sourceAttempt) + '">Исходная попытка</a></p>' : '';
     const header = back(team ? "journal" : "history", team ? "Журнал команды" : "Мои попытки") +
         head(c.title, model.people[a.person] + " · " + kind(c) + " · " + fmt(a.created));
     const score = `<div><strong class="score-hc" style="--hc:${scoreColor(a.score)}">${a.score}<small> / 100</small></strong>
         <p class="small">${a.review ? 'Итог руководителя · Исходная оценка ' + a.analysis.score : 'Оценка по учебным критериям'}</p></div>
-        ${pill(statuses[a.status], a.status === "pending" ? "gold" : "green")}`;
+        ${pill(statuses[a.status], "green")}`;
     const transcriptTitle = c.kind === "quiz" ? "Вопросы и ответы" : "Диалог";
     const transcript = (a.analysis.facts ? '<div class="panel case-summary"><h3>' + esc(a.analysis.caseTitle) + '</h3>' + caseFacts(a.analysis.facts) + '</div>' : '') +
         a.analysis.turns.map(t => '<div class="turn" tabindex="-1" id="turn-' + t.id + '"><strong>' + t.id + ' · ' + esc(t.role) + '</strong><p>' + esc(t.text) + '</p></div>').join("");
-    const review = `<p class="small">${esc(a.analysis.source)}${a.status === "pending" ? ' · Замечания ожидают решения руководителя.' : ''}</p>
+    const review = `<p class="small">${esc(a.analysis.source)}</p>
         ${a.analysis.followup ? '<p class="note">' + esc(a.analysis.followup) + '</p>' : ''}
         <form id="findings" class="stack">${findings}</form>`;
     if (!team) {
@@ -388,7 +416,7 @@ async function render(reloadList = false) {
     }
     const sectionKey = areas[page] ? page : team ? "journal" : page === "result" ? "history" : page === "run" && courses[key] ? courses[key].kind : "home";
     navigation(sectionKey);
-    if (reloadList && ["home", "history", "journal"].includes(page)) {
+    if (reloadList && ["home", "history", "journal", "calls"].includes(page)) {
         try {
             await refresh();
             if (id !== generation)
@@ -444,6 +472,8 @@ async function render(reloadList = false) {
                 main.innerHTML = back(sectionKey, areas[sectionKey][0]) + '<p class="error">' + esc(e.message) + '</p>';
         }
     }
+    else if (page === "calls")
+        main.innerHTML = myCalls();
     else if (page === "quiz" || page === "trainer")
         main.innerHTML = catalog(page);
     else if (page === "journal" || page === "history")
