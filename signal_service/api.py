@@ -16,7 +16,7 @@ from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from . import clean, config, crm, db, evaluate, feedback, llm, net, view
+from . import clean, config, crm, db, evaluate, feedback, llm, net, tone, view
 
 SCOPES = {"ingest", "read", "review", "admin"}
 
@@ -238,6 +238,7 @@ class SettingsIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     provider: str | None = None
     ears: Literal["one", "auto", "all"] | None = None
+    tone: str | None = None
     denoise: Literal["off", "auto", "gtcrn", "dpdfnet", "dpdfnet2"] | None = None
     denoise_wet: float | None = Field(None, ge=0, le=1)
     denoise_snr: float | None = Field(None, ge=0, le=60)
@@ -256,6 +257,8 @@ def put_settings(body: SettingsIn, _=need("admin")):
     p = body.model_dump(exclude_none=True)
     if "provider" in p and p["provider"] not in {x["name"] for x in llm.describe() if x["ready"]}:
         raise HTTPException(422, "провайдер не описан или для него не задан ключ")
+    if p.get("tone") and p["tone"] not in tone.ready():
+        raise HTTPException(422, "нужен локальный провайдер с \"audio\": true в providers.json")
     if p.get("denoise") in clean.KINDS and not clean.available(p["denoise"]):
         raise HTTPException(422, "файл модели очистки не скачан")
     return db.save_settings(p)

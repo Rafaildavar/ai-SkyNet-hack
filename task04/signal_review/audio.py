@@ -136,10 +136,27 @@ def emotion_head() -> dict | None:
     return {**h, "coef": np.array(h["coef"]), "bias": np.array(h["bias"])}
 
 
+def pieces(seg: np.ndarray, sec: int = 8) -> list[np.ndarray]:
+    """Длинная реплика по частям: злость в конце минутного монолога не должна теряться в среднем и тем более за границей окна модели."""
+    n = max(1, round(len(seg) / (SR * sec)))
+    return [seg] if len(seg) <= SR * sec * 1.5 else np.array_split(seg, n)
+
+
+def strongest(ps: list[dict]) -> dict:
+    """Вспышка злости хотя бы в одной части — злая реплика; остальное — среднее по частям."""
+    top = max(ps, key=lambda p: p["angry"])
+    return top if top["angry"] >= .5 else {k: round(sum(p[k] for p in ps) / len(ps), 3) for k in top}
+
+
 def emotion(seg: np.ndarray) -> dict | None:
-    """Вероятности angry / sad / neutral / positive для куска речи: GigaAM-Emo с дообученной головой, если она есть."""
+    """Вероятности angry / sad / neutral / positive для реплики."""
     if len(seg) < SR * 0.6 or not emo_available():
         return None
+    return strongest([emotion_piece(s) for s in pieces(seg)])
+
+
+def emotion_piece(seg: np.ndarray) -> dict:
+    """GigaAM-Emo с дообученной головой, если она есть."""
     e, p = emotion_embed(seg)
     h = emotion_head()
     if h:
@@ -363,7 +380,8 @@ def z(v, arr):
     return float((v - np.median(arr)) / sd)
 
 
-def features(x: np.ndarray, turns: list[dict], masks: list[np.ndarray], dbs: list[np.ndarray]) -> list[dict]:
+def features(x: np.ndarray, turns: list[dict], masks: list[np.ndarray], dbs: list[np.ndarray], tone=None) -> list[dict]:
+    """tone(роль, звук реплики, мнение GigaAM-Emo) → уточнённые вероятности эмоций; необязательная вторая модель."""
     f0s = [pitch(np.ascontiguousarray(x[:, ch]), masks[ch]) for ch in range(len(masks))]
     out = []
     for i, t in enumerate(turns):
@@ -386,7 +404,10 @@ def features(x: np.ndarray, turns: list[dict], masks: list[np.ndarray], dbs: lis
                     latency = 0.0
         n = int(SR * FRAME)
         vs = voice_stats(np.ascontiguousarray(x[a * n:b * n, ch]), sp, dbs[ch][a:b], f0s[ch][a:b]) or {}
-        emo = emotion(np.ascontiguousarray(x[a * n:b * n, ch])) if sp.any() else None
+        seg = np.ascontiguousarray(x[a * n:b * n, ch])
+        emo = emotion(seg) if sp.any() else None
+        if tone:
+            emo = tone(t["role"], seg, emo)
         out.append({"role": t["role"], "start": t["start"], "end": t["end"], "emo": emo, "centroid": vs.get("centroid"), "tilt": vs.get("tilt"),
                     "eStd": vs.get("eStd"), "f0RangeSt": vs.get("f0Range"),
                     "energy": round(level(dbs[ch][a:b][sp]), 1) if sp.any() else None,
@@ -625,12 +646,13 @@ def resplit(chan: list[list[dict]], spk: np.ndarray) -> list[list[dict]]:
     return out
 
 
-def process(path: str, cleaner=None, operator_channel: int | None = None, ensemble=None, who=None) -> dict:
+def process(path: str, cleaner=None, operator_channel: int | None = None, ensemble=None, who=None, tone=None) -> dict:
     """Полный разбор записи: реплики для пайплайна и признаки голоса для client.py.
     cleaner(канал) → (звук для распознавания, звук для детектора речи, грязный ли канал) — необязательная очистка.
     Признаки голоса считаются по исходному звуку, иначе отклонения громкости показывали бы работу фильтра, а не голос.
     ensemble — разбор плохого звука несколькими распознавателями (signal_service/speech.py): получает функцию первой модели и звук,
     возвращает [итоговые слова, слова каждого варианта…]; варианты уходят в alts и нужны, чтобы перепроверить выводы.
+    tone — второе мнение об интонации реплики (signal_service/tone.py).
     who — для моно: раздаёт куски текста собеседникам по смыслу (signal_service/who.py).
     operator_channel (0/1) — канал оператора, если его знает телефония; иначе роль определяется по словам."""
     x = decode(path)
@@ -684,7 +706,7 @@ def process(path: str, cleaner=None, operator_channel: int | None = None, ensemb
             notes.append("Запись моно: голоса разделены по тембру и высоте тона, границы реплик могут быть неточными.")
     turns, back = build_turns(chan, roles, masks)
     alts = [[{"role": t["role"], "text": t["text"], "start": t["start"], "end": t["end"]} for t in build_turns(c, roles, masks)[0]] for c in alts]
-    feats = features(x, turns, masks, dbs)
+    feats = features(x, turns, masks, dbs, tone)
     dur = len(x) / SR
     talk = {r: round(sum(f["speech"] for f in feats if f["role"] == r), 1) for r in ("o", "c")}
     return {"alts": alts, "turns": [{"role": t["role"], "text": t["text"], "start": round(t["start"], 2), "end": round(t["end"], 2)} for t in turns],

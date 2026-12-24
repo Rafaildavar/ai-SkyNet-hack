@@ -5,7 +5,7 @@ import time
 
 import numpy as np
 
-from . import clean, config, ear, fuse, who
+from . import clean, config, ear, fuse, tone, who
 
 sys.path.insert(0, str(config.REPO / "task04"))
 from signal_review import audio, voice  # noqa: E402
@@ -88,9 +88,10 @@ def run(path: str, settings: dict, operator_channel: int | None = None) -> tuple
         info["roles"] = "голос и смысл" if roles else "голос"
         return list(zip(parts, roles)) if roles else None
 
+    second = tone.Second(settings["tone"]) if settings.get("tone") else None
     t0 = time.time()
     try:
-        r = audio.process(path, cleaner, operator_channel, strong, by_meaning)
+        r = audio.process(path, cleaner, operator_channel, strong, by_meaning, second)
     except ValueError as e:
         raise BadAudio(str(e)) from e
     except Exception as e:
@@ -99,6 +100,10 @@ def run(path: str, settings: dict, operator_channel: int | None = None) -> tuple
         raise
     for t in [*r["turns"], *(t for alt in r["alts"] for t in alt)]:
         t["text"] = fuse.repair(t["text"])
+    if second:
+        info["tone"] = f"GigaAM-Emo и {second.name}" if second.asked and not second.down else "GigaAM-Emo"
+        if second.down:
+            log.warning("вторая модель интонации: %s", second.down)
     if not r["turns"]:
         raise BadAudio("в записи не найдена речь")
     feats = r["audio"]["features"]

@@ -1,5 +1,7 @@
 """Сервис без тяжёлых моделей: приём, очередь, оценка, события, доступ. Речевой этап подменён, остальное настоящее."""
+import base64
 import json
+import math
 import os
 import tempfile
 import threading
@@ -9,6 +11,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
 
+import httpx
+import numpy as np
 from fastapi.testclient import TestClient
 
 from signal_service import api, arbiter, clean, config, crm, db, ear, evaluate, feedback, fuse, llm, net, speech, view, who, worker
@@ -85,6 +89,7 @@ class ApiTest(Base):
     def test_settings_switch_and_script(self):
         a = self.h["admin"]
         self.assertEqual(self.http.put("/v1/admin/settings", headers=a, json={"provider": "нет такого"}).status_code, 422)
+        self.assertEqual(self.http.put("/v1/admin/settings", headers=a, json={"tone": "local"}).status_code, 422)
         self.assertEqual(self.http.put("/v1/admin/settings", headers=a, json={"provider": "local"}).json()["provider"], "local")
         body = {"title": "Короткий", "steps": [{"id": "A", "name": "Имя", "rule": "Назвал имя", "weight": 3}, {"id": "B", "name": "Итог", "rule": "Подвёл итог"}]}
         self.assertEqual(self.http.put("/v1/scripts/short", headers=a, json=body).status_code, 200)
@@ -437,6 +442,74 @@ class CleanTest(unittest.TestCase):
         if clean.available("gtcrn"):
             self.assertEqual(clean.clean(x, "gtcrn", .5)[1].shape, x.shape)
 
+
+class Tone(unittest.TestCase):
+    """Вторая модель интонации: протокол vLLM, согласие моделей, отказ сервера, запрет внешних провайдеров."""
+    ONE = {"name": "ear", "kind": "openai", "url": "http://127.0.0.1:9/v1", "model": "m", "audio": True, "external": False}
+    OWN = {"angry": .9, "neutral": .06, "positive": .02, "sad": .02}
+
+    def answer(self, text, top=()):
+        from signal_service import tone
+        seen = []
+
+        def post(url, **kw):
+            seen.append((url, kw["json"]))
+            body = {"choices": [{"message": {"content": text}, "logprobs": {"content": [{"top_logprobs": [{"token": t, "logprob": math.log(v)} for t, v in top]}]} if top else None}]}
+            return httpx.Response(200, json=body, request=httpx.Request("POST", url))
+        return tone, seen, post
+
+    def test_word_and_probabilities(self):
+        tone, seen, post = self.answer("Злость.", [("зл", .7), ("ней", .2), ("Да", .1)])
+        with mock.patch.object(llm, "providers", lambda: {"ear": self.ONE}), mock.patch.object(httpx, "post", post):
+            p = tone.listen("ear", np.zeros(32000, np.float32))
+        self.assertAlmostEqual(p["angry"], .7 / .9, 3)
+        self.assertEqual(p["sad"], 0)
+        url, body = seen[0]
+        self.assertTrue(url.endswith("/v1/chat/completions"))
+        wav = base64.b64decode(body["messages"][0]["content"][0]["input_audio"]["data"])
+        self.assertEqual(wav[:4], b"RIFF")
+
+    def test_manager_is_blamed_only_when_both_agree(self):
+        from signal_service import tone
+        calm = {"angry": .05, "neutral": .85, "positive": .05, "sad": .05}
+        self.assertLess(tone.judge("o", self.OWN, calm)["angry"], .5)
+        self.assertGreaterEqual(tone.judge("o", self.OWN, {**calm, "angry": .85, "neutral": .05})["angry"], .5)
+        self.assertGreaterEqual(tone.judge("c", {**calm, "angry": .3, "neutral": .6}, {**calm, "angry": .85, "neutral": .05})["angry"], .5)
+        self.assertAlmostEqual(sum(tone.judge("o", self.OWN, calm).values()), 1, 2)
+
+    def test_outburst_late_in_a_long_turn(self):
+        audio = speech.audio
+        calm, burst = {"angry": .02, "neutral": .9, "positive": .05, "sad": .03}, {"angry": .8, "neutral": .1, "positive": .05, "sad": .05}
+        self.assertEqual(len(audio.pieces(np.zeros(16000 * 11))), 1)
+        parts = audio.pieces(np.zeros(16000 * 30))
+        self.assertEqual((len(parts), sum(map(len, parts))), (4, 16000 * 30))
+        self.assertEqual(audio.strongest([calm, calm, burst]), burst)
+        self.assertLess(audio.strongest([calm, {**calm, "angry": .4}])["angry"], .5)
+        loud = np.concatenate([np.zeros(16000 * 20), np.ones(16000 * 5)]).astype(np.float32)
+        with mock.patch.object(audio, "emo_available", lambda: True), mock.patch.object(audio, "emotion_piece", lambda s: burst if s.max() > .5 else calm):
+            self.assertEqual(audio.emotion(loud), burst)
+
+    def test_dead_server_is_asked_once(self):
+        tone, _, _ = self.answer("")
+        calls = []
+
+        def post(url, **kw):
+            calls.append(url)
+            raise httpx.ConnectError("нет")
+        with mock.patch.object(llm, "providers", lambda: {"ear": self.ONE}), mock.patch.object(httpx, "post", post):
+            s = tone.Second("ear")
+            for _ in range(5):
+                self.assertEqual(s("o", np.zeros(32000, np.float32), self.OWN), self.OWN)
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(s.down)
+
+    def test_voice_never_leaves_to_external_provider(self):
+        tone, seen, post = self.answer("Злость")
+        with mock.patch.object(llm, "providers", lambda: {"ear": {**self.ONE, "external": True}}), mock.patch.object(httpx, "post", post):
+            self.assertEqual(tone.ready(), [])
+            with self.assertRaises(llm.Unavailable):
+                tone.listen("ear", np.zeros(32000, np.float32))
+        self.assertEqual(seen, [])
 
 if __name__ == "__main__":
     unittest.main()
