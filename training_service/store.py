@@ -84,9 +84,9 @@ class Store:
         item = dict(id=row["id"], person=row["person"], course=row["course"],
                     created=row["created"], score=review["score"] if review else analysis["score"],
                     errorCount=len(active), sourceAttempt=row["origin"],
-                    status="reviewed" if review else "pending" if errors else "clean",
+                    status="reviewed" if review else "auto" if errors else "clean",  # auto — разобрано системой, правка руководителя не обязательна
                     practice=[dict(course=f["practice"], criterion=f["criterion"], title=f["title"])
-                              for f in active] if review else [])
+                              for f in active])
         if full:
             item.update(analysis=analysis, review=review)
         return item
@@ -214,7 +214,7 @@ class Store:
             if row is None:
                 raise KeyError(id)
             attempt = self.read(row, True)
-            if attempt["status"] != "pending":
+            if attempt["status"] != "auto":
                 raise Conflict("По этой попытке разбор уже завершён.")
             analysis = attempt["analysis"]
             errors = [f for f in analysis["findings"] if f["verdict"] != "ok"]

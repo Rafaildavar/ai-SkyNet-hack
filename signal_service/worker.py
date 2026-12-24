@@ -112,7 +112,7 @@ def deliver() -> int:
             except httpx.HTTPError as e:
                 err = f"{t}: {type(e).__name__}" + (f" {e.response.status_code}" if isinstance(e, httpx.HTTPStatusError) else "")
         n = r["attempts"] + 1
-        status = "sent" if not err and targets else "skipped" if not err else "dead" if n >= 10 else "pending"
+        status = "sent" if not err and targets else "skipped" if not err else "dead" if r["created"] < now - db.GIVE_UP else "pending"
         sent += status == "sent"
         with db.tx() as c:
             c.execute("UPDATE outbox SET status=?, attempts=?, error=?, payload=?, run_after=? WHERE id=?",
@@ -133,8 +133,21 @@ def cleanup() -> None:
             p.unlink(missing_ok=True)
 
 
+def heal() -> None:
+    """Самовосстановление: звонки, не разобранные из-за временного сбоя, и оценки, сделанные без LLM, пока она лежала."""
+    n, m, p = db.retry_failed(), 0, db.settings()["provider"]
+    if p != "rules" and (ids := db.without_llm()) and evaluate.llm.alive(p):
+        for cid in ids:
+            row, got = db.call_row(cid), db.speech(cid)
+            # в моно LLM решает и роли: пока запись хранится, разбираем её заново целиком
+            redo = bool(got and got[1].get("roles") == "голос" and row["audio_path"] and Path(row["audio_path"]).exists())
+            m += db.requeue(cid, keep_speech=not redo)
+    if n or m:
+        log.info("самовосстановление: повторно в работе %s, пересчёт с LLM %s", n, m)
+
+
 def side_loop(stop: threading.Event) -> None:
-    last_poll = last_clean = 0.0
+    last_poll = last_clean = last_heal = 0.0
     while not stop.is_set():
         try:
             deliver()
@@ -142,6 +155,9 @@ def side_loop(stop: threading.Event) -> None:
             if c and time.time() - last_poll > db.settings()["crm_poll_minutes"] * 60:
                 last_poll = time.time()
                 log.info("CRM: %s", crm.poll(c))
+            if time.time() - last_heal > 300:
+                last_heal = time.time()
+                heal()
             if time.time() - last_clean > 3600:
                 last_clean = time.time()
                 cleanup()

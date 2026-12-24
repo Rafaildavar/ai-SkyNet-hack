@@ -11,8 +11,9 @@ AMOUNT = re.compile(r"(\d[\d \u00a0\u202f]{0,6}\d|\d)\s*(?:₽|руб)")
 # Берём его только в ценовом контексте и не после «заявка», «квартира», «договор», «дом», «этаж», «номер».
 PRICE_NUM = re.compile(r"\b\d{1,3}(?:[ \u00a0\u202f]\d{3})+\b|\b\d{3,6}\b")
 PRICE_CTX = re.compile(r"стои|стоимост|цен[аеуы]|плат|составля|руб|₽|акци|абонемент|годов|обойд|по \d")
-NOT_PRICE_BEFORE = re.compile(r"(заявк\w*|квартир\w*|кв\.?|договор\w*|дом\w*|этаж\w*|номер\w*|№|код\w*|телефон\w*|скайн[эе]т|тариф\w*)\s*(?:номер\s*)?$")
-NOT_PRICE_AFTER = re.compile(r"^\s*(мбит|мегабит|гигабит|гб|устройств|месяц|мес|лет|год|час|минут|секунд|кв|м\b|%)")
+NOT_PRICE_BEFORE = re.compile(r"(заявк\w*|квартир\w*|кв\.?|договор\w*|дом\w*|этаж\w*|номер\w*|№|код\w*|телефон\w*|скайн[эе]т|тариф\w*|отметк\w*|порт\w*(?: и)?(?: на)?)\s*(?:номер\s*)?$")
+PORT = re.compile(r"порт\w*\s+(?:и\s+)?на\s+\d+\s*\w*|отметк\w*\s+\d+")  # скорость порта роутера — не тариф и не цена
+NOT_PRICE_AFTER = re.compile(r"^\s*(с wi-?fi|с вай-?фай|мбит|мегабит|гигабит|гб|устройств|месяц|мес|лет|год|час|минут|секунд|кв|м\b|%)")
 APP_NUMBER = re.compile(r"(?:заявк\w*|номер заявки)\D{0,12}(\d{3,})")
 SPECIFIC_TIME = re.compile(
     r"\d{1,2}\s*[–-]\s*\d{1,2}|\d{1,2}[:.]\d{2}|\bс \d{1,2} до \d{1,2}\b|"
@@ -20,7 +21,8 @@ SPECIFIC_TIME = re.compile(
 )
 VAGUE_TIME = re.compile(r"в течение (дня|недели)|скоро|как можно|позже")
 SUMMARY = re.compile(r"\bитак\b|\bготово\b|вс[её] верно|оформлен|перенес[её]н|записал")
-ACTION = re.compile(r"оформ|переоформ|ставлю|записал|перенес|подключ\w* вас|заявку укажу|заявку в работу|анкету составил")
+ACTION = re.compile(r"оформ|переоформ|ставлю|записал|перенес(?!ти)|подключ\w* вас|заявку укажу|заявку в работу|анкету составил")
+ASKING = re.compile(r"^(а |и |так |хорошо,? )?(на )?(как(ой|ая|ое|ие|ую)|когда|во сколько|сколько|где|куда|кто|что|чем|удобно ли)\b")  # на шумной записи знак вопроса теряется
 SENT = re.compile(r"(?<=[.!?])\s+")
 AGREE = re.compile(r"^(да|удобно|хорошо|давайте|согласен|согласна|оформляйте|подходит|ок)\b")
 VISIT = re.compile(r"мастер|приехать|оформ|подключ(им|ить|аем)|визит|заявк")
@@ -106,7 +108,7 @@ def extract(turns: list[dict]) -> dict:
             a = amounts(t["text"])
             if a:
                 f["amounts"][t["id"]] = a
-            if f["commitment"] is None and any(ACTION.search(sn) and not sn.rstrip().endswith("?") for sn in SENT.split(x)):
+            if f["commitment"] is None and any(ACTION.search(sn) and not sn.rstrip().endswith("?") and not ASKING.search(sn) for sn in SENT.split(x)):
                 f["commitment"] = i
             if f["advice"] is None and ADVICE.search(x):
                 f["advice"] = i

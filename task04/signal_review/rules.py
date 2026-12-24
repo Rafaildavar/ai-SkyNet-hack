@@ -130,6 +130,7 @@ EQUIP_WORD = re.compile(r"роутер|коммутатор|адаптер|deco|
 def tariff_mismatch(text: str, vals: list[int]) -> str | None:
     """Названа цена тарифа X — она должна быть ценой X. Каждая сумма сверяется с видом цены, названным
     прямо перед ней («после акции 1000» — цена после акции); без вида — с любой ценой этого тарифа."""
+    text = nlp.PORT.sub(" ", text)
     names = {int(a or b or 1000) for a, b, c in TARIFF_NAME.findall(text)}
     if len(names) != 1:
         return None  # тариф не назван или их несколько — сверять не с чем

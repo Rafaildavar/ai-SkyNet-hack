@@ -24,7 +24,7 @@ from .bench_denoise import SR, mix, phone
 DIR = config.REPO / ".models" / "mock_calls"
 LOUD = {"D-1060": 9}  # на сколько дБ громче обычного звучат выбранные реплики клиента
 LOUD_TURNS = {"D-1060": [2, 6]}
-CALLS = [("crm-1001", "D-1042", "Марина К.", "m-1", "Продажи", "stereo", None), ("crm-1002", "D-1055", "Анна Л.", "m-2", "Продажи", "stereo", ("гул", 10)),
+CALLS = [("crm-1001", "D-1042", "Марина К.", "m-1", "Продажи", "stereo", None), ("crm-1002", "D-1055", "Анна Орлова", "m-2", "Продажи", "stereo", ("гул", 10)),
          ("crm-1003", "D-1060", "Ольга Т.", "m-3", "Поддержка", "stereo", ("линия", 5)), ("crm-1004", "D-1047", "Марина К.", "m-1", "Продажи", "mono", ("линия", 10))]
 GOT: list[dict] = []
 
@@ -48,9 +48,9 @@ def noise(kind: str, n: int, rng) -> np.ndarray:
     return out
 
 
-def render(did: str, mode: str, dirt, dest: Path) -> None:
+def render(did: str, mode: str, dirt, dest: Path, turns: list[dict] | None = None) -> None:
     ds = json.loads((config.REPO / "task04" / "data" / "dialogs.json").read_text("utf-8"))
-    d = next(x for x in (ds if isinstance(ds, list) else ds["dialogs"]) if x["id"] == did)
+    d = {"turns": turns} if turns else next(x for x in (ds if isinstance(ds, list) else ds["dialogs"]) if x["id"] == did)
     rng, tracks, pos = np.random.default_rng(3), {"o": [], "c": []}, 0
     for i, t in enumerate(d["turns"], 1):
         x = say(t["text"], t["role"] == "c")

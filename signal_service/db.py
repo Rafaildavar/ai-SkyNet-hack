@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
 LEASE = 120  # через столько секунд звонок упавшего обработчика берут снова; живой продлевает аренду каждые 40 с
 MAX_ATTEMPTS = 4
+SLOW, GIVE_UP = 3600, 3 * 86400  # после быстрых попыток: раз в час, не дольше трёх суток
 
 
 def dumps(x) -> str:
@@ -119,7 +120,7 @@ def take() -> dict | None:
     """Следующий звонок в работу. Просроченная аренда = процесс упал: звонок снова доступен."""
     now, lease = time.time(), secrets.token_hex(8)
     with tx() as c:
-        c.execute("UPDATE calls SET status='failed', error='процесс падал на этом звонке', lease=NULL, updated=? "
+        c.execute("UPDATE calls SET status='failed', error='процесс падал на этом звонке', lease=NULL, run_after=0, updated=? "
                   "WHERE status='processing' AND lease_until<? AND attempts>=?", (now, now, MAX_ATTEMPTS))
         r = c.execute("SELECT id FROM calls WHERE (status='queued' AND run_after<=?) OR (status='processing' AND lease_until<?) "
                       "ORDER BY created LIMIT 1", (now, now)).fetchone()
@@ -140,14 +141,32 @@ def stage(call: dict, name: str) -> None:
 
 
 def fail(call: dict, error: str, permanent: bool = False) -> str:
-    dead = permanent or call["attempts"] >= MAX_ATTEMPTS
+    """Четыре быстрые попытки, дальше раз в час в течение GIVE_UP: узел записей или CRM могут лежать дольше нескольких минут.
+    У неисправимой записи run_after=0, к ней не возвращаемся."""
+    now, dead = time.time(), permanent or call["attempts"] >= MAX_ATTEMPTS
     status = "failed" if dead else "queued"
+    again = now + 30 * 4 ** (call["attempts"] - 1) if not dead else 0 if permanent or call["created"] < now - GIVE_UP else now + SLOW
     with tx() as c:
         n = c.execute("UPDATE calls SET status=?, error=?, run_after=?, lease=NULL, updated=? WHERE id=? AND lease=?",
-                      (status, error[:500], time.time() + 30 * 4 ** (call["attempts"] - 1), time.time(), call["id"], call["lease"])).rowcount
-        if n and dead:
+                      (status, error[:500], again, now, call["id"], call["lease"])).rowcount
+        if n and dead and not c.execute("SELECT 1 FROM outbox WHERE call_id=? AND event='call.failed'", (call["id"],)).fetchone():
             emit(c, "call.failed", call["id"], {"error": error[:500]})
     return status
+
+
+def retry_failed() -> int:
+    """Возвращает в очередь звонки, которые не разобрались из-за временного сбоя: по одной попытке за раз."""
+    with tx() as c:
+        return c.execute("UPDATE calls SET status='queued', attempts=? WHERE status='failed' AND run_after>0 AND run_after<=?",
+                         (MAX_ATTEMPTS - 1, time.time())).rowcount
+
+
+def without_llm() -> list[str]:
+    """Свежие звонки, оценённые без LLM только потому, что она была недоступна. Не больше пяти оценок на звонок."""
+    with tx() as c:
+        return [r[0] for r in c.execute(
+            "SELECT c.id FROM calls c JOIN evaluations e ON e.id=(SELECT MAX(id) FROM evaluations WHERE call_id=c.id) WHERE c.status='done' AND e.created>? "
+            "AND json_extract(e.data,'$.fallback')=1 AND (SELECT COUNT(*) FROM evaluations WHERE call_id=c.id)<5", (time.time() - GIVE_UP,))]
 
 
 def emit(c, event: str, call_id: str, extra: dict) -> None:
@@ -178,7 +197,7 @@ def save_evaluation(call: dict, ev: dict, timings: dict) -> None:
         c.execute("INSERT INTO evaluations(call_id,provider,model,script,script_version,score,data,created) VALUES(?,?,?,?,?,?,?,?)",
                   (call["id"], ev["provider"], ev["model"], ev["script"]["id"], ev["script"]["version"], ev["score"], dumps(ev), now))
         c.executemany("INSERT INTO timings VALUES(?,?,?,?)", [(call["id"], k, v, now) for k, v in timings.items()])
-        emit(c, "call.completed", call["id"], {"score": ev["score"], "needs_review": ev["needs_review"], "critical": ev["critical"]})
+        emit(c, "call.completed", call["id"], {"score": ev["score"], "confidence": ev["confidence"], "critical": ev["critical"]})
 
 
 def speech(call_id: str) -> tuple[list[dict], dict] | None:

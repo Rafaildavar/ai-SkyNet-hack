@@ -103,7 +103,7 @@ def workflow(folder, checks, timings, unavailable):
         else:
             unavailable.append("confirmed_call_in_training")
         initial = request(t, "/api/attempts", attempt)
-        checks["training_score"] = initial["status"] == "pending" and initial["score"] == 58
+        checks["training_score"] = initial["status"] == "auto" and initial["score"] == 58
         saved = request(t, f"/api/attempts/{ATTEMPT}/review", {"decisions": CONFIRM})
         checks["training_review"] = (saved["status"] == "reviewed" and saved["score"] == 58 and
                                      [p["criterion"] for p in saved["practice"]] == ["C1", "C2"])

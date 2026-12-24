@@ -1327,3 +1327,11 @@ dialog::backdrop {
     .top:has(+ main .operator-result) .tabs a { flex: none; }
     .operator-result .page-head { margin-bottom: 12px; }
 }
+
+.call-card { margin-top: 12px; }
+.call-card summary { display: flex; justify-content: space-between; gap: 16px; align-items: center; cursor: pointer; }
+.call-card summary small { display: block; margin-top: 4px; opacity: .7; }
+.call-card h3 { margin: 18px 0 8px; }
+.call-topic { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 14px 18px; }
+.call-topic+.call-topic { border-top: 1px solid rgba(255,255,255,.08); }
+.call-topic h3 { margin: 0; }
