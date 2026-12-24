@@ -5,6 +5,7 @@
 Записи синтезируются голосом macOS (say, Milena) по учебным диалогам: клиент — тот же голос, но ниже тоном. Дальше телефонный
 канал 8 кГц μ-law и шум. Реплики раздражённого клиента делаются громче на 9 дБ — по ним видно, ловит ли сервис интонацию.
 """
+import re
 import json
 import os
 import subprocess
@@ -30,7 +31,7 @@ GOT: list[dict] = []
 
 def say(text: str, client: bool) -> np.ndarray:
     with tempfile.TemporaryDirectory() as t:
-        subprocess.run(["say", "-v", "Milena", "-r", "185", "-o", f"{t}/a.aiff", text], check=True)
+        subprocess.run(["say", "-v", "Milena", "-r", "185", "-o", f"{t}/a.aiff", re.sub("[«»\"]", "", text)], check=True)  # кавычки say читает вслух
         # клиент: тон ниже на ~4 полутона, темп прежний
         fx = ["-af", "asetrate=22050*0.8,aresample=16000,atempo=1.25"] if client else ["-ar", "16000"]
         raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f"{t}/a.aiff", *fx, "-ac", "1", "-f", "f32le", "-"], check=True, capture_output=True).stdout
