@@ -16,13 +16,16 @@ from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from . import clean, config, crm, db, evaluate, feedback, llm, net, tone, view
+from . import alert, backup, clean, config, crm, db, evaluate, feedback, llm, net, tone, view
 
 SCOPES = {"ingest", "read", "review", "admin"}
 
 
 @asynccontextmanager
 async def life(_):
+    _busy = db.hold()  # пока открыт, базу нельзя подменить копией
+    if not _busy:
+        raise RuntimeError("база сейчас восстанавливается из копии, запустите позже")
     db.init()
     yield
 
@@ -264,14 +267,15 @@ def put_settings(body: SettingsIn, _=need("admin")):
     return db.save_settings(p)
 
 
-@app.get("/v1/admin/status", tags=["управление"], summary="Очередь, скорость этапов, CRM, исходящие события")
+@app.get("/v1/admin/status", tags=["управление"], summary="Проблемы, последняя копия базы, очередь, скорость этапов, CRM, исходящие события")
 def status(_=need("admin")):
     with db.tx() as c:
         calls = {r[0]: r[1] for r in c.execute("SELECT status, COUNT(*) FROM calls GROUP BY status")}
         out = {r[0]: r[1] for r in c.execute("SELECT status, COUNT(*) FROM outbox GROUP BY status")}
         oldest = c.execute("SELECT MIN(created) FROM calls WHERE status='queued'").fetchone()[0]
         stages = {r[0]: round(r[1], 2) for r in c.execute("SELECT stage, AVG(seconds) FROM timings WHERE at>strftime('%s','now')-86400 GROUP BY stage")}
-    return {"calls": calls, "oldest_queued": oldest, "avg_stage_seconds_24h": stages, "outbox": out, "crm": db.get("crm_last"), "crm_configured": crm.load() is not None}
+    last = [p.name for p in backup.copies()][-1:]
+    return {"problems": alert.open_now(), "last_backup": last[0] if last else None, "calls": calls, "oldest_queued": oldest, "avg_stage_seconds_24h": stages, "outbox": out, "crm": db.get("crm_last"), "crm_configured": crm.load() is not None}
 
 
 @app.post("/v1/admin/crm/poll", tags=["управление"], summary="Опросить CRM сейчас")
