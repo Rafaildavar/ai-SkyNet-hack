@@ -1,0 +1,86 @@
+"""Запуск всего одной командой: модели очистки, API, обработчик и рабочее место РОПа.
+
+    python -m signal_service.run            CRM из signal_service/crm.json (без него — приём только через API)
+    python -m signal_service.run --demo     учебная CRM с четырьмя записями, отдельная база (macOS)
+
+Остановка — Ctrl+C. Порты: API_PORT (8090), PORT рабочего места (8101).
+"""
+import os
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+
+import httpx
+
+from . import api, config, crm, db, llm
+
+DEMO = "--demo" in sys.argv
+
+
+def choose_provider() -> str:
+    """Первый запуск: берём локальную модель, если она скачана в Ollama, иначе только правила."""
+    p = llm.providers().get("local")
+    try:
+        names = [m["name"] for m in httpx.get(p["url"].rstrip("/") + "/api/tags", timeout=3).json()["models"]]
+        return "local" if p["model"] in names or p["model"] + ":latest" in names else "rules"
+    except (httpx.HTTPError, KeyError, TypeError, ValueError):
+        return "rules"
+
+
+def main() -> None:
+    api_port, web_port = os.environ.get("API_PORT", "8090"), os.environ.get("PORT", "8101")
+    if not shutil.which("ffmpeg"):
+        sys.exit("Нужен ffmpeg: brew install ffmpeg или apt install ffmpeg")
+    if DEMO and not shutil.which("say"):
+        sys.exit("--demo озвучивает звонки голосом macOS. На Linux настройте signal_service/crm.json или отправьте файл через API")
+    for port in [api_port, web_port] + (["8095"] if DEMO else []):
+        with socket.socket() as s:
+            if s.connect_ex(("127.0.0.1", int(port))) == 0:
+                sys.exit(f"Порт {port} занят: остановите прошлый запуск или задайте API_PORT / PORT")
+    if DEMO:  # учебные звонки не смешиваются с настоящими
+        config.STATE = config.STATE / "demo"
+        os.environ |= {"SIGNAL_STATE": str(config.STATE), "SIGNAL_CRM_CONFIG": str(config.ROOT / "crm.json.example"), "CRM_TOKEN": "demo",
+                       "SIGNAL_WEBHOOK_URL": "", "SIGNAL_WEBHOOK_SECRET": ""}
+    subprocess.run([sys.executable, "-m", "signal_service.tools.fetch_models"], cwd=config.REPO, check=True)
+    db.init()
+    if db.get("settings") is None:
+        db.save_settings({"provider": config.env("SIGNAL_PROVIDER") or choose_provider()})
+    if not any(k["name"] == "admin" for k in db.get("keys", {}).values()):
+        print("Ключ администратора (показывается один раз, сохраните):", api.add_key("admin", ["admin"]))
+    web_env = {**os.environ, "SIGNAL_SERVICE_URL": f"http://127.0.0.1:{api_port}", "SIGNAL_SERVICE_KEY": api.add_key("workspace", ["read", "review"]), "PORT": web_port}
+    jobs = [([sys.executable, "-m", "uvicorn", "signal_service.api:app", "--host", "127.0.0.1", "--port", api_port, "--log-level", "warning"], config.REPO, None),
+            ([sys.executable, "main.py"], config.REPO / "task04", web_env), ([sys.executable, "-m", "signal_service.worker"], config.REPO, None)]
+    if DEMO:
+        jobs.insert(0, ([sys.executable, "-m", "signal_service.tools.mock_crm"], config.REPO, None))
+    procs = []
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    try:
+        for cmd, cwd, env in jobs:
+            procs.append(subprocess.Popen(cmd, cwd=cwd, env=env))
+            if DEMO and len(procs) == 1:
+                print("Готовлю учебные записи, первый раз около минуты…", flush=True)
+                while procs[0].poll() is None:
+                    with socket.socket() as s:
+                        if s.connect_ex(("127.0.0.1", 8095)) == 0:
+                            break
+                    time.sleep(1)
+        print(f"\nРабочее место РОПа: http://127.0.0.1:{web_port}\nAPI и описание:     http://127.0.0.1:{api_port}/docs\n"
+              f"Оценивает: {db.settings()['provider']}. CRM: {'учебная' if DEMO else 'настроена' if crm.load() else 'не настроена, звонки через API'}. Остановить: Ctrl+C\n", flush=True)
+        while all(p.poll() is None for p in procs):
+            time.sleep(1)
+        dead = next(p for p in procs if p.poll() is not None)
+        sys.exit(f"Остановился процесс: {' '.join(map(str, dead.args[1:]))}")
+    except KeyboardInterrupt:
+        pass
+    finally:
+        for p in procs:
+            p.terminate()
+        for p in procs:
+            p.wait(10)
+
+
+if __name__ == "__main__":
+    main()

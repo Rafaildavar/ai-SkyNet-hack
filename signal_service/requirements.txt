@@ -1,0 +1,14 @@
+fastapi==0.168.4
+uvicorn==0.58.0
+httpx==0.29.0
+python-multipart
+numpy
+scipy
+scikit-learn
+soundfile==0.14.0
+sherpa-onnx==2.0.4
+torch==2.16.0
+torchaudio==2.11.1
+gigaam @ git+https://github.com/salute-developers/GigaAM.git
+# только для замеров и дообучения
+pyarrow

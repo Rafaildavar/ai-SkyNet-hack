@@ -40,8 +40,8 @@ def probe(platform, base, timeout):
     headers = {"Accept": "application/json"}
     token = os.getenv(f"EVALS_{platform.upper()}_TOKEN")
     if token:
-        if url.scheme != "https":
-            raise ValueError("Для передачи токена нужен HTTPS.")
+        if url.scheme != "https" and url.hostname not in {"127.0.0.1", "localhost", "::1"}:
+            raise ValueError("Для передачи токена нужен HTTPS (кроме этого компьютера).")
         headers["Authorization"] = f"Bearer {token}"
     request = Request(base.rstrip("/") + ROUTES[platform], headers=headers)
     result = {"route": ROUTES[platform], "status": "fail"}

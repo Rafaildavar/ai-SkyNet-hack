@@ -1483,7 +1483,7 @@ document.addEventListener("submit", async e => {
 });
 loadTraining();
 function renderHome(){
-  $("#home").innerHTML = `<div class="phead"><h2>Разделы</h2><span class="sub">${esc(ME.name.split(" ")[0])}, ${ME.role === "rop" ? "сводка по отделу и решения по тестам" : "разборы звонков вашей группы"} · учебные данные</span></div>` + HOME.map((g, gi) => (gi === 1 ? '<div class="home-cols">' : "") + `<section class="home-group"><h2>${esc(g.group)}</h2><div class="tiles">${g.tiles.map(t => {
+  $("#home").innerHTML = `<div class="phead"><h2>Разделы</h2><span class="sub">${esc(ME.name.split(" ")[0])}, ${ME.role === "rop" ? "сводка по отделу и решения по тестам" : "разборы звонков вашей группы"} · ${D.team.real ? "звонки из CRM за 4 недели" : "учебные данные"}</span></div>` + HOME.map((g, gi) => (gi === 1 ? '<div class="home-cols">' : "") + `<section class="home-group"><h2>${esc(g.group)}</h2><div class="tiles">${g.tiles.map(t => {
     const [n, label, h] = homeNumber(t.view);
     return `<a class="tile" href="#${t.view}"><span class="tt"><b>${esc(t.title)}</b><span class="note">${esc(t.text)}</span></span><span class="stat${h == null ? " plain" : ""}" style="--hc:${healthColor(h)}"><span class="n">${n}</span><small>${esc(label)}</small></span></a>`;
   }).join("")}</div></section>` + (gi === HOME.length - 1 && gi > 0 ? "</div>" : "")).join("");
@@ -1584,7 +1584,8 @@ function renderReview(){
     focusReviewElement(document.getElementById(focusedTurn));
 
   const controls = `<select id="modeSel" aria-label="Режим разбора">${Object.entries(MODES).map(([k, l]) => `<option value="${k}" ${S.mode === k ? "selected" : ""} ${k !== "local" && !D.llm.configured ? "disabled" : ""}>${l}</option>`).join("")}</select><button id="runBtn" class="${an ? "" : "pri"}">${an ? "Разобрать заново" : "Запустить разбор"}</button>`;
-  if (S.busy.has(d.id)) $("#runBox").innerHTML = `<span class="sub" role="status">Субагенты разбирают разговор…</span>`;
+  if (d.evaluation) $("#runBox").innerHTML = serviceEvaluation(d.evaluation);  // разбор уже сделан на сервере, здесь только показ
+  else if (S.busy.has(d.id)) $("#runBox").innerHTML = `<span class="sub" role="status">Субагенты разбирают разговор…</span>`;
   else $("#runBox").innerHTML = an ? `<details class="analysis-controls"><summary>Параметры разбора</summary><div class="run">${controls}</div></details>` : controls;
 
   if (!an) {
@@ -1729,6 +1730,18 @@ function buildReview(){
     client: an.client ? {engagement: an.client.engagement, goal: an.client.goalLLM || an.client.goal, outcome: an.client.outcome.label, risks: an.client.risks, actions: an.client.actions, byVoice: an.client.byVoice} : null};
 }
 
+const STEP_ST = {done: "выполнен", partial: "частично", missing: "нет", na: "не нужен", check: "проверить"};
+function serviceEvaluation(e){
+  const val = v => v === null ? "—" : Math.round(v * 100) + "%";
+  const by = e.model ? `правила и модель ${e.model}` : "только правила";
+  return `<details class="review-fold"><summary>Скрипт звонка: ${e.score === null ? "нет оценки" : e.score + " из 100"}${e.disputed.length ? ` · спорных шагов ${e.disputed.length}` : ""}</summary>
+    <p>${esc(e.summary)}</p>
+    <p class="note">${esc(e.script.title)}. Оценили ${esc(by)}, балл посчитан кодом.${e.review_reasons.length ? " Проверьте: " + esc(e.review_reasons.join("; ")) + "." : ""}</p>
+    <div class="scroll"><table class="stack"><thead><tr><th>Шаг</th><th>Правила</th>${e.model ? "<th>Модель</th>" : ""}<th>Итог</th></tr></thead><tbody>${e.steps.map(x =>
+      `<tr><td data-label="Шаг">${esc(x.name)}</td><td data-label="Правила">${x.rule ? STEP_ST[x.rule.status] : "—"}</td>${e.model ? `<td data-label="Модель">${x.llm ? STEP_ST[x.llm.status] + (x.llm.evidence.length ? " (" + esc(x.llm.evidence.join(", ")) + ")" : "") : "—"}</td>` : ""}<td data-label="Итог">${val(x.value)}</td></tr>`).join("")}</tbody></table></div>
+    ${e.advice.length ? `<p><b>Советы модели</b></p><ul>${e.advice.map(a => `<li>${esc(a.advice)} (${esc(a.evidence.join(", "))})${a.phrase ? `<br><span class="note">Пример фразы: ${esc(a.phrase)}</span>` : ""}</li>`).join("")}</ul>` : ""}</details>`;
+}
+
 function reviewText(r){
   const L = [`Разбор разговора ${r.dialogId} · ${r.operator} · ${r.date}`, `Оценка: ${r.rating ? RATE[r.rating][1] + ", " : ""}${r.scoreFinal} из 100`, ""];
   if (r.items.length) { L.push("Что учесть в следующем разговоре:"); r.items.forEach((it, i) => { L.push(`${i + 1}. ${it.title} (${(CRIT[it.criterion] || {name: it.criterion}).name}, ${VERD[it.verdict].toLowerCase()})`); it.quotes.forEach(q => L.push("   " + q)); if (it.action) L.push("   Что могло помочь: " + it.action); if (it.phrase) L.push("   Пример: " + it.phrase); }); L.push(""); }
@@ -1765,7 +1778,7 @@ function renderTopics(){
   }).sort((a, b) => (b.red ?? -1) - (a.red ?? -1));
   const baseline = D.week.reduce((sum, w) => sum + w.calls, 0);
   const saved = rows.reduce((sum, r) => sum + r.saved, 0);
-  $("#topicSample").textContent = `Звонков в учебной выборке за неделю — ${baseline}.` + (saved ? ` Добавлено из сохранённых разборов — ${saved}.` : "") + " Сначала темы с большей долей критичных звонков.";
+  $("#topicSample").textContent = `Звонков в ${D.team.real ? "учебных темах" : "учебной выборке"} за неделю — ${baseline}.` + (saved ? ` Добавлено из сохранённых разборов — ${saved}.` : "") + " Сначала темы с большей долей критичных звонков.";
   if (!rows.length) { list.innerHTML = '<p class="empty">За неделю нет данных по темам.</p>'; return; }
   list.innerHTML = `<div class="topic-list"><div class="topic-columns" aria-hidden="true"><span>Тема</span><span>Звонки</span><span>Доля критичных · 0–100%</span><span>Повтор ошибки</span></div>` + rows.map(r => {
     const percent = r.red === null ? null : Math.round(r.red * 100);

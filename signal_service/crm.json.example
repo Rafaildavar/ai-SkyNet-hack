@@ -1,0 +1,14 @@
+{
+  "name": "crm",
+  "base_url": "http://127.0.0.1:8095",
+  "auth_header": "Authorization",
+  "auth_env": "CRM_TOKEN",
+  "auth_prefix": "Bearer ",
+  "list": {"path": "/api/calls", "from_param": "from", "to_param": "to", "cursor_param": "cursor", "items": "items", "next": "next_cursor"},
+  "audio_url_template": "/api/calls/{id}/recording",
+  "fields": {"external_id": "id", "started_at": "started_at", "manager": "manager.name", "manager_id": "manager.id", "dept": "department",
+             "direction": "direction", "client_ref": "client.id", "audio_url": "recording_url", "operator_channel": "operator_channel"},
+  "depts": {"Продажи": "sales", "Поддержка": "support", "Удержание": "retention"},
+  "lag_hours": 3,
+  "result": {"method": "POST", "path": "/api/calls/{external_id}/evaluation"}
+}

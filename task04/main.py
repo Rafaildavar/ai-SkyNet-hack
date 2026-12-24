@@ -28,7 +28,7 @@ def load_env(path: Path = ROOT / ".env") -> None:
 
 load_env()
 
-from signal_review import abtest, audio, auth, data, experiments, graph, llm, meta, voice  # noqa: E402  (после загрузки .env)
+from signal_review import abtest, audio, auth, data, experiments, graph, llm, meta, service, voice  # noqa: E402  (после загрузки .env)
 from signal_review.evaluate import verdicts
 
 import sys  # noqa: E402
@@ -113,9 +113,22 @@ def problem_turns(analysis: dict, turns: list[dict]) -> dict:
     return examples
 
 
-def api_data() -> dict:
+def real_dialogs(ws: dict) -> list[dict]:
+    """Звонки из сервиса оценки в том же виде, что и учебные диалоги: разбор уже сделан, здесь только показ."""
+    out = []
+    for d in ws["dialogs"]:
+        pre, turns = d.pop("analysis"), data.prepare_turns(d["turns"])
+        out.append({**d, "turns": turns, "recorded": True, "pre": {
+            "topic": pre["topic"], "topicUncertain": pre["topicUncertain"], "findings": pre["findings"], "problemTurns": problem_turns(pre, turns),
+            "engagement": pre["client"]["engagement"], "outcome": pre["client"]["outcome"]["label"],
+            "comp": pre["competencies"]["avg"], "script": pre["script"]["pct"]}})
+    return out
+
+
+def api_data(user: dict) -> dict:
     cat, tw = data.catalog(), data.topics_week()
     ds, pres = [], {}
+    ws = service.workspace(user) if service.configured() else None
     for d in data.dialogs(include_experiments=True):
         pre = meta.analyze(d, "local")  # предварительный локальный разбор для ленты «по исключениям»
         pres[d["id"]] = pre
@@ -126,6 +139,8 @@ def api_data() -> dict:
                            "problemTurns": problem_turns(pre, d["turns"]),
                            "engagement": pre["client"]["engagement"], "outcome": pre["client"]["outcome"]["label"],
                            "comp": pre["competencies"]["avg"], "script": pre["script"]["pct"]}})
+    if ws:  # подключены реальные звонки: учебные диалоги и выборку к ним не подмешиваем
+        ds = real_dialogs(ws)
     return {
         "criteria": data.criteria(), "catalog": cat["tariffs"], "equipment": cat["equipment"],
         "promoRules": cat["promoRules"], "sourceNote": cat["source"],
@@ -135,7 +150,7 @@ def api_data() -> dict:
         "dialogs": ds,
         "llm": {"configured": llm.configured(), "model": llm.model_name() if llm.configured() else None},
         "checklist": data.checklist(), "business": data.load("business.json"), "audio": audio.available(),
-        "team": {**data.load("team.json"), "transcriptC4": transcript_c4(ds)},
+        "team": {**(ws["team"] if ws else data.load("team.json")), "transcriptC4": transcript_c4(ds)},
         "voice": voice.thresholds(), "mail": {"configured": mail_configured(), "from": os.environ.get("SMTP_FROM", "")},
     }
 
@@ -225,6 +240,14 @@ class Handler(SimpleHTTPRequestHandler):
             raise ValueError("некорректный Content-Length")
         return json.loads(self.rfile.read(n) or b"{}")
 
+    def lead(self) -> dict | None:
+        """Супервайзер или РОП. Остальным отвечает 401: звонки и разборы — не публичные данные."""
+        u = auth.user(self.headers)
+        if u and u["role"] != "manager":
+            return u
+        self.send_json(401, {"error": "Войдите как супервайзер или РОП"})
+        return None
+
     def mail_allowed(self) -> bool:
         """Письма от имени РОПа: только с этого компьютера или с общим токеном MAIL_TOKEN (заголовок X-Mail-Token)."""
         token = os.environ.get("MAIL_TOKEN")
@@ -256,8 +279,16 @@ class Handler(SimpleHTTPRequestHandler):
             except (OSError, ValueError, SyntaxError) as e:
                 return self.send_json(500, {"error": f"Не удалось собрать финансовый снимок: {e}"})
         if self.path == "/api/data":
-            return self.send_json(200, api_data())
+            u = self.lead()
+            if not u:
+                return None
+            try:
+                return self.send_json(200, api_data(u))
+            except service.Down as e:
+                return self.send_json(502, {"error": str(e)})
         if self.path == "/api/reviews":
+            if not self.lead():
+                return None
             out = []
             for p in sorted(REVIEWS.glob("*.json")):
                 try:
@@ -269,7 +300,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         if self.path == "/api/transcribe":
-            return self.transcribe()
+            return self.transcribe() if self.lead() else None
         try:
             body = self.read_json()
             if self.path == "/api/login":
@@ -322,6 +353,15 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.send_json(400, {"error": "Введите вопрос до 1000 символов"})
                 return self.send_json(200, finance_ask(question))
             if self.path == "/api/analyze":
+                u = self.lead()
+                if not u:
+                    return None
+                if service.configured() and service.CALL_ID.fullmatch(str(body.get("dialogId", ""))):
+                    if not service.allowed(u, body["dialogId"]):
+                        return self.send_json(403, {"error": "Звонок не из вашего отдела"})
+                    got = service.analysis(body["dialogId"])
+                    turns = service.call(f"/v1/calls/{body['dialogId']}/transcript")["turns"]
+                    return self.send_json(200, {**got, "problemTurns": problem_turns(got, turns)})
                 mode = body.get("mode", "local")
                 if mode not in MODES:
                     return self.send_json(400, {"error": "неизвестный режим"})
@@ -343,6 +383,8 @@ class Handler(SimpleHTTPRequestHandler):
                     experiments.ingest(d, analysis)
                 return self.send_json(200, analysis)
             if self.path == "/api/send-mail":
+                if not self.lead():
+                    return None
                 if not self.mail_allowed():
                     return self.send_json(403, {"error": "Отправка писем разрешена только с компьютера, где запущен сервер"})
                 if not mail_configured():
@@ -353,13 +395,22 @@ class Handler(SimpleHTTPRequestHandler):
                 send_mail(to, subj, text, str(body.get("fromName", ""))[:120])
                 return self.send_json(200, {"ok": True})
             if self.path == "/api/reviews":
+                u = self.lead()
+                if not u:
+                    return None
                 if not SAFE_ID.match(str(body.get("id", ""))):
                     return self.send_json(400, {"error": "bad id"})
+                if service.configured() and service.CALL_ID.fullmatch(str(body.get("dialogId", ""))):
+                    if not service.allowed(u, body["dialogId"]):
+                        return self.send_json(403, {"error": "Звонок не из вашего отдела"})
+                    service.save_review(u, body)
                 tmp = REVIEWS / f".{body['id']}.tmp"
                 tmp.write_text(json.dumps(body, ensure_ascii=False, indent=2), "utf-8")
                 tmp.replace(REVIEWS / f"{body['id']}.json")  # атомарно: недописанный файл не появится
                 return self.send_json(200, {"ok": True})
             return self.send_json(404, {"error": "not found"})
+        except service.Down as e:
+            return self.send_json(502, {"error": str(e)})
         except Exception as e:
             return self.send_json(500, {"error": str(e)})
 
