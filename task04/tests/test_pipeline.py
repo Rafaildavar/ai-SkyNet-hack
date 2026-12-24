@@ -34,6 +34,10 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(worst(found, "C1"), "ok")
 
 
+    def test_question_without_mark_is_not_a_deal(self):
+        turns = data.prepare_turns([{"role": r, "text": t} for r, t in (("o", "На какой день удобно перенести"), ("c", "На четверг"), ("o", "Ставлю на четверг"))])
+        self.assertEqual(nlp.extract(turns)["commitment"], 2)
+
     def test_router_port_speed_is_not_a_tariff(self):
         say = "посмотрите, есть ли на портах отметка 1000, если порты на 100 мегабитс, он урежет скорость, тогда можно взять новый с вайфай за 3500 рублей"
         self.assertEqual(nlp.amounts(say), [3500])

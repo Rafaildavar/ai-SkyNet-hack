@@ -48,9 +48,9 @@ def noise(kind: str, n: int, rng) -> np.ndarray:
     return out
 
 
-def render(did: str, mode: str, dirt, dest: Path) -> None:
+def render(did: str, mode: str, dirt, dest: Path, turns: list[dict] | None = None) -> None:
     ds = json.loads((config.REPO / "task04" / "data" / "dialogs.json").read_text("utf-8"))
-    d = next(x for x in (ds if isinstance(ds, list) else ds["dialogs"]) if x["id"] == did)
+    d = {"turns": turns} if turns else next(x for x in (ds if isinstance(ds, list) else ds["dialogs"]) if x["id"] == did)
     rng, tracks, pos = np.random.default_rng(3), {"o": [], "c": []}, 0
     for i, t in enumerate(d["turns"], 1):
         x = say(t["text"], t["role"] == "c")

@@ -1,6 +1,7 @@
 """Качество всего пути «звук → вердикт» на учебных диалогах с эталонной разметкой (task04/data/gold.json).
 
     python -m signal_service.tools.quality audio [чисто|гул|линия|моно ...] [local]   звук → вердикты C3–C5 против эталона; local — с LLM-арбитром
+    python -m signal_service.tools.quality audio новые чисто гул local          то же на отложенных диалогах, по которым правила не настраивались
     python -m signal_service.tools.quality llm <провайдер>                    оценка шагов: метки, порча диалога, повторяемость
 
 Голоса синтезированы (macOS), поэтому это верхняя граница: на живой речи хуже.
@@ -29,7 +30,12 @@ def dialogs() -> dict:
 
 
 def audio(conds) -> None:
-    gold = data.load("gold.json")["labels"]
+    texts, gold = dialogs(), data.load("gold.json")["labels"]
+    if "новые" in conds:
+        held = data.load("heldout.json")["dialogs"]
+        texts = {d["id"]: {"turns": [{"role": r, "text": x} for r, x in d["turns"]]} for d in held}
+        gold = {d["id"]: {c: v for c, v in d["labels"].items() if c in CRIT} for d in held if set(d["labels"]) & set(CRIT)}
+        conds = [c for c in conds if c != "новые"]
     m.DIR.mkdir(parents=True, exist_ok=True)
     provider = next((c for c in conds if c not in DIRT), "rules")
     conds, total = [c for c in conds if c in DIRT], {}
@@ -37,10 +43,10 @@ def audio(conds) -> None:
         mode, dirt = DIRT[cond]
         t = total[cond] = {"слов": 0, "ошибок": 0, "сумм": 0, "сумм найдено": 0, "вердиктов": 0, "верно": 0, "верно по тексту": 0, "не оценено": 0, "ложных нарушений": 0, "секунд": 0.0, "обработка": 0.0, "промахи": []}
         for did, g in gold.items():
-            ref = dialogs()[did]["turns"]
+            ref = texts[did]["turns"]
             p = m.DIR / f"q-{did}-{cond}.wav"
             if not p.exists():
-                m.render(did, mode, dirt, p)
+                m.render(did, mode, dirt, p, ref)
             t0 = time.time()
             turns, au, _ = speech.run(str(p), {**config.DEFAULTS, "provider": provider}, 0 if mode == "stereo" else None)
             t["обработка"] += time.time() - t0

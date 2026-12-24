@@ -263,11 +263,13 @@ class EvaluateTest(Base):
         bad, ok = {"C5": "miss"}, {"C5": "ok"}
         for heard, clear, stereo, said, want in (
                 ([], True, True, None, "miss"), ([], True, True, "violation", "miss"), ([], True, True, "misheard", None), ([], True, True, "fine", "miss"), ([ok, bad], False, True, "misheard", "ok"), ([bad, bad, bad], False, True, None, "miss"), ([bad, bad, bad], False, False, None, None),
-                ([bad, bad, ok], False, True, "violation", "miss"), ([ok, ok, bad], False, True, None, "ok"), ([bad, bad, bad], False, True, "fine", "miss"), ([bad, bad, bad], False, True, "misheard", None), ([bad, ok], False, True, "fine", None),
+                ([bad, bad, ok], False, True, "violation", None), ([bad, bad], False, False, "violation", "miss"), ([bad, bad], False, False, "fine", None), ([ok, ok, bad], False, True, None, "ok"), ([bad, bad, bad], False, True, "fine", "miss"), ([bad, bad, bad], False, True, "misheard", None), ([bad, ok], False, True, "fine", None),
                 ([bad, ok], False, True, "unclear", None), ([], False, True, "violation", "miss")):
             self.assertEqual(arbiter.decide(f, heard, clear, stereo, said)[0], want, (heard, clear, stereo, said))
         self.assertEqual(arbiter.decide({**f, "verdict": "check"}, [], True, True, "violation")[0], "partial")
         self.assertIsNone(arbiter.decide({**f, "verdict": "check"}, [], True, True, None)[0])
+        self.assertEqual(arbiter.decide({**f, "verdict": "check"}, [ok, ok], False, True, "fine")[0], "ok")
+        self.assertIsNone(arbiter.decide({**f, "verdict": "check"}, [ok, bad, bad], False, True, "fine")[0])
 
     def test_critical_violation_needs_second_opinion_on_clean_audio(self):
         au = {"snr_db": [40.0, 40.0], "stereo": True}

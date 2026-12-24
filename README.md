@@ -13,7 +13,7 @@ SkyNet Signal разбирает каждый звонок менеджера, �
 
 ## Сервис для реальных звонков
 
-`signal_service/` забирает записи из CRM, чистит звук, расшифровывает, измеряет интонацию, оценивает по скрипту и сам отдаёт обратную связь: в CRM, менеджеру в Академию и на экран РОПа. [Запуск и API](signal_service/README.md), [аудит и замеры](docs/AUDIT.md).
+`signal_service/` забирает записи из CRM, чистит звук, расшифровывает, измеряет интонацию, оценивает по скрипту и сам отдаёт обратную связь: в CRM, менеджеру в Академию и на экран РОПа. [Запуск и API](signal_service/README.md), [аудит и замеры](docs/AUDIT.md), [техническое задание и приёмка](docs/TZ.md).
 
 ```sh
 python -m venv .venv && source .venv/bin/activate
@@ -60,10 +60,7 @@ python -m training_service           # Академия, во втором те�
 ## Проверка
 
 ```sh
-(cd task04 && python -m unittest discover tests)              # разбор звонков и рабочее место
-python -m unittest signal_service.tests.test_service          # сервис для реальных звонков
-python -m unittest discover tests                             # Академия
-python -m unittest finance_agent.test_finance finance_agent.test_agent evals.test_evals evals.test_dialog_agent
+python tests/run_all.py                                       # все автотесты, шесть наборов параллельно
 python -m evals                                               # стенд оценки: темы, вердикты, обучение, обе платформы
 python -m evals dialog                                        # эталон учебного помощника
 ```

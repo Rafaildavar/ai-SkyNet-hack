@@ -50,15 +50,13 @@ def decide(f: dict, heard: list[dict], clear: bool, stereo: bool, said: str | No
     if f["verdict"] in BAD:
         if clear:  # правило работает по точному тексту, и снять вывод может только ослышка. Толкует правила LLM хуже кода
             return (None, "") if said == "misheard" else (f["verdict"], "правила и LLM согласны" if said == "violation" else "чёткая запись")
-        if guilty == 1 and mine and stereo and said != "misheard":
-            return f["verdict"], "совпало во всех прослушиваниях"
-        if guilty >= .5 and said == "violation":
-            return f["verdict"], "прослушивания и LLM согласны"
+        if guilty == 1 and (said == "violation" or mine and stereo and said != "misheard"):  # обвиняем только единогласно
+            return f["verdict"], "прослушивания и LLM согласны" if said == "violation" else "совпало во всех прослушиваниях"
         if said == "misheard" and guilty < 1:
             return "ok", "LLM"
     elif said == "violation" and clear and f["criterion"] == "C5":
         return "partial", "LLM по чёткой записи"  # цены нет в прайсе, и это не ошибка распознавания
-    elif said in ("fine", "misheard"):
+    elif said in ("fine", "misheard") and not (mine and guilty):  # кто-то расслышал нарушение — «выполнено» не ставим
         return "ok", "LLM"
     if fine > .5 and said != "violation":
         return "ok", "в других прослушиваниях нарушения нет"

@@ -21,7 +21,8 @@ SPECIFIC_TIME = re.compile(
 )
 VAGUE_TIME = re.compile(r"в течение (дня|недели)|скоро|как можно|позже")
 SUMMARY = re.compile(r"\bитак\b|\bготово\b|вс[её] верно|оформлен|перенес[её]н|записал")
-ACTION = re.compile(r"оформ|переоформ|ставлю|записал|перенес|подключ\w* вас|заявку укажу|заявку в работу|анкету составил")
+ACTION = re.compile(r"оформ|переоформ|ставлю|записал|перенес(?!ти)|подключ\w* вас|заявку укажу|заявку в работу|анкету составил")
+ASKING = re.compile(r"^(а |и |так |хорошо,? )?(на )?(как(ой|ая|ое|ие|ую)|когда|во сколько|сколько|где|куда|кто|что|чем|удобно ли)\b")  # на шумной записи знак вопроса теряется
 SENT = re.compile(r"(?<=[.!?])\s+")
 AGREE = re.compile(r"^(да|удобно|хорошо|давайте|согласен|согласна|оформляйте|подходит|ок)\b")
 VISIT = re.compile(r"мастер|приехать|оформ|подключ(им|ить|аем)|визит|заявк")
@@ -107,7 +108,7 @@ def extract(turns: list[dict]) -> dict:
             a = amounts(t["text"])
             if a:
                 f["amounts"][t["id"]] = a
-            if f["commitment"] is None and any(ACTION.search(sn) and not sn.rstrip().endswith("?") for sn in SENT.split(x)):
+            if f["commitment"] is None and any(ACTION.search(sn) and not sn.rstrip().endswith("?") and not ASKING.search(sn) for sn in SENT.split(x)):
                 f["commitment"] = i
             if f["advice"] is None and ADVICE.search(x):
                 f["advice"] = i
