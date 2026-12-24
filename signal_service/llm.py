@@ -52,7 +52,7 @@ def ask(name: str, system: str, user: str, schema: dict) -> tuple[dict, str]:
     try:
         if p["kind"] == "ollama":
             r = httpx.post(p["url"].rstrip("/") + "/api/chat", timeout=TIMEOUT, json={
-                "model": p["model"], "messages": msgs, "stream": False, "think": False, "format": schema, "keep_alive": p.get("keep_alive", "10m"),
+                "model": p["model"], "messages": msgs, "stream": False, "think": False, "format": schema, "keep_alive": p.get("keep_alive", "20s"),
                 "options": {"temperature": 0, "seed": 7, "num_ctx": p.get("num_ctx", 16384)}})
             r.raise_for_status()
             text = r.json()["message"]["content"]
