@@ -11,10 +11,17 @@ SkyNet Signal разбирает каждый звонок менеджера, �
 
 Схема устройства — [docs/architecture.html](docs/architecture.html) (откройте в браузере).
 
-
 ## Сервис для реальных звонков
 
 `signal_service/` забирает записи из CRM, чистит звук, расшифровывает, измеряет интонацию, оценивает по скрипту и возвращает результат в CRM и рабочее место РОПа. [Запуск и API](signal_service/README.md), [аудит и замеры](docs/AUDIT.md).
+
+```sh
+python -m venv .venv && source .venv/bin/activate
+python -m pip install -e ./task04 -r signal_service/requirements.txt   # нужны ffmpeg и git
+python -m signal_service.run --demo                                    # учебная CRM и четыре звонка (macOS)
+python -m signal_service.run                                           # ваша CRM из signal_service/crm.json
+```
+
 ## Запуск
 
 Python 3.12+, macOS или Linux, из корня репозитория. Демо работает локально, без интернета и ключей LLM.
@@ -54,6 +61,7 @@ python -m training_service           # Академия, во втором те�
 
 ```sh
 (cd task04 && python -m unittest discover tests)              # разбор звонков и рабочее место
+python -m unittest signal_service.tests.test_service          # сервис для реальных звонков
 python -m unittest discover tests                             # Академия
 python -m unittest finance_agent.test_finance finance_agent.test_agent evals.test_evals evals.test_dialog_agent
 python -m evals                                               # стенд оценки: темы, вердикты, обучение, обе платформы
@@ -65,5 +73,5 @@ python -m evals dialog                                        # эталон у�
 ## Ограничения демо
 
 - Все звонки, сотрудники и попытки учебные; качество моделей измерено на учебных наборах. Для пилота нужна разметка реальных разговоров SkyNet.
-- Сессии входа хранятся в памяти сервера: после перезапуска войдите заново. Данные разбора (`/api/data`) сервер отдаёт без проверки входа — перед пилотом закрыть.
+- Сессии входа хранятся в памяти сервера: после перезапуска войдите заново.
 - С ключом NeuralDeep вопросы помощнику и финансовому агенту уходят во внешний сервис; звонки при этом разбираются локально.

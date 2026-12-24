@@ -15,11 +15,25 @@ CRM ──(опрос по API или POST /v1/calls)──► очередь (S
 
 ## Запуск
 
-Нужны Python 3.11+, ffmpeg и, для локальной LLM, Ollama. Все команды — из корня репозитория.
+Нужны Python 3.12+, ffmpeg, git и, для локальной LLM, Ollama с моделью из `providers.json`. Все команды — из корня репозитория.
 
 ```bash
-pip install -r signal_service/requirements.txt
+pip install -e ./task04 -r signal_service/requirements.txt
 ```
+
+Всё сразу, с учебной CRM (macOS) или с вашей:
+
+```bash
+python -m signal_service.run --demo
+```
+```bash
+python -m signal_service.run
+```
+
+Вход на http://127.0.0.1:8101 — по учёткам из `task04/data/demo_accounts.md`. Если модели в Ollama нет, оценивают правила. При первом звонке скачиваются веса GigaAM, около 1 ГБ.
+
+### По частям, для сервера
+
 ```bash
 python -m signal_service.tools.fetch_models
 ```
