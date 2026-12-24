@@ -45,7 +45,7 @@ def ensemble(chan: list, hear) -> list:
     Текст берётся у GigaAM Multilingual на исходном звуке: на настоящих звонках с шумом она ошибается в 23% слов, GigaAM v4 в 31%,
     Whisper в 37%, а голосование слов её только портит. Остальные прослушивания — свидетели для арбитра (arbiter.py).
     → [итог, остальные прослушивания…], каждое — слова по каналам."""
-    as_words = lambda cs: [fuse.words(c) for c in cs]
+    as_words = lambda cs: [fuse.questions(fuse.words(c)) for c in cs]
     try:
         lead = [as_words(hear(k, LEAD)) for k in ("raw", "clean")]
     except Exception as e:  # без второй модели разбор продолжается первой

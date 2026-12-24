@@ -352,6 +352,19 @@ class HearingTest(unittest.TestCase):
         self.assertEqual(self.text(speech.ensemble(self.A, hear)), ["добрый вечер", "добрый вечер", "добрый день", "добрый день"])
         self.assertEqual(asked, [("raw", speech.LEAD), ("clean", speech.LEAD), ("raw", None)])
 
+    def test_lost_question_mark(self):
+        """Потерянный знак вопроса возвращается только коротким фразам: иначе у клиента появились бы вопросы, которых он не задавал."""
+        def ask(text, gap=0.0):
+            t, out = 0.0, []
+            for w in text.split():
+                out.append((t, t + .3, w.replace("|", "")))
+                t += .3 + (2 if "|" in w else gap)
+            return " ".join(w for *_, w in fuse.questions(out))
+        self.assertEqual(ask("Ну ладно. А когда| Спасибо."), "Ну ладно. А когда? Спасибо.")
+        self.assertEqual(ask("Андрей, ну всё-таки сколько потом скажите."), "Андрей, ну всё-таки сколько потом скажите?")
+        for x in ("Когда включаю роутер, интернет пропадает.", "Когда я включаю роутер на кухне интернет пропадает.", "Мастер скажет когда.", "Почему?"):
+            self.assertEqual(ask(x), x)
+
     def test_glued_numbers(self):
         self.assertEqual(fuse.repair("тариф хочу Skynet 1540 рублей"), "тариф хочу СкайНэт 1000 за 540 рублей")
         for x in ("адаптер 16000 рублей", "заявка 14502", "СкайНэт 1300 рублей"):
@@ -362,12 +375,36 @@ class HearingTest(unittest.TestCase):
         chan = [[{"start": 0, "end": 2, "text": "Добрый день. Какой адрес?"}, {"start": 4, "end": 5, "text": "Лесная, 8."}], [{"start": 2.2, "end": 3, "text": "Здравствуйте."}]]
         ans = {"1": "М", "2": "М", "3": "К", "4": "К"}  # голос отдал адрес менеджеру, оба прохода модели — клиенту
         with mock.patch.object(llm, "ask", return_value=(ans, "m")):
-            new, _, spk = speech.audio.respeak(chan, ["o", "c"], np.ones(300, bool), lambda w: list(zip(p := who.cut(w), who.assign(p, "local"))))
+            new, _, spk, other = speech.audio.respeak(chan, ["o", "c"], np.ones(300, bool), lambda w: list(zip(p := who.cut(w), who.assign(p, "local"))))
         self.assertEqual([x["text"] for x in new[1]], ["Здравствуйте.", "Лесная, 8."])
+        self.assertEqual([x["text"] for x in other[1]], ["Здравствуйте."])  # адрес спорный: у свидетеля он остался менеджеру
         self.assertEqual([[x["text"] for x in c] for c in speech.audio.resplit([[{"start": 0, "end": 5, "text": "а б в г д"}], []], spk)], [["а б"], ["в г д"]])
         with mock.patch.object(llm, "ask", side_effect=llm.Unavailable("нет")):
             self.assertIsNone(who.assign([{"text": "а", "voice": "o"}], "local"))
         self.assertIsNone(who.assign([{"text": "а", "voice": "o"}], "rules"))
+
+    def test_arbiter_answer_is_limited(self):
+        """Предел ответа зависит от числа вопросов: зациклившаяся модель не держит звонок минутами."""
+        f = {"id": "F1", "criterion": "C3", "title": "т", "reasoning": "р"}
+        sent = []
+
+        def post(url, **kw):
+            sent.append(kw["json"]["options"]["num_predict"])
+            return httpx.Response(200, json={"message": {"content": '{"items": []}'}}, request=httpx.Request("POST", url))
+        with mock.patch.object(llm, "providers", lambda: {"local": {"kind": "ollama", "url": "http://x", "model": "m"}}), mock.patch.object(httpx, "post", post):
+            arbiter.ask("local", [f], [], [], {"C3": "правило"})
+            arbiter.ask("local", [{**f, "id": f"F{i}"} for i in range(20)], [], [], {"C3": "правило"})
+        self.assertEqual(sent, [500, llm.MAX_TOKENS])
+
+    def test_mono_speaker_needs_a_pause(self):
+        """Без пауз с обеих сторон говорит тот же человек. Короткий ответ поверх речи остаётся у собеседника."""
+        def roles(text, gap):
+            parts = [{"start": 0, "end": 2, "text": "Тариф остаётся.", "voice": "o"}, {"start": 2 + gap, "end": 3, "text": text, "voice": "o"},
+                     {"start": 3 + gap, "end": 5, "text": "Для активации нужно 2300 рублей.", "voice": "o"},
+                     {"start": 6, "end": 7, "text": "Понятно.", "voice": "c"}]
+            with mock.patch.object(llm, "ask", return_value=({"1": "М", "2": "К", "3": "М", "4": "К"}, "m")):
+                return "".join(who.assign(parts, "local"))
+        self.assertEqual([roles("Хочу СкайНэт 400.", 0), roles("Хочу СкайНэт 400.", .5), roles("Да, помню.", 0)], ["oooc", "ococ", "ococ"])
 
     def test_second_model_failure_is_not_fatal(self):
         def hear(kind, model=None):

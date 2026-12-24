@@ -32,7 +32,7 @@ def ask(provider: str, items: list[dict], turns: list[dict], alts: list[list[dic
             + (f"\n\nТА ЖЕ ЗАПИСЬ, ДРУГОЕ ПРОСЛУШИВАНИЕ\n{other}" if other else "")
             + "\n\nПОДОЗРЕНИЯ\n" + "\n".join(f"{f['id']}. Правило: {rules[f['criterion']]}. Подозрение: {f['title']}. {f['reasoning']}" for f in items)
             + '\n\nВерни {"items":[{"id":"F1","reason":"…","evidence":["T1"],"verdict":"violation|misheard|fine|unclear"}]} по каждому подозрению.')
-    raw, _ = llm.ask(provider, SYSTEM, text, SCHEMA)
+    raw, _ = llm.ask(provider, SYSTEM, text, SCHEMA, 200 + 300 * len(items))  # обычно около 150 токенов на пункт
     ids, out = {t["id"] for t in turns}, {}
     for x in raw.get("items") or []:
         if isinstance(x, dict) and x.get("verdict") in ("violation", "misheard", "fine", "unclear"):

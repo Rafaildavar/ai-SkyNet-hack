@@ -681,12 +681,13 @@ def respeak(chan: list[list[dict]], roles: list[str], mask: np.ndarray, who) -> 
     got = who(words)
     if not got:
         return None
-    new, spk = [[], []], np.full(len(mask), -1)
+    new, other, spk = [[], []], [[], []], np.full(len(mask), -1)
     for p, r in got:
-        k = "oc".index(r)
-        new[k].append({"start": p["start"], "end": p["end"], "text": p["text"]})
+        k, seg = "oc".index(r), {"start": p["start"], "end": p["end"], "text": p["text"]}
+        new[k].append(seg)
+        other[1 - k if p.get("doubt") else k].append({**seg})
         spk[int(p["start"] / FRAME):int(p["end"] / FRAME) + 1] = k
-    return new, [mask & (spk == 0), mask & (spk == 1)], spk
+    return new, [mask & (spk == 0), mask & (spk == 1)], spk, other if any(p.get("doubt") for p, _ in got) else None
 
 
 def resplit(chan: list[list[dict]], spk: np.ndarray) -> list[list[dict]]:
@@ -761,8 +762,9 @@ def process(path: str, cleaner=None, operator_channel: int | None = None, ensemb
         dbs = [db, db]
         roles = detect_roles(chan, masks)
         if who and (got := respeak(chan, roles, masks[0] | masks[1], who)):
-            chan, masks, spk = got
-            roles, alts = ["o", "c"], [resplit(c, spk) for c in alts]
+            chan, masks, spk, other = got
+            # у всех прослушиваний роли общие, поэтому за спорные роли отвечает отдельный свидетель: та же речь, спорные куски у другого собеседника
+            roles, alts = ["o", "c"], [*([other] if other else []), *(resplit(c, spk) for c in alts)]
             notes.append("Запись моно: собеседники определены по голосу и по смыслу фраз.")
         else:
             notes.append("Запись моно: голоса разделены по тембру и высоте тона, границы реплик могут быть неточными.")

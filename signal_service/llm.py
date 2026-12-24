@@ -62,14 +62,14 @@ def alive(name: str) -> bool:
         return False
 
 
-def ask(name: str, system: str, user: str, schema: dict) -> tuple[dict, str]:
+def ask(name: str, system: str, user: str, schema: dict, most: int = MAX_TOKENS) -> tuple[dict, str]:
     """→ (разобранный JSON, имя модели). Модель иногда зацикливается и пишет ответ без конца: длина ограничена, а вторая попытка
     идёт с другими параметрами, иначе при нулевой температуре она зациклится точно так же."""
     p = providers().get(name)
     if not p:
         raise Unavailable(f"провайдер {name} не описан в providers.json")
     msgs = [{"role": "system", "content": system}, {"role": "user", "content": mask(user) if p.get("external") else user}]
-    limit = p.get("max_tokens", MAX_TOKENS)
+    limit = min(most, p.get("max_tokens", MAX_TOKENS))  # зациклившийся ответ обрывается, не дожидаясь общего предела
     try:
         t0 = time.time()
         for last, how in ((False, {"temperature": 0, "seed": 7}), (True, {"temperature": .4, "seed": 11})):

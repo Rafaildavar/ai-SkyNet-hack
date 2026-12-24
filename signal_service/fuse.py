@@ -1,4 +1,4 @@
-"""Текст прослушиваний: слова со временем и починка чисел и названий, которые распознаватель слепил."""
+"""Текст прослушиваний: слова со временем, потерянные знаки вопроса, слипшиеся числа и названия."""
 import re
 
 Word = tuple[float, float, str]
@@ -14,6 +14,28 @@ def words(segs: list[dict]) -> list[Word]:
             d = (s["end"] - s["start"]) * (len(w) + 1) / n
             out.append((t, t + d, w))
             t += d
+    return out
+
+
+STOP = re.compile(r"[.,!?…]+$")
+LEAD_IN = {"а", "ну", "и", "так", "но", "вот", "же", "всё-таки", "все-таки"}
+ASKS = {"когда", "сколько", "почему", "зачем", "куда"}
+
+
+def questions(ws: list[Word]) -> list[Word]:
+    """На плохом звуке распознаватель теряет знак вопроса, а правила узнают по нему вопрос клиента. Короткая фраза,
+    которая начинается с «когда», «сколько», «почему», — вопрос. Длинную не трогаем: «Когда включаю роутер, всё пропадает»."""
+    out, first = list(ws), 0
+    for i, (_, end, w) in enumerate(ws):
+        pause = i + 1 == len(ws) or ws[i + 1][0] - end > 1
+        if not pause and not STOP.search(w):
+            continue
+        said = [STOP.sub("", x[2]).lower() for x in ws[first:i + 1]]
+        while said and said[0] in LEAD_IN:
+            said.pop(0)
+        if said and len(said) <= 4 and (said[0] in ASKS or said[:2] == ["во", "сколько"]) and not w.endswith((",", "?")):
+            out[i] = (*ws[i][:2], STOP.sub("", w) + "?")
+        first = i + 1
     return out
 
 
