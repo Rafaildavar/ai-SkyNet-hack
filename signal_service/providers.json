@@ -1,0 +1,4 @@
+[
+  {"name": "local", "kind": "ollama", "url": "http://127.0.0.1:11434", "model": "qwen3.5:9b-64k", "external": false},
+  {"name": "api", "kind": "openai", "url": "https://api.neuraldeep.tech/v1", "model": "qwen3.6-35b-a3b-noreason", "key_env": "NEURALDEEP_API_KEY", "external": true}
+]

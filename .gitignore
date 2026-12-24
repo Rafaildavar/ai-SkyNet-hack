@@ -7,3 +7,8 @@ training_service/state/
 .env
 .env.*
 !.env.example
+.models/
+signal_service/state/
+*.sqlite3
+*.sqlite3-*
+signal_service/crm.json

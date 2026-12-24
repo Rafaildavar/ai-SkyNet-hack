@@ -461,7 +461,7 @@
           card(9, "Возражения в неудачных звонках", fo.length ? `Доля от всех возражений. Неудачных звонков за период — ${fail.length}.`
             : fail.length ? "В неудачных звонках возражений не зафиксировано." : "Неудачных звонков нет.",
             donut(fo.map(([t, v]) => ({label: OBJ[t] || esc(t), v, color: objectionColors[t] || C.grey})))),
-          card(14, "Упущенная выручка", `Всего ${rubShort(A.lost)} за период. Больше всего — ${esc(lostTop[0].m)} (${rub(lostTop[0].a.lost)}).`, hbars(lostTop.slice(0, 8).map(x => ({label: esc(x.m), v: x.a.lost, color: C.red})), {fmt: v => rubShort(v)})),
+          ...(team.real ? [] : [card(14, "Упущенная выручка", `Всего ${rubShort(A.lost)} за период. Больше всего — ${esc(lostTop[0].m)} (${rub(lostTop[0].a.lost)}).`, hbars(lostTop.slice(0, 8).map(x => ({label: esc(x.m), v: x.a.lost, color: C.red})), {fmt: v => rubShort(v)}))]),  // суммы сделок появятся, когда CRM начнёт их отдавать
           card(18, "Темы обращений: где проседаем", `Хуже всего — «${esc(topics[0].t)}», ${pct(topics[0].s)}% успешных.`, hbars(topics.map(x => ({label: esc(x.t), v: x.s, color: x.s >= .7 ? C.green : x.s >= .55 ? C.amber : C.red, n: x.n})), {max: 1, fmt: (v, r) => `${pct(v)}% · ${r.n}`}))
       ]],
       ["Какие шаги скрипта пропускают?", [
@@ -501,7 +501,7 @@
           card(17, "Распределение баллов 1–7", scoreCount ? `Баллов 3 и ниже — ${pct((hist[0] + hist[1] + hist[2]) / scoreCount)}% всех оценок.` : "В выборке нет оценок.", hbars(hist.map((v, i) => ({label: `${i + 1} ${["не продемонстрировано", "только отрицательные", "отрицательных больше", "есть отрицательные", "в основном положительные", "почти идеально", "в полной мере"][i]}`, v, color: i < 3 ? C.red : i < 4 ? C.amber : C.green}))))
       ]],
       ["Помогают ли разборы исправлять ошибки?", [
-          card(15, "Повтор ошибки через 2 недели после разбора", "Учебный показатель по сотруднику за весь период. Высокая доля повторов помогает выбрать тему для встречи.", hbars(managers.map(m => ({label: esc(m), v: team.repeatAfterReview[m]})).sort((a, b) => b.v - a.v).map(r => ({...r, color: r.v > .4 ? C.red : r.v > .25 ? C.amber : C.green})), {max: 1, fmt: v => pct(v) + "%"})),
+          ...(team.real ? [] : [card(15, "Повтор ошибки через 2 недели после разбора", "Учебный показатель по сотруднику за весь период. Высокая доля повторов помогает выбрать тему для встречи.", hbars(managers.map(m => ({label: esc(m), v: team.repeatAfterReview[m]})).sort((a, b) => b.v - a.v).map(r => ({...r, color: r.v > .4 ? C.red : r.v > .25 ? C.amber : C.green})), {max: 1, fmt: v => pct(v) + "%"}))]),  // для реальных звонков показателя пока нет
           card(16, "Охват разборами и доверие к агенту", A.ropAgree === null ? "В выборке пока нет разобранных звонков." : `Разобрано ${pct(A.reviewed)}% звонков. Руководитель согласен с выводами агента в ${pct(A.ropAgree)}% разборов.`, `<div class="rings">${gauge(A.reviewed, "звонков разобрано", .6)}${gauge(A.ropAgree, "согласие РОПа с агентом", .8)}</div>`)
       ]]
     ];
@@ -541,7 +541,7 @@
         <label>Отдел<select id="dDept"><option value="">Все отделы</option>${team.depts.map(d => `<option value="${d.id}" ${st.dept === d.id ? "selected" : ""}>${esc(d.name)}</option>`).join("")}</select></label></div>`;
     const heading = `<div class="dhead home-head"><div>${showCharts ? '<a class="example-link" href="#dash">К сводке</a>' : ""}
       <h2 ${showCharts ? 'id="analytics" tabindex="-1"' : showStaff ? 'id="staffTitle" tabindex="-1"' : ""}>${showStaff ? "Сравнение сотрудников" : showCharts ? "Аналитика команды" : "Главное сейчас"}</h2>
-      <p>Учебная сводка — <b>${sample}</b>.${showCharts || showStaff ? "" : ` Отдельная подборка примеров — <b>${count(transcripts.length, "расшифровка", "расшифровки", "расшифровок")}</b>.`}</p>
+      <p>${team.real ? "Разобранные звонки из CRM" : "Учебная сводка"} — <b>${sample}</b>.${showCharts || showStaff ? "" : ` Отдельная подборка примеров — <b>${count(transcripts.length, "расшифровка", "расшифровки", "расшифровок")}</b>.`}</p>
       </div>${filters}</div>`;
     if (!cs.length) {
       root.innerHTML = heading + '<p class="empty">За выбранный период в этом отделе звонков нет.</p>';
@@ -590,7 +590,7 @@
           <div class="rings">${ring(ma.success, "Успешные звонки", C.green)}${ring(ma.closingFull, "Полное резюме", C.blue)}${ring(ma.c4, "Цена до согласия", C.navy)}${ring(ma.engagement / 100, "Вовлечённость клиента", C.teal)}${ring(ma.angryKept, "Спокойно с нервными", C.violet, ma.angryN + " звонков")}</div>
           <div class="two"><div><div class="lbl">Сильные стороны</div>${hbars(ks.slice(0, 3).map(k => ({label: KN[k], v: ma.compK[k], color: C.green})), {max: 7, fmt: f1})}</div>
           <div><div class="lbl">Зоны роста</div>${hbars(ks.slice(-3).reverse().map(k => ({label: KN[k], v: ma.compK[k], color: ma.compK[k] < 4 ? C.red : C.amber})), {max: 7, fmt: f1})}</div></div>
-          <p class="note">Повтор той же ошибки через 2 недели после разбора: ${pct(team.repeatAfterReview[m.name])}% · упущенная выручка: ${rub(ma.lost)}</p>
+          ${team.real ? "" : `<p class="note">Повтор той же ошибки через 2 недели после разбора: ${pct(team.repeatAfterReview[m.name])}% · упущенная выручка: ${rub(ma.lost)}</p>`}
           <div class="acts"><button type="button" data-staff-compare="${esc(m.name)}">Сравнить по скрипту</button><button class="pri" data-letter="${esc(m.name)}">Письмо менеджеру от РОПа</button></div></details>`};
       }).sort((a, b) => (a.ma.comp ?? Infinity) - (b.ma.comp ?? Infinity));
       return `<details class="dept"><summary><span class="dname"><b>${esc(d.name)}</b><small>${dc.length} звонков · ${team.managers.filter(m => m.dept === d.id).length} менеджеров</small></span>
@@ -612,7 +612,7 @@
       <p class="note">Показатели за ${esc(period)}. ${esc(comparison)}</p>
       <div class="kpis6">${kpi("Успешные звонки", pct(A.success) + "%", delta(Ac.success, Ap.success), "Подключение, решённый вопрос или удержанный клиент")}${kpi("Средний балл", f1(A.comp) + "<small> / 7</small>", delta(Ac.comp, Ap.comp, "pt"), "Компетенции по чек-листу организаторов")}
         ${kpi("Правильное завершение", pct(A.closingFull) + "%", delta(Ac.closingFull, Ap.closingFull), "Полное резюме: тариф, цена, дата, адрес, оборудование")}${kpi("Цена до согласия в сводке", A.c4 === null ? "—" : pct(A.c4) + "%", delta(Ac.c4, Ap.c4), "Полная стоимость названа до «да»")}
-        ${kpi("Вовлечённость клиента", Math.round(A.engagement) + "<small> / 100</small>", delta(Ac.engagement, Ap.engagement, "n"), "По голосу и словам клиента")}${kpi("Упущенная выручка", rubShort(A.lost), "<em>оценка за период</em>", "Оценка выручки по неудачным звонкам и непроданным допам")}</div>
+        ${kpi("Вовлечённость клиента", Math.round(A.engagement) + "<small> / 100</small>", delta(Ac.engagement, Ap.engagement, "n"), "По голосу и словам клиента")}${team.real ? "" : kpi("Упущенная выручка", rubShort(A.lost), "<em>оценка за период</em>", "Оценка выручки по неудачным звонкам и непроданным допам")}</div>
       ${transcriptC4(team.transcriptC4, esc)}
       <section><h2 class="sec">Отделы</h2>${deptBlocks}</section>`;
   }

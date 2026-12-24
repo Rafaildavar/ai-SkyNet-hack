@@ -1,33 +1,33 @@
 {
- "db_up": 6.5,
- "db_down": -6.5,
- "source": "калибровка на RESD (MIT): злость/энтузиазм громче нейтрали на +6.5 дБ; 1116 фраз train, 280 test",
+ "db_up": 7.2,
+ "db_down": -7.2,
+ "source": "калибровка на RESD (MIT): злость/энтузиазм громче нейтрали на +7.2 дБ; 1116 фраз train, 280 test",
  "calibration": {
-  "gap_up_db": 6.5,
-  "gap_sad_db": 3.2,
+  "gap_up_db": 7.2,
+  "gap_sad_db": 3.0,
   "baseline": "средняя громкость нейтральной речи",
   "test_at_threshold": {
    "up": {
-    "f1": 0.58,
-    "precision": 0.83,
-    "recall": 0.45
+    "f1": 0.65,
+    "precision": 0.91,
+    "recall": 0.5
    },
    "down": {
-    "f1": 0.15,
-    "precision": 0.38,
-    "recall": 0.09
+    "f1": 0.21,
+    "precision": 0.67,
+    "recall": 0.12
    }
   },
   "test_at_10db": {
    "up": {
-    "f1": 0.36,
-    "precision": 0.9,
-    "recall": 0.23
+    "f1": 0.42,
+    "precision": 0.92,
+    "recall": 0.27
    },
    "down": {
-    "f1": 0,
-    "precision": 0,
-    "recall": 0.0
+    "f1": 0.06,
+    "precision": 1.0,
+    "recall": 0.03
    }
   }
  }

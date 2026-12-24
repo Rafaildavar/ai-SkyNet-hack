@@ -31,6 +31,11 @@ VOWELS = re.compile(r"[аеёиоуыэюяaeiouy]", re.I)
 VOICE_FEATURES = ["energy", "f0", "f0Range", "centroid", "tilt", "eStd"]
 
 
+def level(db: np.ndarray) -> float:
+    """Громкость куска речи: средняя мощность в дБ. Среднее самих децибел тянут вниз тихие кадры на границах слов."""
+    return float(10 * np.log10((10 ** (db / 10)).mean()))
+
+
 def voice_stats(x: np.ndarray, sp: np.ndarray, db: np.ndarray, f0: np.ndarray) -> dict | None:
     """Признаки голоса куска речи: громкость, тон, размах тона (пт), разброс громкости, яркость и наклон спектра.
     x — сигнал (канал), sp/db/f0 — маска речи, громкость и тон по кадрам этого же куска."""
@@ -45,7 +50,7 @@ def voice_stats(x: np.ndarray, sp: np.ndarray, db: np.ndarray, f0: np.ndarray) -
     hi, lo = spec[:, fq >= 1000].sum(1), spec[:, fq < 1000].sum(1) + 1e-12
     p = f0[sp] if len(f0) == len(sp) else f0
     p = p[~np.isnan(p)]
-    return {"energy": float(db[sp].mean()), "f0": float(np.median(p)) if len(p) > 5 else None,
+    return {"energy": level(db[sp]), "f0": float(np.median(p)) if len(p) > 5 else None,
             "f0Range": float(12 * np.log2(np.percentile(p, 90) / np.percentile(p, 10))) if len(p) > 5 else None,
             "eStd": float(db[sp].std()), "centroid": float((spec @ fq / (spec.sum(1) + 1e-12)).mean()),
             "tilt": float(np.median(10 * np.log10(hi / lo + 1e-12)))}
@@ -106,16 +111,41 @@ def emo_available() -> bool:
         return False
 
 
+def emotion_embed(seg: np.ndarray) -> tuple[np.ndarray, dict]:
+    """Эмбеддинг GigaAM-Emo и вероятности её исходной головы (обучена на Dusha)."""
+    import torch
+    with MODEL_LOCK, torch.no_grad():
+        m = _gigaam_emo()
+        dev = next(m.parameters()).device
+        x = torch.from_numpy(np.clip(seg[: SR * 15], -1, 1).astype(np.float32)).to(dev)[None]
+        enc, _ = m.forward(x, torch.tensor([x.shape[-1]], device=dev))
+        e = enc.float().mean(-1)
+        p = torch.softmax(m.head(e.to(enc.dtype))[0].float(), -1).cpu().tolist()
+        return e[0].cpu().numpy(), {m.id2name[i]: v for i, v in enumerate(p)}
+
+
+@lru_cache
+def emotion_head() -> dict | None:
+    """Голова, дообученная на телефонном звуке (signal_service/tools/train_emotion.py)."""
+    import json
+    from .data import DATA
+    p = DATA / "emotion_head.json"
+    if not p.exists():
+        return None
+    h = json.loads(p.read_text("utf-8"))
+    return {**h, "coef": np.array(h["coef"]), "bias": np.array(h["bias"])}
+
+
 def emotion(seg: np.ndarray) -> dict | None:
-    """GigaAM-Emo (обучена на Dusha): вероятности angry / sad / neutral / positive для куска речи.
-    На 287 размеченных фразах диалогов: злость — точность 0,93, полнота 0,51."""
+    """Вероятности angry / sad / neutral / positive для куска речи: GigaAM-Emo с дообученной головой, если она есть."""
     if len(seg) < SR * 0.6 or not emo_available():
         return None
-    import tempfile
-    from scipy.io import wavfile
-    with tempfile.NamedTemporaryFile(suffix=".wav") as f, MODEL_LOCK:
-        wavfile.write(f.name, SR, (np.clip(seg[: SR * 15], -1, 1) * 32767).astype(np.int16))
-        p = _gigaam_emo().get_probs(f.name)
+    e, p = emotion_embed(seg)
+    h = emotion_head()
+    if h:
+        z = h["coef"] @ e + h["bias"]
+        z = np.exp(z - z.max())
+        p = dict(zip(h["classes"], z / z.sum()))
     return {k: round(float(v), 3) for k, v in p.items()}
 
 
@@ -359,7 +389,7 @@ def features(x: np.ndarray, turns: list[dict], masks: list[np.ndarray], dbs: lis
         emo = emotion(np.ascontiguousarray(x[a * n:b * n, ch])) if sp.any() else None
         out.append({"role": t["role"], "start": t["start"], "end": t["end"], "emo": emo, "centroid": vs.get("centroid"), "tilt": vs.get("tilt"),
                     "eStd": vs.get("eStd"), "f0RangeSt": vs.get("f0Range"),
-                    "energy": round(float(dbs[ch][a:b][sp].mean()), 1) if sp.any() else None,
+                    "energy": round(level(dbs[ch][a:b][sp]), 1) if sp.any() else None,
                     "f0": round(float(np.median(f0)), 1) if len(f0) > 5 else None,
                     "f0Range": round(float(np.percentile(f0, 90) - np.percentile(f0, 10)), 1) if len(f0) > 5 else None,
                     "rate": round(len(VOWELS.findall(t["text"])) / speech, 2),
@@ -460,11 +490,11 @@ def diarize(mono: np.ndarray, mask: np.ndarray, chunk: float = 1.2) -> list[tupl
     return [(a * FRAME, b * FRAME, int(k)) for (a, b), k in zip(pieces, lab)]
 
 
-def mono_channels(x: np.ndarray) -> tuple[list[list[dict]], list[np.ndarray], list[np.ndarray]]:
+def mono_channels(x: np.ndarray, mask: np.ndarray | None = None) -> tuple[list[list[dict]], list[np.ndarray], list[np.ndarray]]:
     """Моно-запись → два «виртуальных канала» по тембру: сегменты текста и маски речи для каждого голоса."""
     mono = np.ascontiguousarray(x[:, 0])
     db = frame_db(mono)
-    m = vad(db)
+    m = vad(db) if mask is None else mask
     parts = diarize(mono, m)
     spk = np.full(len(m), -1)
     for a, b, k in parts:
@@ -536,19 +566,61 @@ def _asr_words(audio: np.ndarray) -> list[dict]:
     return out
 
 
-def process(path: str) -> dict:
-    """Полный разбор записи: реплики для пайплайна и признаки голоса для client.py."""
+def compensated_db(x: np.ndarray, mask: np.ndarray) -> np.ndarray:
+    """Громкость речи без шума: из мощности кадра вычитается мощность фона, измеренная в паузах этого же канала.
+    Иначе на грязной записи тихая и громкая реплики выглядят одинаково — обе не тише шума."""
+    p = 10 ** (frame_db(x) / 10)
+    quiet = p[~mask]
+    floor = float(np.median(quiet)) if len(quiet) > 25 else 0.0
+    return 10 * np.log10(np.maximum(p - floor, p * .05) + 1e-18)
+
+
+def background(db: np.ndarray, mask: np.ndarray, other: np.ndarray) -> np.ndarray:
+    """Кадры, где в канале слышен не собеседник, а чужой разговор рядом: говорит вторая сторона, а здесь речь заметно
+    (на 6 дБ и больше) тише обычного уровня этого канала. Тихие собственные реплики не трогаем: в них вторая сторона молчит."""
+    own = mask & ~other
+    if own.sum() < 50:
+        return np.zeros(len(mask), bool)
+    k = np.ones(25) / 25  # среднее за 0,5 с
+    lvl = 10 * np.log10(np.convolve(10 ** (db / 10), k, "same") + 1e-18)
+    return other & (lvl < np.percentile(lvl[own], 60) - 6)
+
+
+def process(path: str, cleaner=None, operator_channel: int | None = None) -> dict:
+    """Полный разбор записи: реплики для пайплайна и признаки голоса для client.py.
+    cleaner(канал) → (звук для распознавания, звук для детектора речи, грязный ли канал) — необязательная очистка.
+    Признаки голоса считаются по исходному звуку, иначе отклонения громкости показывали бы работу фильтра, а не голос.
+    operator_channel (0/1) — канал оператора, если его знает телефония; иначе роль определяется по словам."""
     x = decode(path)
-    stereo = float(np.corrcoef(x[:SR * 30, 0], x[:SR * 30, 1])[0, 1]) < 0.95 if len(x) > SR else False
+    if len(x) < SR:
+        raise ValueError("запись короче секунды или пустая")
+    a, b = x[:SR * 30, 0], x[:SR * 30, 1]
+    # пустой канал даёт nan: это не стерео, а моно, записанное в один канал
+    corr = float(np.corrcoef(a, b)[0, 1]) if a.std() > 1e-6 and b.std() > 1e-6 else None
+    if corr is None and x[:, 0].std() < x[:, 1].std():
+        x = x[:, ::-1].copy()
+    stereo = corr is not None and corr < 0.95
     notes = []
     if stereo:
-        dbs = [frame_db(x[:, 0]), frame_db(x[:, 1])]
-        masks = [vad(dbs[0], dbs[1]), vad(dbs[1], dbs[0])]
-        chan = transcribe_channels(x, masks)
-        roles = detect_roles(chan, masks)
+        got = [cleaner(np.ascontiguousarray(x[:, c])) if cleaner else (x[:, c], x[:, c], False) for c in (0, 1)]
+        y = np.stack([g[0] for g in got], 1)
+        ydb = [frame_db(g[1]) for g in got]
+        masks = [vad(ydb[0], ydb[1]), vad(ydb[1], ydb[0])]
+        for c in (0, 1):
+            if got[c][2]:
+                bg = background(ydb[c], masks[c], vad(ydb[1 - c]))
+                masks[c] = smooth(masks[c] & ~bg)
+                keep = np.convolve(masks[c] | ~bg, np.ones(11), "same") > 0  # запас 0,1 с вокруг своей речи
+                y[:, c] *= np.repeat(np.append(keep, keep[-1]), int(SR * FRAME))[:len(y)]
+        dbs = [compensated_db(x[:, c], masks[c]) if got[c][2] else frame_db(x[:, c]) for c in (0, 1)]
+        chan = transcribe_channels(y, masks)
+        roles = ["o" if c == operator_channel else "c" for c in (0, 1)] if operator_channel in (0, 1) else detect_roles(chan, masks)
     else:  # моно: два голоса разделяются по тембру (форма спектра) и высоте тона
         x = x[:, :1].repeat(2, axis=1)
-        chan, masks, dbs = mono_channels(x)
+        y, v, dirty = cleaner(np.ascontiguousarray(x[:, 0])) if cleaner else (x[:, 0], x[:, 0], False)
+        chan, masks, _ = mono_channels(np.stack([y, y], 1), vad(frame_db(v)))
+        db = compensated_db(x[:, 0], masks[0] | masks[1]) if dirty else frame_db(x[:, 0])
+        dbs = [db, db]
         roles = detect_roles(chan, masks)
         notes.append("Запись моно: голоса разделены по тембру и высоте тона. Проверьте роли, если голоса похожи.")
     turns, back = build_turns(chan, roles, masks)

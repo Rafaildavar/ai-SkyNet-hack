@@ -196,6 +196,8 @@ class APITest(unittest.TestCase):
         cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), main.Handler)
         threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
         cls.base = f"http://127.0.0.1:{cls.srv.server_address[1]}"
+        cls.token = "test-rop"
+        main.auth._sessions[cls.token] = {"login": "t", "name": "Тест", "role": "rop", "dept": "Отдел продаж", "person": None}
 
     @classmethod
     def tearDownClass(cls):
@@ -205,12 +207,18 @@ class APITest(unittest.TestCase):
 
     def req(self, path, body=None, headers=None, raw=None):
         data_ = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
-        r = urllib.request.Request(self.base + path, data=data_, headers={"Content-Type": "application/json", **(headers or {})})
+        r = urllib.request.Request(self.base + path, data=data_, headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.token}", **(headers or {})})
         try:
             with urllib.request.urlopen(r, timeout=30) as resp:
                 return resp.status, json.loads(resp.read())
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read() or b"{}")
+
+    def test_calls_are_not_public(self):
+        no = {"Authorization": ""}
+        self.assertEqual([self.req(p, headers=no)[0] for p in ("/api/data", "/api/reviews")], [401, 401])
+        for p in ("/api/analyze", "/api/reviews", "/api/transcribe", "/api/send-mail"):
+            self.assertEqual(self.req(p, {"id": "x"}, headers=no)[0], 401, p)
 
     def test_data_and_analyze(self):
         code, d = self.req("/api/data")
