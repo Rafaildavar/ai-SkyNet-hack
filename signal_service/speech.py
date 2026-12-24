@@ -14,6 +14,17 @@ class BadAudio(ValueError):
     """Запись нельзя разобрать, повторять бесполезно."""
 
 
+MIN_WORDS = 20  # меньше — это сброс, автоответчик или обрывок: оценивать работу менеджера не по чему
+
+
+def need_talk(turns: list[dict]) -> None:
+    words = {w: sum(len(t["text"].split()) for t in turns if t["role"] == w) for w in "oc"}
+    if not words["o"] or not words["c"]:
+        raise BadAudio(f"разговора нет: слышен только {'менеджер' if words['o'] else 'клиент'}")
+    if sum(words.values()) < MIN_WORDS:
+        raise BadAudio(f"разговора нет: всего {sum(words.values())} слов, оценка начинается с {MIN_WORDS}")
+
+
 def run(path: str, settings: dict, operator_channel: int | None = None) -> tuple[list[dict], dict, dict]:
     """→ (реплики, сведения о записи, время этапов)."""
     spent = {"clean": 0.0}

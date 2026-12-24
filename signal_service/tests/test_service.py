@@ -122,6 +122,21 @@ class QueueTest(Base):
             worker.step()
         self.assertEqual((db.call_row(two)["status"], db.call_row(two)["attempts"]), ("failed", 1))
 
+    def test_no_talk_is_not_scored(self):
+        for n, (turns, why) in enumerate((([("o", "Алло, добрый день")], "слышен только менеджер"), ([("o", "Алло"), ("c", "Не звоните")], "всего 3 слов"))):
+            with self.subTest(why), mock.patch.dict(globals(), TURNS=turns):
+                row = db.call_row(self.done(f"short-{n}"))
+                self.assertEqual((row["status"], row["attempts"]), ("failed", 1))
+                self.assertIn(why, row["error"])
+                self.assertIsNone(view.result(row["id"]))
+                self.assertTrue(view.transcript(row["id"]))
+
+    def test_crashed_call_returns_soon(self):
+        self.upload()
+        first = db.take()
+        with mock.patch.object(db.time, "time", return_value=time.time() + 121):
+            self.assertEqual(db.take()["id"], first["id"])
+
     def test_crashed_worker_lease(self):
         self.upload()
         first = db.take()
@@ -172,6 +187,23 @@ class EvaluateTest(Base):
         self.assertEqual(ev["score"], base["score"])  # «выполнено» без существующей реплики не засчитано
         self.assertTrue(all(s["llm"]["status"] == "check" for s in ev["steps"]))
         self.assertEqual((ev["advice"], ev["critical"]), ([], base["critical"]))
+
+    def test_bad_sound_does_not_accuse(self):
+        call = [(t["role"], t["text"]) for t in next(d for d in evaluate.data.dialogs() if d["id"] == "D-1047")["turns"]]
+        with mock.patch.dict(globals(), TURNS=call):
+            turns, au, _ = fake_speech()
+        for i, t in enumerate(turns, 1):
+            t["id"] = f"T{i}"
+        run = lambda **kw: evaluate.run(turns, {**au, **kw}, "default", "rules")
+        clean_ = run()
+        self.assertIn("miss", {c["verdict"] for c in clean_["critical"]})
+        for bad in ({"snr_db": [18.3, 30.0]}, {"stereo": False}):
+            ev = run(**bad)
+            self.assertEqual({c["verdict"] for c in ev["critical"]}, {"check"})
+            self.assertEqual(len(ev["critical"]), len(clean_["critical"]))  # замечание не потеряно
+            self.assertFalse({f["verdict"] for f in ev["analysis"]["findings"]} & {"miss", "partial"})
+            self.assertTrue(ev["needs_review"])
+            self.assertNotIn("критичное нарушение", ev["review_reasons"])
 
     def test_invented_phrase_is_dropped(self):
         t = [{"role": "o", "text": "Тариф 400, это 1 300 рублей, подключение бесплатное"}, {"role": "c", "text": "А 900?"}]
