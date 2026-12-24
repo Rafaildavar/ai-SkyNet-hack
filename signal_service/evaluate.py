@@ -65,6 +65,24 @@ def prompt(turns: list[dict], au: dict, script: dict) -> str:
               "\"client_mood\", \"manager_tone\", \"advice\":[{\"evidence\",\"advice\",\"phrase\"}] не больше трёх, phrase — готовая фраза менеджеру}")
 
 
+CLEAR_SNR = 25  # дБ. На учебных записях чистый звук даёт 32 и выше, гул колл-центра — 15–21
+
+
+def soften(base: dict, au: dict) -> list[str]:
+    """На шумной или моно-записи слова и роли путаются, и «нарушение» может быть ошибкой распознавания.
+    Такое замечание остаётся видимым, но становится «проверьте»: обвинять по нему нельзя. → почему звуку нельзя верить."""
+    why = (["шумная запись"] if au["snr_db"] and min(au["snr_db"]) < CLEAR_SNR else []) + (["роли определены по голосу (моно)"] if not au["stereo"] else [])
+    n = 0
+    for f in base["findings"] if why else []:
+        if f["verdict"] in ("miss", "partial"):
+            n += 1
+            f |= {"verdict": "check", "confidence": "низкая", "softened": True, "title": "Проверьте по записи: " + f["title"][:1].lower() + f["title"][1:],
+                  "reasoning": f"Качество звука не позволяет утверждать это ({', '.join(why)}). " + f["reasoning"]}
+    if n:
+        base["summary"] = f"Замечаний, которые нужно проверить по записи: {n}. Причина: {', '.join(why)}."
+    return why
+
+
 PROMISE = re.compile(r"рассрочк|подар|бесплатн|скидк|гарант|компенс|перерасч|поддержива|возврат|бонус|кешб|кэшб", re.I)
 
 
@@ -104,6 +122,7 @@ def run(turns: list[dict], au: dict, script_id: str, provider: str, last_try: bo
     dialog = {"turns": data.prepare_turns([{k: t[k] for k in ("role", "text", "start", "end")} for t in turns]),
               "audio": {**au, "features": [t["features"] for t in turns]}}
     base = graph.run(dialog, "local")
+    unclear = soften(base, au)
     rules = {s["id"]: s for s in base["script"]["steps"]} if script_id == "default" else {}
     ai, model, notes = None, None, []
     if provider != "rules":
@@ -129,9 +148,9 @@ def run(turns: list[dict], au: dict, script_id: str, provider: str, last_try: bo
         steps.append({"id": s["id"], "name": s["name"], "value": value, "disputed": far,
                       "rule": {k: r[k] for k in ("status", "evidence", "note") if k in r} if r else None, "llm": a})
     critical = [{k: f[k] for k in ("criterion", "verdict", "title", "evidence", "reasoning", "betterPhrase")}
-                for f in base["findings"] if f["criterion"] in CRITICAL and f["verdict"] in ("miss", "partial")]
+                for f in base["findings"] if f["criterion"] in CRITICAL and (f["verdict"] in ("miss", "partial") or f.get("softened"))]
     why = (["критичное нарушение"] if any(c["verdict"] == "miss" for c in critical) else []) + (["правила и модель разошлись"] if disputed else []) \
-        + (["шумная запись"] if au["snr_db"] and min(au["snr_db"]) < 8 else []) + (["роли определены по голосу (моно)"] if not au["stereo"] else []) + notes
+        + ([*unclear, "замечания проверьте по записи"] if unclear and critical else []) + notes
     return {"provider": provider if ai or provider == "rules" else "rules", "model": model if ai else None,
             "script": {"id": script["id"], "title": script["title"], "version": script["version"]},
             "score": round(100 * got / need) if need else None, "steps": steps, "critical": critical, "disputed": disputed,

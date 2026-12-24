@@ -8,6 +8,7 @@
 import json
 import logging
 import os
+import sqlite3
 import sys
 import threading
 import time
@@ -42,6 +43,7 @@ def handle(call: dict) -> None:
         db.stage(call, "store")
         db.save_speech(call, turns, au)
         ready = db.speech(call["id"])
+    speech.need_talk(ready[0])
     db.stage(call, "evaluate")
     t = time.time()
     ev = evaluate.run(*ready, call["script"], s["provider"], last_try=call["attempts"] >= db.MAX_ATTEMPTS)
@@ -58,8 +60,11 @@ def step() -> bool:
 
     def beat():  # длинный этап не должен потерять аренду
         while not stop.wait(db.LEASE / 3):
-            with db.tx() as c:
-                c.execute("UPDATE calls SET lease_until=? WHERE id=? AND lease=?", (time.time() + db.LEASE, call["id"], call["lease"]))
+            try:
+                with db.tx() as c:
+                    c.execute("UPDATE calls SET lease_until=? WHERE id=? AND lease=?", (time.time() + db.LEASE, call["id"], call["lease"]))
+            except sqlite3.OperationalError:  # база занята: продлим в следующий раз, запас — два продления
+                log.warning("%s: аренда не продлена, база занята", call["id"])
     threading.Thread(target=beat, daemon=True).start()
     try:
         handle(call)

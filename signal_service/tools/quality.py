@@ -34,7 +34,7 @@ def audio(conds) -> None:
     total = {}
     for cond in conds or DIRT:
         mode, dirt = DIRT[cond]
-        t = total[cond] = {"слов": 0, "ошибок": 0, "сумм": 0, "сумм найдено": 0, "вердиктов": 0, "верно": 0, "верно по тексту": 0, "секунд": 0.0, "обработка": 0.0, "промахи": []}
+        t = total[cond] = {"слов": 0, "ошибок": 0, "сумм": 0, "сумм найдено": 0, "вердиктов": 0, "верно": 0, "верно по тексту": 0, "отложено": 0, "ложных нарушений": 0, "секунд": 0.0, "обработка": 0.0, "промахи": []}
         for did, g in gold.items():
             ref = dialogs()[did]["turns"]
             p = m.DIR / f"q-{did}-{cond}.wav"
@@ -55,17 +55,19 @@ def audio(conds) -> None:
                 if x in have:
                     have.remove(x)
                     t["сумм найдено"] += 1
-            va = verdicts(meta.analyze({"id": did, "turns": data.prepare_turns(turns), "audio": {**au, "features": [x["features"] for x in turns]}}, "local"))
+            va = verdicts(evaluate.run([{**x, "id": f"T{i}"} for i, x in enumerate(turns, 1)], au, "default", "rules")["analysis"])
             vt = verdicts(meta.analyze({"id": did, "turns": data.prepare_turns([{"role": x["role"], "text": x["text"]} for x in ref])}, "local"))
             for c in CRIT:
                 if c in g:
                     t["вердиктов"] += 1
                     t["верно"] += va.get(c) == g[c]
                     t["верно по тексту"] += vt.get(c) == g[c]
+                    t["отложено"] += va.get(c) == "check"
+                    t["ложных нарушений"] += g[c] == "ok" and va.get(c) in ("miss", "partial")
                     if va.get(c) != g[c]:
                         t["промахи"].append(f"{did} {c}: эталон {g[c]}, вышло {va.get(c)}")
         print(cond, f"слова и роли: ошибок {100 * t['ошибок'] / t['слов']:.1f}%; суммы {t['сумм найдено']}/{t['сумм']}; вердикты C3–C5 {t['верно']}/{t['вердиктов']} "
-              f"(по точному тексту {t['верно по тексту']}/{t['вердиктов']}); {t['секунд'] / t['обработка']:.1f}× реального времени", t["промахи"], flush=True)
+              f"(по точному тексту {t['верно по тексту']}/{t['вердиктов']}), на проверку {t['отложено']}, ложных нарушений {t['ложных нарушений']}; {t['секунд'] / t['обработка']:.1f}× реального времени", t["промахи"], flush=True)
 
 
 def as_call(turns) -> tuple[list[dict], dict]:

@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS outbox(
   attempts INTEGER NOT NULL DEFAULT 0, run_after REAL NOT NULL DEFAULT 0, error TEXT, created REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
-LEASE = 900
+LEASE = 120  # через столько секунд звонок упавшего обработчика берут снова; живой продлевает аренду каждые 40 с
 MAX_ATTEMPTS = 4
 
 
