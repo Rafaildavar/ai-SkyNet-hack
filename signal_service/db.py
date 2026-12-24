@@ -74,6 +74,20 @@ def init() -> None:
     c.close()
 
 
+def hold(alone: bool = False, name: str = "in-use", wait: bool = False):
+    """Отметка «база занята», пока открыт возвращённый файл. alone — занять, только если больше никто не держит; иначе None.
+    Отметку снимает сама система, даже если процесс убит."""
+    import fcntl
+    config.STATE.mkdir(parents=True, exist_ok=True)
+    f = open(config.STATE / f"{name}.lock", "w")
+    try:
+        fcntl.flock(f, (fcntl.LOCK_EX if alone else fcntl.LOCK_SH) | (0 if wait else fcntl.LOCK_NB))
+        return f
+    except BlockingIOError:
+        f.close()
+        return None
+
+
 def settings() -> dict:
     with tx() as c:
         r = c.execute("SELECT value FROM kv WHERE key='settings'").fetchone()

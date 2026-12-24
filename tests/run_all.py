@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SUITES = {
-    "Сервис оценки звонков": (["-m", "unittest", "signal_service.tests.test_service"], ROOT),
+    "Сервис оценки звонков": (["-m", "unittest", "signal_service.tests.test_service", "signal_service.tests.test_autonomy"], ROOT),
     "Разбор звонка и рабочее место РОПа": (["-m", "unittest", "discover", "-s", "tests"], ROOT / "task04"),
     "Академия и помощник": (["-m", "unittest", "discover", "-s", "tests"], ROOT),
     "Проверочные наборы (evals)": (["-m", "unittest", "discover", "-s", "evals", "-t", "."], ROOT),

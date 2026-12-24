@@ -162,16 +162,27 @@ def side_loop(stop: threading.Event) -> None:
                 last_clean = time.time()
                 cleanup()
         except httpx.HTTPError as e:
-            db.put("crm_last", {"at": crm.iso(time.time()), "error": type(e).__name__})
-            log.warning("CRM недоступна: %s", type(e).__name__)
+            why = type(e).__name__ + (f" {e.response.status_code}" if isinstance(e, httpx.HTTPStatusError) else "")  # 401 — неверный токен, 5xx — сбой у них
+            db.put("crm_last", {"at": crm.iso(time.time()), "error": why})
+            log.warning("CRM недоступна: %s", why)
         except Exception:
             log.exception("фоновая задача")
         stop.wait(5)
 
 
+def pulse(stop: threading.Event) -> None:
+    """Знак, что процесс не застыл целиком: по нему run.py решает, не пора ли перезапустить обработчик."""
+    while not stop.is_set():
+        (config.STATE / "worker.beat").touch()
+        stop.wait(20)
+
+
 def main() -> None:
     logging.basicConfig(level=os.environ.get("SIGNAL_LOG", "INFO"), format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel("WARNING")  # иначе адреса записей попадут в журнал
+    _busy = db.hold()  # пока открыт, базу нельзя подменить копией
+    if not _busy:
+        sys.exit("База сейчас восстанавливается из копии, запустите позже")
     db.init()
     if "--once" in sys.argv:
         c = crm.load()
@@ -182,7 +193,8 @@ def main() -> None:
         deliver()
         return
     stop = threading.Event()
-    threading.Thread(target=side_loop, args=(stop,), daemon=True).start()
+    for loop in (side_loop, pulse):
+        threading.Thread(target=loop, args=(stop,), daemon=True).start()
     log.info("обработчик запущен, оценивает: %s", db.settings()["provider"])
     try:
         while True:
