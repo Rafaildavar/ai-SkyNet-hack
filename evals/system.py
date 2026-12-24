@@ -19,6 +19,7 @@ from .reviews import ATTEMPT, CONFIRM, isolated_store
 
 ROOT = Path(__file__).resolve().parents[1]
 OPENER = build_opener(ProxyHandler({}))
+SESSION = "evals-system"  # звонки и разборы открыты только вошедшему руководителю
 
 
 @contextmanager
@@ -36,7 +37,7 @@ def serve(handler, store=None):
 
 def request(root, route, payload=None):
     body = json.dumps(payload).encode() if payload is not None else None
-    req = Request(root + route, data=body, headers={"Content-Type": "application/json"})
+    req = Request(root + route, data=body, headers={"Content-Type": "application/json", "Authorization": f"Bearer {SESSION}"})
     with OPENER.open(req, timeout=30) as response:
         return json.load(response)
 
@@ -52,6 +53,7 @@ def handlers(folder):
     with patch.object(sys, "path", [str(ROOT / "task04"), *sys.path]):
         spec.loader.exec_module(module)
     module.WEB = ROOT / "task04/web"
+    module.auth._sessions[SESSION] = {"login": "evals", "name": "Стенд", "role": "rop", "dept": "Отдел продаж", "person": None}
     return module.Handler, TrainingHandler
 
 
